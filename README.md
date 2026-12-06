@@ -1,6 +1,6 @@
 # Simple
 
-A separate blank WPF app project. The initial window is a normal resizable Windows window sized to 1280 × 720, with an empty white client area.
+A separate blank WPF app project. The initial window is a resizable 1280 × 720 WPF window with a custom #000000 title bar and an empty #252525 client area.
 
 ## Build and run
 
