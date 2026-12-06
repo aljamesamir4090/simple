@@ -488,17 +488,13 @@ public partial class MainWindow : Window
                     source = 11
                 });
 
+                var escapedLaunchInfo = launchInfo.Replace("\"", "\\\"");
                 var startInfo = new ProcessStartInfo(emulatorExe)
                 {
+                    Arguments = $"--app-launch-info \"{escapedLaunchInfo}\" --from \"11\" --emulator-launch-from \"1\"",
                     WorkingDirectory = Path.GetDirectoryName(emulatorExe) ?? root,
-                    UseShellExecute = false
+                    UseShellExecute = true
                 };
-                startInfo.ArgumentList.Add("--app-launch-info");
-                startInfo.ArgumentList.Add(launchInfo);
-                startInfo.ArgumentList.Add("--from");
-                startInfo.ArgumentList.Add("11");
-                startInfo.ArgumentList.Add("--emulator-launch-from");
-                startInfo.ArgumentList.Add("1");
 
                 Process.Start(startInfo);
                 SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta…", success: true);
@@ -511,6 +507,11 @@ public partial class MainWindow : Window
                         appMarket.Dispose();
                     }
                 }
+                return;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                SetHomeActionStatus("Launch cancelled at Windows permission prompt.", success: false);
                 return;
             }
             catch (Exception ex)
