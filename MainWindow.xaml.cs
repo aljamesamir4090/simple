@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Simple;
 
@@ -18,4 +21,32 @@ public partial class MainWindow : Window
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount > 1 || IsInsideButton(e.OriginalSource as DependencyObject))
+            return;
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            // The mouse may have been released before the drag began.
+        }
+    }
+
+    private static bool IsInsideButton(DependencyObject? element)
+    {
+        while (element is not null)
+        {
+            if (element is ButtonBase)
+                return true;
+
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return false;
+    }
 }
