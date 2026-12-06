@@ -136,11 +136,16 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(_savedSettings.RenderDetail)) _savedSettings.RenderDetail = "Smooth";
         if (string.IsNullOrWhiteSpace(_savedSettings.Dpi)) _savedSettings.Dpi = "240";
 
+        GameResolutionInput.ItemsSource = new[] { "720p", "1080p", "2K", "4K" };
+        RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
+        DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
+        DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
+
         WindowWidthInput.Text = _savedSettings.WindowWidth;
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
-        SelectRadio("GameResolution", _savedSettings.GameResolution);
-        SelectRadio("RenderDetail", _savedSettings.RenderDetail);
+        GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
+        RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         SetSettingsCategory("Game");
         _loadingSettings = false;
         UpdateSaveBar();
@@ -240,7 +245,7 @@ public partial class MainWindow : Window
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_loadingSettings) UpdateSaveBar();
+        if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
     }
 
     private void WindowSize_TextChanged(object sender, TextChangedEventArgs e)
@@ -250,7 +255,7 @@ public partial class MainWindow : Window
 
     private void Dpi_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (!_loadingSettings) UpdateSaveBar();
+        if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
     }
 
     private void SaveSettings_Click(object sender, RoutedEventArgs e)
@@ -280,8 +285,8 @@ public partial class MainWindow : Window
         WindowWidthInput.Text = _savedSettings.WindowWidth;
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
-        SelectRadio("GameResolution", _savedSettings.GameResolution);
-        SelectRadio("RenderDetail", _savedSettings.RenderDetail);
+        GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
+        RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         _loadingSettings = false;
         UpdateSaveBar();
     }
@@ -325,8 +330,8 @@ public partial class MainWindow : Window
 
         settings = new SettingsSnapshot
         {
-            GameResolution = GetSelectedRadio("GameResolution"),
-            RenderDetail = GetSelectedRadio("RenderDetail"),
+            GameResolution = GameResolutionInput.SelectedItem as string ?? _savedSettings.GameResolution,
+            RenderDetail = RenderDetailInput.SelectedItem as string ?? _savedSettings.RenderDetail,
             WindowWidth = widthValue.ToString(),
             WindowHeight = heightValue.ToString(),
             Dpi = dpiValue.ToString()
@@ -337,23 +342,6 @@ public partial class MainWindow : Window
     private static bool SettingsEqual(SettingsSnapshot left, SettingsSnapshot right) =>
         left.GameResolution == right.GameResolution && left.RenderDetail == right.RenderDetail &&
         left.WindowWidth == right.WindowWidth && left.WindowHeight == right.WindowHeight && left.Dpi == right.Dpi;
-
-    private string GetSelectedRadio(string groupName)
-    {
-        var radios = groupName == "GameResolution"
-            ? new[] { Resolution720, Resolution1080, Resolution2K, Resolution4K }
-            : new[] { DetailSmooth, DetailBalanced, DetailHD };
-        return radios.FirstOrDefault(radio => radio.IsChecked == true)?.Tag?.ToString() ?? "";
-    }
-
-    private void SelectRadio(string groupName, string value)
-    {
-        var radios = groupName == "GameResolution"
-            ? new[] { Resolution720, Resolution1080, Resolution2K, Resolution4K }
-            : new[] { DetailSmooth, DetailBalanced, DetailHD };
-        var radio = radios.FirstOrDefault(item => string.Equals(item.Tag?.ToString(), value, StringComparison.OrdinalIgnoreCase));
-        if (radio is not null) radio.IsChecked = true;
-    }
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
