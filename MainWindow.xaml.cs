@@ -516,6 +516,9 @@ public partial class MainWindow : Window
                 Process.Start(startInfo);
                 SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta…", success: true);
 
+                if (int.TryParse(_savedSettings.Dpi, out var targetDpi) && targetDpi is >= 120 and <= 640)
+                    _ = Task.Run(() => ApplyAndroidDisplayDensity(root, targetDpi));
+
                 if (_savedSettings.AutoCloseAppMarket)
                 {
                     foreach (var appMarket in Process.GetProcessesByName("AppMarket"))
@@ -611,6 +614,28 @@ public partial class MainWindow : Window
         HomeActionStatusText.Foreground = new SolidColorBrush(success
             ? Color.FromRgb(124, 176, 255)
             : Color.FromRgb(239, 118, 118));
+    }
+
+    private static void ApplyAndroidDisplayDensity(string root, int dpi)
+    {
+        var adbPath = FindAdbPath(root);
+        if (adbPath is null) return;
+
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            var serial = FindAdbDevice(adbPath);
+            if (serial is not null)
+            {
+                var displays = RunAdb(adbPath, serial, ["shell", "dumpsys", "display"], 2500);
+                if (displays.Contains("displayId=2", StringComparison.OrdinalIgnoreCase) ||
+                    displays.Contains("mDisplayId=2", StringComparison.OrdinalIgnoreCase))
+                {
+                    RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", "2"], 2500);
+                    return;
+                }
+            }
+            Thread.Sleep(1500);
+        }
     }
 
     private static bool TryLaunchInstalledPubg(string root)
