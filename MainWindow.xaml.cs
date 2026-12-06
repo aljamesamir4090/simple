@@ -132,19 +132,29 @@ public partial class MainWindow : Window
         DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
         SelectRadio("GameResolution", _savedSettings.GameResolution);
         SelectRadio("RenderDetail", _savedSettings.RenderDetail);
-        SettingsGameTab.IsChecked = true;
-        GameSettingsPanel.Visibility = Visibility.Visible;
-        WindowSettingsPanel.Visibility = Visibility.Collapsed;
+        SetSettingsCategory(showGame: true);
         _loadingSettings = false;
         UpdateSaveBar();
     }
 
-    private void SettingsCategory_Changed(object sender, RoutedEventArgs e)
+    private void SettingsGameButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory(showGame: true);
+
+    private void SettingsWindowButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory(showGame: false);
+
+    private void SetSettingsCategory(bool showGame)
     {
-        if (_loadingSettings) return;
-        var showGame = SettingsGameTab.IsChecked == true;
         GameSettingsPanel.Visibility = showGame ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = showGame ? Visibility.Collapsed : Visibility.Visible;
+        SettingsSectionTitle.Text = showGame ? "Game" : "Window";
+        SettingsSectionDescription.Text = showGame
+            ? "PUBG Mobile resolution and render detail."
+            : "GameLoop window dimensions and Android display density.";
+        SettingsGameButton.Background = new SolidColorBrush(showGame
+            ? System.Windows.Media.Color.FromRgb(52, 45, 24)
+            : System.Windows.Media.Color.FromRgb(25, 25, 25));
+        SettingsWindowButton.Background = new SolidColorBrush(showGame
+            ? System.Windows.Media.Color.FromRgb(25, 25, 25)
+            : System.Windows.Media.Color.FromRgb(52, 45, 24));
     }
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)

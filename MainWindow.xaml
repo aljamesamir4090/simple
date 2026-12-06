@@ -345,19 +345,23 @@
             </Grid>
 
             <Grid x:Name="SettingsPage" Visibility="Collapsed">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="54,28,32,28" MaxWidth="1100" HorizontalAlignment="Left">
-                        <TextBlock Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
-                        <TextBlock Margin="0,0,0,22" Foreground="#A9A9A9" Text="Choose PUBG Mobile's game graphics and GameLoop's display size." />
-
-                        <WrapPanel Margin="0,0,0,14">
-                            <RadioButton x:Name="SettingsGameTab" GroupName="SettingsCategory" Tag="Game" Checked="SettingsCategory_Changed" Style="{StaticResource SettingChoiceStyle}">
-                                <StackPanel><TextBlock FontWeight="SemiBold" Text="Game"/><TextBlock Margin="0,3,0,0" Foreground="#A9A9A9" Text="PUBG resolution · render detail"/></StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="SettingsWindowTab" GroupName="SettingsCategory" Tag="Window" Checked="SettingsCategory_Changed" Style="{StaticResource SettingChoiceStyle}">
-                                <StackPanel><TextBlock FontWeight="SemiBold" Text="Window"/><TextBlock Margin="0,3,0,0" Foreground="#A9A9A9" Text="Size · screen density (DPI)"/></StackPanel>
-                            </RadioButton>
-                        </WrapPanel>
+                <Grid Margin="30,24,30,24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                        <TextBlock Margin="8,0,0,18" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
+                        <TextBlock Margin="8,0,0,10" FontSize="10" FontWeight="SemiBold" Foreground="#888888" Text="CONFIGURATION" />
+                        <Button x:Name="SettingsGameButton" Click="SettingsGameButton_Click" Background="#342D18" Style="{StaticResource SidebarNavigationButtonStyle}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#FFC20E" Text="&#xE7FC;"/><TextBlock FontWeight="SemiBold" Text="Game"/></StackPanel>
+                        </Button>
+                        <Button x:Name="SettingsWindowButton" Click="SettingsWindowButton_Click" Background="#191919" Style="{StaticResource SidebarNavigationButtonStyle}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#BDBDBD" Text="&#xE7F4;"/><TextBlock FontWeight="SemiBold" Text="Window"/></StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Border Grid.Column="1" Background="#3A3A3A" />
+                    <ScrollViewer Grid.Column="2" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="SettingsContentStack" MaxWidth="1100" HorizontalAlignment="Left">
+                        <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
+                        <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution and render detail." />
 
                         <StackPanel x:Name="GameSettingsPanel">
                         <Border Style="{StaticResource SettingsCardStyle}">
@@ -444,7 +448,8 @@
                         </Border>
                         <TextBlock Margin="2,2,0,0" Foreground="#888888" FontSize="11" Text="Values are saved in Simple. GameLoop control can be connected separately." />
                     </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
