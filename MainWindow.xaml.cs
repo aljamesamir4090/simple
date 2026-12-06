@@ -243,6 +243,27 @@ public partial class MainWindow : Window
         return candidates.FirstOrDefault(HasGameLoopBinaries);
     }
 
+    private static string? FindGameLoopEmulatorExecutable(string root)
+    {
+        var applicationDirectory = Path.Combine(root, "Application");
+        try
+        {
+            if (Directory.Exists(applicationDirectory))
+            {
+                foreach (var versionDir in Directory.EnumerateDirectories(applicationDirectory)
+                             .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase))
+                {
+                    var candidate = Path.Combine(versionDir, "GameLoopEmulator.exe");
+                    if (File.Exists(candidate)) return candidate;
+                }
+            }
+        }
+        catch { }
+
+        var direct = Path.Combine(applicationDirectory, "GameLoopEmulator.exe");
+        return File.Exists(direct) ? direct : null;
+    }
+
     private static string? FindGameLoopLaunchTarget(string root)
     {
         var applicationDirectory = Path.Combine(root, "Application");
@@ -434,6 +455,69 @@ public partial class MainWindow : Window
             SetHomeActionStatus("GameLoop Beta was not found.", success: false);
             RefreshGameLoopPresence();
             return;
+        }
+
+        var emulatorExe = FindGameLoopEmulatorExecutable(root);
+        if (emulatorExe is not null)
+        {
+            try
+            {
+                if (!GameLoopSettingsBridge.IsGameLoopRunning(out _) && _savedSettings.PendingGameLoopApply)
+                    TryFlushPendingGameLoopApply(silent: true);
+
+                var launchInfo = JsonSerializer.Serialize(new
+                {
+                    app_pullup_type = 0,
+                    engine_type = 2,
+                    is_premium_game = false,
+                    oem_product = "",
+                    orientation = -1,
+                    pkg_name = "com.tencent.ig",
+                    qb_param = new
+                    {
+                        owner_cx = 0,
+                        owner_cy = 0,
+                        owner_dpi = 1.0,
+                        owner_win_handle = 0,
+                        owner_x = 0,
+                        owner_y = 0
+                    },
+                    rotation = 0,
+                    show_full_screen = _savedSettings.AutoFullscreen,
+                    show_maximum = false,
+                    source = 11
+                });
+
+                var startInfo = new ProcessStartInfo(emulatorExe)
+                {
+                    WorkingDirectory = Path.GetDirectoryName(emulatorExe) ?? root,
+                    UseShellExecute = false
+                };
+                startInfo.ArgumentList.Add("--app-launch-info");
+                startInfo.ArgumentList.Add(launchInfo);
+                startInfo.ArgumentList.Add("--from");
+                startInfo.ArgumentList.Add("11");
+                startInfo.ArgumentList.Add("--emulator-launch-from");
+                startInfo.ArgumentList.Add("1");
+
+                Process.Start(startInfo);
+                SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta…", success: true);
+
+                if (_savedSettings.AutoCloseAppMarket)
+                {
+                    foreach (var appMarket in Process.GetProcessesByName("AppMarket"))
+                    {
+                        try { appMarket.CloseMainWindow(); } catch { }
+                        appMarket.Dispose();
+                    }
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                SetHomeActionStatus($"Couldn’t start GameLoopEmulator: {ex.Message}", success: false);
+                return;
+            }
         }
 
         var target = FindGameLoopLaunchTarget(root);

@@ -947,7 +947,7 @@
 
                         <WrapPanel>
                             <Border x:Name="PubgGameCard"
-                                    Width="264"
+                                    MinWidth="316"
                                     Style="{StaticResource GameLibraryCardStyle}"
                                     ToolTip="Click to play PUBG MOBILE · Right-click for shortcuts"
                                     MouseLeftButtonUp="PubgGameCard_MouseLeftButtonUp">
