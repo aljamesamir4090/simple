@@ -21,7 +21,7 @@
     <Window.Resources>
         <Style x:Key="CaptionButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#D8D8D8" />
-            <Setter Property="Background" Value="#191919" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Margin" Value="3,2" />
@@ -35,15 +35,15 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#303030" />
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#191919" />
                                 <Setter TargetName="ButtonBackground" Property="Effect">
                                     <Setter.Value>
-                                        <DropShadowEffect Color="#FFC20E" BlurRadius="9" ShadowDepth="0" Opacity="0.28" />
+                                        <DropShadowEffect Color="#FFC20E" BlurRadius="10" ShadowDepth="0" Opacity="0.34" />
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#414141" />
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#292929" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
