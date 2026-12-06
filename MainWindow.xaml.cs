@@ -1448,7 +1448,7 @@ public partial class MainWindow : Window
         RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
         DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
         SmartScalingInput.ItemsSource = new[] { "Off", "Performance (75%)", "Balanced (85%)", "Quality (92%)" };
-        AntiAliasingInput.ItemsSource = new[] { "Off", "2x (Light)", "4x (Smooth)" };
+        AntiAliasingInput.ItemsSource = new[] { "Off", "FXAA (Fast)", "SMAA (Sharp)", "TAA (Smooth)", "MSAA 2x", "MSAA 4x" };
         SharpnessInput.ItemsSource = new[] { "Off", "Low", "Medium", "High" };
         TextureFilteringInput.ItemsSource = new[] { "GameLoop default", "4x Anisotropic", "8x Anisotropic", "16x Anisotropic" };
         VSyncInput.ItemsSource = new[] { "GameLoop default", "Off (Lowest delay)", "On (No tearing)" };
