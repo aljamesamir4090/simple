@@ -27,12 +27,16 @@ public partial class MainWindow : Window
     {
         HomeToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25));
         SettingsToolbarButton.Background = System.Windows.Media.Brushes.Transparent;
+        HomePage.Visibility = Visibility.Visible;
+        SettingsPage.Visibility = Visibility.Collapsed;
     }
 
     private void SettingsToolbarButton_Click(object sender, RoutedEventArgs e)
     {
         SettingsToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25));
         HomeToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Transparent);
+        HomePage.Visibility = Visibility.Collapsed;
+        SettingsPage.Visibility = Visibility.Visible;
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

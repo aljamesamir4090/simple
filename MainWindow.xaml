@@ -199,6 +199,7 @@
         </Grid>
 
         <Grid Grid.Row="1" Background="#252525">
+            <Grid x:Name="HomePage">
             <StackPanel Margin="54,28,32,24">
                 <TextBlock Margin="0,0,0,20"
                            FontSize="22"
@@ -227,6 +228,16 @@
                     </StackPanel>
                 </WrapPanel>
             </StackPanel>
+            </Grid>
+
+            <Grid x:Name="SettingsPage" Visibility="Collapsed">
+                <StackPanel Margin="54,28,32,24">
+                    <TextBlock FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="#F2F2F2"
+                               Text="Settings" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Grid>
 
