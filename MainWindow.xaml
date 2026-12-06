@@ -185,6 +185,16 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="4" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource LibraryContextMenuItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="7" Padding="4">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="SettingsScrollViewerStyle" TargetType="ScrollViewer">
             <EventSetter Event="PreviewMouseWheel" Handler="SettingsScrollViewer_PreviewMouseWheel" />
@@ -497,47 +507,43 @@
         <Grid Grid.Row="1" Background="#101113">
             <Grid x:Name="HomePage">
                 <Grid x:Name="GameLoopFoundPanel" Visibility="Collapsed">
-                    <StackPanel Margin="34,26,18,22">
+                    <StackPanel Margin="54,26,18,22">
                         <TextBlock Margin="0,0,0,18" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="My Games" />
                         <WrapPanel>
-                            <Border x:Name="PubgGameCard" Width="252" MinHeight="144" Padding="14" Margin="0,0,14,14"
-                                    CornerRadius="10"
-                                    Cursor="Hand" MouseLeftButtonUp="PubgGameCard_MouseLeftButtonUp">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="#181A1D" />
-                                        <Setter Property="BorderBrush" Value="#2D3035" />
-                                        <Setter Property="BorderThickness" Value="1" />
-                                        <Style.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="#1D2024" />
-                                                <Setter Property="BorderBrush" Value="#4A515B" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
+                            <Border x:Name="PubgGameCard" Width="128" Padding="0,4,0,8" Margin="0,0,14,0"
+                                    CornerRadius="8" Background="Transparent"
+                                    Cursor="Hand" ToolTip="Play PUBG MOBILE · Right-click for shortcuts"
+                                    MouseLeftButtonUp="PubgGameCard_MouseLeftButtonUp">
                                 <Grid>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
-                                    <Border Width="58" Height="58" CornerRadius="10" BorderBrush="#373B42" BorderThickness="1" ClipToBounds="True">
-                                        <Border.Background><ImageBrush ImageSource="Assets/PubgMobile.png" Stretch="UniformToFill" /></Border.Background>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="10,2,4,0" VerticalAlignment="Center">
-                                        <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="#F2F2F2" Text="PUBG MOBILE" />
-                                        <TextBlock x:Name="PubgGameStatusText" Margin="0,5,0,0" FontSize="11" Foreground="#9DA4AE" Text="GameLoop Beta" />
+                                    <StackPanel>
+                                        <Border Width="96" Height="96" HorizontalAlignment="Center" CornerRadius="12">
+                                            <Border.Background><ImageBrush ImageSource="Assets/PubgMobile.png" Stretch="UniformToFill" /></Border.Background>
+                                        </Border>
+                                        <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#F2F2F2" Text="PUBG MOBILE" />
                                     </StackPanel>
-                                    <Button x:Name="PubgMoreButton" Grid.Column="2" Width="30" Height="30" Padding="0"
-                                            Click="PubgMoreButton_Click" ToolTip="More PUBG actions"
-                                            Style="{StaticResource CaptionButtonStyle}">
+                                    <Button x:Name="PubgMoreButton" Width="24" Height="24" Padding="0" Margin="0,0,0,0"
+                                            VerticalAlignment="Top" HorizontalAlignment="Right"
+                                            Click="PubgMoreButton_Click" ToolTip="More PUBG actions">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+                                                <Setter Property="Opacity" Value="0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, ElementName=PubgGameCard}" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
                                         <ContentControl x:Name="PubgMoreIcon" Width="16" Height="16" />
                                     </Button>
-                                    <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,15,0,0" LastChildFill="False">
-                                        <TextBlock x:Name="HomeActionStatusText" VerticalAlignment="Center" Foreground="#9DA4AE" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                        <Button x:Name="PubgPlayButton" DockPanel.Dock="Right" MinWidth="92" Padding="15,7" Click="PubgPlayButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
-                                    </DockPanel>
                                 </Grid>
                             </Border>
                         </WrapPanel>
+                        <TextBlock x:Name="HomeActionStatusText" Margin="0,10,0,0" MaxWidth="500" HorizontalAlignment="Left"
+                                   Foreground="#9DA4AE" FontSize="11" TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
 

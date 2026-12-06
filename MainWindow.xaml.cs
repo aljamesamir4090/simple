@@ -53,10 +53,6 @@ public partial class MainWindow : Window
         SettingsSearchIcon.Content = LucideIcons.Create("search", 15, Color.FromRgb(169, 178, 189));
         GameLoopMissingIcon.Content = LucideIcons.Create("monitor", 40, Color.FromRgb(190, 198, 207));
         PubgMoreIcon.Content = LucideIcons.Create("more-horizontal", 16, Color.FromRgb(182, 189, 199));
-        var playButtonContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        playButtonContent.Children.Add(LucideIcons.Create("play", 13, Color.FromRgb(255, 255, 255)));
-        playButtonContent.Children.Add(new TextBlock { Text = "Play", Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        PubgPlayButton.Content = playButtonContent;
         ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
         BuildSettingsNavigation();
         BuildPubgContextMenu();
