@@ -6,14 +6,14 @@ using System.Windows.Shapes;
 namespace Simple;
 
 /// <summary>
-/// Small, local WPF renderer for the Lucide community icons used by Simple.
-/// The icon paths are kept as vector geometry so the app has no runtime web/font dependency.
+/// Small, local WPF renderer for the Lucide / 21st.dev community icons used by Simple.
+/// All icon paths are pure vector geometry so the app has zero runtime font/web dependencies.
 /// </summary>
 internal static class LucideIcons
 {
     private readonly record struct Layer(Geometry Geometry, bool Filled = false);
 
-    public static FrameworkElement Create(string name, double size = 16, Color? color = null)
+    public static FrameworkElement Create(string name, double size = 16, Color? color = null, double strokeThickness = 1.85)
     {
         var ink = new SolidColorBrush(color ?? Color.FromRgb(194, 201, 210));
         ink.Freeze();
@@ -26,11 +26,11 @@ internal static class LucideIcons
                 Data = layer.Geometry,
                 Stroke = layer.Filled ? Brushes.Transparent : ink,
                 Fill = layer.Filled ? ink : Brushes.Transparent,
-                StrokeThickness = 2,
+                StrokeThickness = strokeThickness,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round,
-                SnapsToDevicePixels = true
+                SnapsToDevicePixels = false
             };
             canvas.Children.Add(path);
         }
@@ -54,8 +54,8 @@ internal static class LucideIcons
             case "gamepad-2":
                 yield return Stroke("M17.32,5 H6.68 a4,4 0 0 0 -3.978,3.59 l-.017,.152 C2.604,9.416 2,14.456 2,16 a3,3 0 0 0 3,3 c1,0 1.5,-.5 2,-1 l1.414,-1.414 A2,2 0 0 1 9.828,16 h4.344 a2,2 0 0 1 1.414,.586 L17,18 c.5,.5 1,1 2,1 a3,3 0 0 0 3,-3 c0,-1.545 -.604,-6.584 -.685,-7.258 q-.01,-.075 -.017,-.151 A4,4 0 0 0 17.32,5");
                 yield return Stroke("M6,11 H10 M8,9 V13");
-                yield return Dot(15.5, 12, .55);
-                yield return Dot(18.5, 10, .55);
+                yield return Dot(15.5, 12, .6);
+                yield return Dot(18.5, 10, .6);
                 break;
 
             case "monitor":
@@ -106,6 +106,10 @@ internal static class LucideIcons
                 yield return Stroke("M6,9 L12,15 L18,9");
                 break;
 
+            case "check":
+                yield return Stroke("M20,6 L9,17 L4,12");
+                break;
+
             case "check-circle":
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M8,12 L11,15 L16,9");
@@ -128,10 +132,60 @@ internal static class LucideIcons
                 yield return Stroke("M22,12 H18 L15,21 L9,3 L6,12 H2");
                 break;
 
+            case "gauge":
+                yield return Stroke("M12,14 L16,10");
+                yield return Stroke("M3.34,19 A10,10 0 1 1 20.66,19");
+                break;
+
+            case "layers":
+                yield return Stroke("M12,2 L2,7 L12,12 L22,7 Z");
+                yield return Stroke("M2,17 L12,22 L22,17");
+                yield return Stroke("M2,12 L12,17 L22,12");
+                break;
+
+            case "folder-open":
+                yield return Stroke("M6,14 L7.5,8.5 A2,2 0 0 1 9.4,7 H20 A2,2 0 0 1 21.9,9.5 L20.1,16.5 A2,2 0 0 1 18.2,18 H4 A2,2 0 0 1 2,16 V6 A2,2 0 0 1 4,4 H9 L11,7");
+                break;
+
+            case "refresh-cw":
+                yield return Stroke("M21,12 A9,9 0 1 1 18.36,5.64 L21,8");
+                yield return Stroke("M21,3 V8 H16");
+                break;
+
+            case "shield-check":
+                yield return Stroke("M12,22 S20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z");
+                yield return Stroke("M9,12 L11,14 L15,10");
+                break;
+
+            case "sliders":
+                yield return Stroke("M4,21 V14 M4,10 V3 M12,21 V12 M12,8 V3 M20,21 V16 M20,12 V3");
+                yield return Stroke("M1,14 H7 M9,8 H15 M17,16 H23");
+                break;
+
+            case "hard-drive":
+                yield return Stroke("M22,12 H2");
+                yield return Stroke("M5.45,5.11 L2,12 V18 A2,2 0 0 0 4,20 H20 A2,2 0 0 0 22,18 V12 L18.55,5.11 A2,2 0 0 0 16.76,4 H7.24 A2,2 0 0 0 5.45,5.11 Z");
+                yield return Dot(6, 16, .65);
+                yield return Dot(10, 16, .65);
+                break;
+
+            case "radio":
+                yield return Stroke("M4.9,19.1 C1,15.2 1,8.8 4.9,4.9");
+                yield return Stroke("M7.8,16.2 C5.5,13.9 5.5,10.1 7.8,7.8");
+                yield return Dot(12, 12, 1.5);
+                yield return Stroke("M16.2,7.8 C18.5,10.1 18.5,13.9 16.2,16.2");
+                yield return Stroke("M19.1,4.9 C23,8.8 23,15.2 19.1,19.1");
+                break;
+
+            case "power":
+                yield return Stroke("M12,2 V12");
+                yield return Stroke("M18.36,6.64 A9,9 0 1 1 5.64,6.64");
+                break;
+
             case "more-horizontal":
-                yield return Dot(5, 12, 1.2);
-                yield return Dot(12, 12, 1.2);
-                yield return Dot(19, 12, 1.2);
+                yield return Dot(5, 12, 1.25);
+                yield return Dot(12, 12, 1.25);
+                yield return Dot(19, 12, 1.25);
                 break;
 
             default:

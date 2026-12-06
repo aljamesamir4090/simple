@@ -5,12 +5,15 @@
         Title="Simple"
         Width="1280"
         Height="720"
-        MinWidth="800"
-        MinHeight="500"
+        MinWidth="820"
+        MinHeight="520"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="#101113">
+        Background="#101113"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
                             ResizeBorderThickness="6"
@@ -19,54 +22,51 @@
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <DropShadowEffect x:Key="DropdownPopupShadow" Color="#000000" BlurRadius="24" ShadowDepth="6" Opacity="0.48" />
+        <DropShadowEffect x:Key="DialogShadow" Color="#000000" BlurRadius="32" ShadowDepth="8" Opacity="0.58" />
+        <DropShadowEffect x:Key="CardPreviewShadow" Color="#000000" BlurRadius="20" ShadowDepth="4" Opacity="0.42" />
+
+        <!-- Window caption buttons (preserving existing frameless shell, removing mismatched yellow glow) -->
         <Style x:Key="CaptionButtonStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="#D8D8D8" />
+            <Setter Property="Foreground" Value="#D8DDE4" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Margin" Value="3,2" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="ButtonBackground"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="9">
+                                CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#191919" />
-                                <Setter TargetName="ButtonBackground" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="#FFC20E" BlurRadius="10" ShadowDepth="0" Opacity="0.34" />
-                                    </Setter.Value>
-                                </Setter>
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#202329" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#292929" />
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#2A2E36" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
         <Style x:Key="CloseCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="ButtonBackground"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="9">
+                                CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBackground" Property="Background" Value="#C42B1C" />
-                                <Setter TargetName="ButtonBackground" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="#FF5147" BlurRadius="10" ShadowDepth="0" Opacity="0.34" />
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBackground" Property="Background" Value="#9E2116" />
@@ -76,40 +76,123 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="SidebarNavigationButtonStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="#ECECEC" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Height" Value="46" />
-            <Setter Property="Margin" Value="0,0,0,7" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
+
+        <!-- Secondary / Ghost button -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#DCE1E8" />
+            <Setter Property="Background" Value="#1D2026" />
+            <Setter Property="BorderBrush" Value="#2E333D" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="NavigationSurface"
+                        <Border x:Name="BtnSurface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="6">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavigationSurface" Property="Background" Value="#292B30" />
+                                <Setter TargetName="BtnSurface" Property="Background" Value="#252932" />
+                                <Setter TargetName="BtnSurface" Property="BorderBrush" Value="#3E4552" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="NavigationSurface" Property="Background" Value="#34373D" />
+                                <Setter TargetName="BtnSurface" Property="Background" Value="#1A1D22" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="BtnSurface" Property="Opacity" Value="0.45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="SettingsScrollBarStyle" TargetType="ScrollBar">
-            <Setter Property="Width" Value="8" />
+
+        <!-- Primary Action button -->
+        <Style x:Key="SettingsActionButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="#4F8EF7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="18,9" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ActionSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#639DF9" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#3B7AE0" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#293447" />
+                                <Setter Property="Foreground" Value="#7A8699" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sidebar Navigation button -->
+        <Style x:Key="SidebarNavigationButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#B4BCC7" />
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Margin" Value="0,0,0,3" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NavigationSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavigationSurface" Property="Background" Value="#1B1E24" />
+                                <Setter Property="Foreground" Value="#F2F4F7" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NavigationSurface" Property="Background" Value="#232730" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Lina-style adaptive ultra-thin pill ScrollBar -->
+        <Style x:Key="LinaScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.18" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -121,17 +204,27 @@
                                    Value="{TemplateBinding Value}"
                                    ViewportSize="{TemplateBinding ViewportSize}">
                                 <Track.Thumb>
-                                    <Thumb Background="#806F7984" BorderThickness="0">
+                                    <Thumb BorderThickness="0">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="ThumbSurface" Width="3" HorizontalAlignment="Right"
-                                                        VerticalAlignment="Stretch" Background="#706F7984" CornerRadius="2" />
+                                                <Grid Background="Transparent">
+                                                    <Border x:Name="ThumbSurface"
+                                                            Width="4"
+                                                            HorizontalAlignment="Right"
+                                                            Margin="0,2,2,2"
+                                                            Background="#8896A6"
+                                                            CornerRadius="2" />
+                                                </Grid>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#999AA4AE" />
+                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="6" />
+                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="3" />
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#B4C0CE" />
                                                     </Trigger>
                                                     <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#BFC0CAD4" />
+                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="6" />
+                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="3" />
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#DCE4EE" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -148,192 +241,441 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="Orientation" Value="Horizontal">
-                    <Setter Property="Width" Value="Auto" />
-                    <Setter Property="Height" Value="4" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
-        <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
-        <Style x:Key="LibraryContextMenuItemStyle" TargetType="MenuItem">
-            <Setter Property="Foreground" Value="#E7E9EC" />
+
+        <!-- Dropdown thin right-edge pill scrollbar (matching uploaded dropdown reference) -->
+        <Style x:Key="DropdownScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="8" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="12,8" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="MenuItemSurface" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-                        </Border>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" SnapsToDevicePixels="True">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True"
+                                   Orientation="Vertical"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value}"
+                                   ViewportSize="{TemplateBinding ViewportSize}">
+                                <Track.Thumb>
+                                    <Thumb BorderThickness="0">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="PillThumb"
+                                                        Width="3.5"
+                                                        HorizontalAlignment="Right"
+                                                        Margin="0,4,3,4"
+                                                        Background="#6A7687"
+                                                        CornerRadius="2" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="PillThumb" Property="Background" Value="#4F8EF7" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="PillThumb" Property="Background" Value="#639DF9" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource LinaScrollBarStyle}" />
+
+        <!-- Lina-style ScrollViewer with adaptive top/bottom edge fade masks + floating overlay scrollbar -->
+        <Style x:Key="LinaScrollViewerStyle" TargetType="ScrollViewer">
+            <EventSetter Event="PreviewMouseWheel" Handler="SettingsScrollViewer_PreviewMouseWheel" />
+            <EventSetter Event="ScrollChanged" Handler="LinaScrollViewer_ScrollChanged" />
+            <EventSetter Event="Loaded" Handler="LinaScrollViewer_Loaded" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid x:Name="ScrollRoot" Background="{TemplateBinding Background}">
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                    CanHorizontallyScroll="False"
+                                                    CanVerticallyScroll="False"
+                                                    Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    Margin="{TemplateBinding Padding}" />
+
+                            <!-- Adaptive top fade mask -->
+                            <Border x:Name="PART_TopFade"
+                                    Height="26"
+                                    VerticalAlignment="Top"
+                                    IsHitTestVisible="False"
+                                    Opacity="0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#FF101113" Offset="0.0" />
+                                        <GradientStop Color="#CC101113" Offset="0.35" />
+                                        <GradientStop Color="#00101113" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+
+                            <!-- Adaptive bottom fade mask -->
+                            <Border x:Name="PART_BottomFade"
+                                    Height="30"
+                                    VerticalAlignment="Bottom"
+                                    IsHitTestVisible="False"
+                                    Opacity="0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#00101113" Offset="0.0" />
+                                        <GradientStop Color="#CC101113" Offset="0.65" />
+                                        <GradientStop Color="#FF101113" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+
+                            <!-- Floating adaptive vertical scrollbar -->
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       HorizontalAlignment="Right"
+                                       Margin="0,6,2,6"
+                                       Orientation="Vertical"
+                                       Width="10"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                                       Style="{StaticResource LinaScrollBarStyle}" />
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="MenuItemSurface" Property="Background" Value="#2A2D32" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="MenuItemSurface" Property="Opacity" Value="0.5" />
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.92" Duration="0:0:0.18" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.16" Duration="0:0:0.35" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Context Menu -->
+        <Style x:Key="LibraryContextMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#E7EAEE" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="MenuItemSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="MenuItemSurface" Property="Background" Value="#252A33" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="MenuItemSurface" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="LibraryContextMenuStyle" TargetType="ContextMenu">
-            <Setter Property="Foreground" Value="#E7E9EC" />
-            <Setter Property="Background" Value="#191A1D" />
-            <Setter Property="BorderBrush" Value="#34373D" />
+            <Setter Property="Foreground" Value="#E7EAEE" />
+            <Setter Property="Background" Value="#181B20" />
+            <Setter Property="BorderBrush" Value="#2E333D" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="4" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource LibraryContextMenuItemStyle}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="7" Padding="4">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="5"
+                                Effect="{StaticResource DropdownPopupShadow}">
                             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="SettingsScrollViewerStyle" TargetType="ScrollViewer">
-            <EventSetter Event="PreviewMouseWheel" Handler="SettingsScrollViewer_PreviewMouseWheel" />
+
+        <!-- Settings Card Container -->
+        <Style x:Key="SettingsCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#15171B" />
+            <Setter Property="BorderBrush" Value="#252931" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <!-- Animated Toggle Switch (replaces clunky Off/On dropdowns) -->
+        <Style x:Key="SettingsToggleStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ScrollViewer">
-                        <Grid Background="{TemplateBinding Background}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
-                                                    Grid.Row="0" Grid.Column="0"
-                                                    CanContentScroll="{TemplateBinding CanContentScroll}"
-                                                    CanHorizontallyScroll="False" CanVerticallyScroll="False"
-                                                    Content="{TemplateBinding Content}"
-                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                    Margin="{TemplateBinding Padding}" />
-                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="0" Grid.Column="1"
-                                       Orientation="Vertical" Width="8"
-                                       Maximum="{TemplateBinding ScrollableHeight}"
-                                       ViewportSize="{TemplateBinding ViewportHeight}"
-                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
-                                       Style="{StaticResource SettingsScrollBarStyle}" />
-                            <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Grid.Column="0"
-                                       Orientation="Horizontal" Height="4"
-                                       Maximum="{TemplateBinding ScrollableWidth}"
-                                       ViewportSize="{TemplateBinding ViewportWidth}"
-                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                       Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"
-                                       Style="{StaticResource SettingsScrollBarStyle}" />
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Width="44" Height="24">
+                            <Border x:Name="Track"
+                                    CornerRadius="12"
+                                    Background="#22262E"
+                                    BorderBrush="#343A46"
+                                    BorderThickness="1" />
+                            <Border x:Name="Thumb"
+                                    Width="18" Height="18"
+                                    CornerRadius="9"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Margin="3,0,0,0"
+                                    Background="#CBD3DF">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="ThumbOffset" X="0" />
+                                </Border.RenderTransform>
+                            </Border>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#4F8EF7" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#4F8EF7" />
+                                <Setter TargetName="Thumb" Property="Background" Value="#FFFFFF" />
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbOffset"
+                                                             Storyboard.TargetProperty="X"
+                                                             To="20" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbOffset"
+                                                             Storyboard.TargetProperty="X"
+                                                             To="0" Duration="0:0:0.15">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                    <Condition Property="IsChecked" Value="False" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#4A5262" />
+                                <Setter TargetName="Thumb" Property="Background" Value="#E2E8F0" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <DropShadowEffect x:Key="SettingsPopupShadow" Color="#000000" BlurRadius="16" ShadowDepth="3" Opacity="0.28" />
-        <Style x:Key="SettingsCardStyle" TargetType="Border">
-            <Setter Property="Background" Value="#191A1D" />
-            <Setter Property="BorderBrush" Value="#343434" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Padding" Value="20" />
-            <Setter Property="Margin" Value="0,0,0,14" />
-        </Style>
-        <Style x:Key="SettingChoiceStyle" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#F2F2F2" />
-            <Setter Property="Background" Value="#222222" />
-            <Setter Property="BorderBrush" Value="#373737" />
+
+        <!-- Visual Radio Card (used for Overlay Style picker) -->
+        <Style x:Key="OverlayStyleChoiceCard" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#F2F4F7" />
+            <Setter Property="Background" Value="#15171B" />
+            <Setter Property="BorderBrush" Value="#262B34" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="14,12" />
-            <Setter Property="Margin" Value="0,0,10,10" />
-            <Setter Property="MinWidth" Value="145" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="ChoiceSurface" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="7" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
+                        <Border x:Name="CardSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="11"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ChoiceSurface" Property="Background" Value="#243244" />
-                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#559BE8" />
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#7AADE6" />
+                                <Setter TargetName="CardSurface" Property="BorderBrush" Value="#3E4756" />
+                                <Setter TargetName="CardSurface" Property="Background" Value="#191C22" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CardSurface" Property="Background" Value="#182233" />
+                                <Setter TargetName="CardSurface" Property="BorderBrush" Value="#4F8EF7" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Clean Numeric TextBox (for Window Width / Height) -->
         <Style x:Key="SettingsInputStyle" TargetType="TextBox">
-            <Setter Property="Foreground" Value="#F2F2F2" />
-            <Setter Property="Background" Value="#111111" />
-            <Setter Property="BorderBrush" Value="#3A3A3A" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Foreground" Value="#F2F4F7" />
+            <Setter Property="CaretBrush" Value="#4F8EF7" />
+            <Setter Property="SelectionBrush" Value="#355B99" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="InputSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="InputSurface" Property="BorderBrush" Value="#559BE8" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Reference-matched Floating Dropdown (soft rounded trigger + detached floating menu + thin pill scrollbar) -->
         <Style x:Key="SettingsComboStyle" TargetType="ComboBox">
-            <Setter Property="Foreground" Value="#F2F2F2" />
-            <Setter Property="Background" Value="#222222" />
-            <Setter Property="BorderBrush" Value="#3A3A3A" />
+            <Setter Property="Foreground" Value="#F2F4F7" />
+            <Setter Property="Background" Value="#121417" />
+            <Setter Property="BorderBrush" Value="#2C313B" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="13,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
-                        <Grid MinHeight="34">
-                            <ToggleButton Focusable="False" ClickMode="Press"
+                        <Grid MinHeight="38">
+                            <ToggleButton x:Name="DropDownToggle"
+                                          Focusable="False"
+                                          ClickMode="Press"
+                                          Cursor="Hand"
                                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="#222222" BorderBrush="#494949" BorderThickness="1" CornerRadius="5">
-                                            <Path Data="M 0,0 L 4,4 L 8,0" Stroke="#BDBDBD" HorizontalAlignment="Right"
-                                                  VerticalAlignment="Center" Margin="0,0,11,0" />
+                                        <Border x:Name="TriggerBorder"
+                                                Background="#121417"
+                                                BorderBrush="#2C313B"
+                                                BorderThickness="1"
+                                                CornerRadius="10">
+                                            <Path x:Name="ChevronPath"
+                                                  Data="M 0,0 L 4.5,4.5 L 9,0"
+                                                  Stroke="#8E98A7"
+                                                  StrokeThickness="1.65"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  StrokeLineJoin="Round"
+                                                  HorizontalAlignment="Right"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,13,0" />
                                         </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="TriggerBorder" Property="BorderBrush" Value="#434B59" />
+                                                <Setter TargetName="TriggerBorder" Property="Background" Value="#16191E" />
+                                                <Setter TargetName="ChevronPath" Property="Stroke" Value="#CFD6E0" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="TriggerBorder" Property="BorderBrush" Value="#4F8EF7" />
+                                                <Setter TargetName="TriggerBorder" Property="Background" Value="#16191E" />
+                                                <Setter TargetName="ChevronPath" Property="Stroke" Value="#4F8EF7" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                             </ToggleButton>
-                            <ContentPresenter x:Name="SelectionText" IsHitTestVisible="False" Margin="10,0,27,0"
-                                              VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" />
-                            <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="1,1,28,1"
-                                     VerticalContentAlignment="Center" Padding="9,0,0,0" MaxLength="3"
-                                     Foreground="#F2F2F2" Background="#222222" BorderThickness="0" />
-                            <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   AllowsTransparency="True" PopupAnimation="Fade">
+
+                            <ContentPresenter x:Name="SelectionText"
+                                              IsHitTestVisible="False"
+                                              Margin="13,0,32,0"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding SelectionBoxItem}" />
+
+                            <TextBox x:Name="PART_EditableTextBox"
+                                     Visibility="Collapsed"
+                                     Margin="2,2,30,2"
+                                     VerticalContentAlignment="Center"
+                                     Padding="11,0,0,0"
+                                     MaxLength="3"
+                                     Foreground="#F2F4F7"
+                                     CaretBrush="#4F8EF7"
+                                     Background="Transparent"
+                                     BorderThickness="0" />
+
+                            <!-- Detached floating menu with soft shadow & thin pill scrollbar -->
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   VerticalOffset="6"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   PopupAnimation="Fade">
                                 <Popup.Resources>
-                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
+                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource DropdownScrollBarStyle}" />
                                 </Popup.Resources>
-                                <Border Background="#222222" BorderBrush="#494949" BorderThickness="1" CornerRadius="8"
-                                        Effect="{StaticResource SettingsPopupShadow}"
-                                        MinWidth="{TemplateBinding ActualWidth}" Padding="3">
-                                    <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto"
-                                                  Style="{StaticResource SettingsScrollViewerStyle}">
+                                <Border Margin="0,0,0,14"
+                                        Background="#181B20"
+                                        BorderBrush="#2E3440"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Effect="{StaticResource DropdownPopupShadow}"
+                                        MinWidth="{TemplateBinding ActualWidth}"
+                                        Padding="0,5">
+                                    <ScrollViewer MaxHeight="224"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ScrollViewer.Template>
+                                            <ControlTemplate TargetType="ScrollViewer">
+                                                <Grid Background="{TemplateBinding Background}">
+                                                    <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                                            CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                                            CanHorizontallyScroll="False"
+                                                                            CanVerticallyScroll="False"
+                                                                            Content="{TemplateBinding Content}"
+                                                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                            Margin="{TemplateBinding Padding}" />
+                                                    <ScrollBar x:Name="PART_VerticalScrollBar"
+                                                               HorizontalAlignment="Right"
+                                                               Margin="0,4,2,4"
+                                                               Orientation="Vertical"
+                                                               Width="8"
+                                                               Maximum="{TemplateBinding ScrollableHeight}"
+                                                               ViewportSize="{TemplateBinding ViewportHeight}"
+                                                               Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                               Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                                                               Style="{StaticResource DropdownScrollBarStyle}" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </ScrollViewer.Template>
                                         <ItemsPresenter />
                                     </ScrollViewer>
                                 </Border>
@@ -348,72 +690,144 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
-                        <Setter Property="Foreground" Value="#F2F2F2" />
-                        <Setter Property="Background" Value="#222222" />
-                        <Setter Property="Padding" Value="9,7" />
+                        <Setter Property="Foreground" Value="#CBD2DC" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Padding" Value="13,9" />
+                        <Setter Property="FontSize" Value="13" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ComboBoxItem">
-                                    <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter />
+                                    <Border x:Name="ItemSurface"
+                                            Background="{TemplateBinding Background}"
+                                            Padding="{TemplateBinding Padding}">
+                                        <DockPanel LastChildFill="True">
+                                            <Path x:Name="SelectedCheck"
+                                                  DockPanel.Dock="Right"
+                                                  Width="12" Height="12"
+                                                  Data="M 1.5,6.2 L 4.6,9.2 L 10.5,2.8"
+                                                  Stroke="#22C55E"
+                                                  StrokeThickness="1.85"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  StrokeLineJoin="Round"
+                                                  VerticalAlignment="Center"
+                                                  Margin="8,0,6,0"
+                                                  Visibility="Collapsed" />
+                                            <ContentPresenter VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#2A2E34" />
-                                            <Setter Property="Foreground" Value="#F2F2F2" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#212630" />
+                                            <Setter Property="Foreground" Value="#F2F4F7" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#303C4B" />
-                                            <Setter Property="Foreground" Value="#F2F2F2" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#1E293B" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter TargetName="SelectedCheck" Property="Visibility" Value="Visible" />
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
-                                            <Setter TargetName="ItemSurface" Property="Opacity" Value="0.42" />
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#222222" />
+                                            <Setter TargetName="ItemSurface" Property="Opacity" Value="0.38" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="Transparent" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Setter.Value>
                         </Setter>
-                        </Style>
-                    </Setter.Value>
-                </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
         </Style>
-        <Style x:Key="SettingsActionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#3478D4" />
-            <Setter Property="Padding" Value="20,10" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+
+        <!-- Sleek Minimal Slider (for Overlay Size & Transparency) -->
+        <Style x:Key="SettingsSliderStyle" TargetType="Slider">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ActionSurface" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ActionSurface" Property="Background" Value="#478CE8" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ActionSurface" Property="Background" Value="#2864B4" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <Border Height="4" CornerRadius="2" Background="#252A33" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2" Background="#4F8EF7" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbPill"
+                                                        Width="14" Height="14"
+                                                        CornerRadius="7"
+                                                        Background="#F2F4F7"
+                                                        BorderBrush="#4F8EF7"
+                                                        BorderThickness="2" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbPill" Property="Width" Value="16" />
+                                                        <Setter TargetName="ThumbPill" Property="Height" Value="16" />
+                                                        <Setter TargetName="ThumbPill" Property="CornerRadius" Value="8" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- Home Game Card Hover Style -->
+        <Style x:Key="GameLibraryCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#15171B" />
+            <Setter Property="BorderBrush" Value="#242830" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1A1E24" />
+                    <Setter Property="BorderBrush" Value="#38404F" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
     <Grid x:Name="AppRoot" Background="#101113">
         <Grid.RowDefinitions>
-            <RowDefinition Height="40" />
+            <RowDefinition Height="42" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Preserved Frameless Titlebar Shell -->
         <Grid Grid.Row="0"
               Background="#101113"
               MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
@@ -425,340 +839,1027 @@
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
+                <ColumnDefinition Width="46" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="HomeToolbarButton"
                     Grid.Column="0"
-                    Margin="3,2"
-                    Background="#191919"
+                    Margin="4,3"
+                    Background="#1B1E24"
                     Click="HomeToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
-            </Button>
+                    ToolTip="Library"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <TextBlock Grid.Column="1"
                        Margin="8,0,0,0"
                        VerticalAlignment="Center"
-                       Foreground="#F2F2F2"
+                       Foreground="#F2F4F7"
                        FontSize="13"
+                       FontWeight="Medium"
                        Text="Simple"
                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Border Grid.Column="2" Margin="8,0,8,0" Padding="11,5" VerticalAlignment="Center"
-                    Background="#191919" CornerRadius="14" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    Background="#16181C" BorderBrush="#262A32" BorderThickness="1" CornerRadius="14"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse x:Name="GameLoopStatusDot" Width="7" Height="7" Margin="0,0,7,0" Fill="#F05A5A" />
-                    <TextBlock x:Name="GameLoopStatusText" Foreground="#E8E8E8" FontSize="11" Text="Not installed" />
+                    <Ellipse x:Name="GameLoopStatusDot" Width="7" Height="7" Margin="0,0,7,0" Fill="#EF4444" />
+                    <TextBlock x:Name="GameLoopStatusText" Foreground="#DDE2E9" FontSize="11.5" FontWeight="Medium" Text="Not installed" />
                 </StackPanel>
             </Border>
 
-            <Button x:Name="MinimizeButton"
+            <Button x:Name="PowerToolbarButton"
+                    Grid.Column="3"
+                    Margin="3,3"
+                    Click="PowerToolbarButton_Click"
+                    Style="{StaticResource CaptionButtonStyle}"
+                    ToolTip="Power options"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+
+            <Button x:Name="SettingsToolbarButton"
                     Grid.Column="4"
+                    Margin="3,3"
+                    Click="SettingsToolbarButton_Click"
+                    Style="{StaticResource CaptionButtonStyle}"
+                    ToolTip="Settings"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+
+            <Button x:Name="MinimizeButton"
+                    Grid.Column="5"
+                    Margin="3,3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Border Width="14" Height="3" CornerRadius="2" Background="#F5F5F5" />
+                <Border Width="11" Height="1.5" CornerRadius="1" Background="#D8DDE4" />
             </Button>
+
             <Button x:Name="MaximizeButton"
-                    Grid.Column="5"
+                    Grid.Column="6"
+                    Margin="3,3"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Grid Width="14" Height="14">
+                <Grid Width="11" Height="11">
                     <Border x:Name="MaximizeGlyph"
-                            Margin="1"
-                            BorderBrush="#F5F5F5"
-                            BorderThickness="2"
+                            BorderBrush="#D8DDE4"
+                            BorderThickness="1.5"
                             CornerRadius="2" />
                     <Canvas x:Name="RestoreGlyph" Visibility="Collapsed">
-                        <Border Canvas.Left="4" Canvas.Top="1"
-                                Width="9" Height="9"
-                                Background="#191919"
-                                BorderBrush="#F5F5F5"
-                                BorderThickness="2"
-                                CornerRadius="1" />
-                        <Border Canvas.Left="1" Canvas.Top="4"
-                                Width="9" Height="9"
-                                Background="#191919"
-                                BorderBrush="#F5F5F5"
-                                BorderThickness="2"
-                                CornerRadius="1" />
+                        <Border Canvas.Left="3" Canvas.Top="0"
+                                Width="8" Height="8"
+                                Background="#101113"
+                                BorderBrush="#D8DDE4"
+                                BorderThickness="1.4"
+                                CornerRadius="1.5" />
+                        <Border Canvas.Left="0" Canvas.Top="3"
+                                Width="8" Height="8"
+                                Background="#101113"
+                                BorderBrush="#D8DDE4"
+                                BorderThickness="1.4"
+                                CornerRadius="1.5" />
                     </Canvas>
                 </Grid>
             </Button>
-            <Button Grid.Column="6"
+
+            <Button Grid.Column="7"
+                    Margin="3,3,4,3"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Canvas Width="14" Height="14">
-                    <Path Stroke="#F5F5F5" StrokeThickness="3"
+                <Canvas Width="10" Height="10">
+                    <Path Stroke="#D8DDE4" StrokeThickness="1.6"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Data="M 2,2 L 12,12 M 12,2 L 2,12" />
+                          Data="M 1,1 L 9,9 M 9,1 L 1,9" />
                 </Canvas>
-            </Button>
-            <Button x:Name="SettingsToolbarButton"
-                    Grid.Column="3"
-                    Click="SettingsToolbarButton_Click"
-                    Style="{StaticResource CaptionButtonStyle}"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
             </Button>
         </Grid>
 
+        <!-- Main Body -->
         <Grid Grid.Row="1" Background="#101113">
+            <!-- HOME / LIBRARY PAGE -->
             <Grid x:Name="HomePage">
                 <Grid x:Name="GameLoopFoundPanel" Visibility="Collapsed">
-                    <StackPanel Margin="54,26,18,22">
-                        <TextBlock Margin="0,0,0,18" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="My Games" />
+                    <StackPanel Margin="48,28,36,24">
+                        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Library" />
+                        <TextBlock Margin="0,4,0,22" FontSize="12.5" Foreground="#8892A0"
+                                   Text="Launch PUBG MOBILE directly through your configured GameLoop Beta profile." />
+
                         <WrapPanel>
-                            <Border x:Name="PubgGameCard" Width="128" Padding="0,4,0,8" Margin="0,0,14,0"
-                                    CornerRadius="8" Background="Transparent"
-                                    Cursor="Hand" ToolTip="Play PUBG MOBILE · Right-click for shortcuts"
+                            <Border x:Name="PubgGameCard"
+                                    Width="264"
+                                    Style="{StaticResource GameLibraryCardStyle}"
+                                    ToolTip="Click to play PUBG MOBILE · Right-click for shortcuts"
                                     MouseLeftButtonUp="PubgGameCard_MouseLeftButtonUp">
                                 <Grid>
-                                    <StackPanel>
-                                        <Border Width="96" Height="96" HorizontalAlignment="Center" CornerRadius="12">
-                                            <Border.Background><ImageBrush ImageSource="Assets/PubgMobile.png" Stretch="UniformToFill" /></Border.Background>
-                                        </Border>
-                                        <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#F2F2F2" Text="PUBG MOBILE" />
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Width="72" Height="72" CornerRadius="14" VerticalAlignment="Center">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="Assets/PubgMobile.png" Stretch="UniformToFill" />
+                                        </Border.Background>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <DockPanel LastChildFill="True">
+                                            <Button x:Name="PubgMoreButton"
+                                                    DockPanel.Dock="Right"
+                                                    Width="26" Height="26"
+                                                    Padding="0"
+                                                    Margin="4,-2,-4,0"
+                                                    VerticalAlignment="Top"
+                                                    Click="PubgMoreButton_Click"
+                                                    Style="{StaticResource CaptionButtonStyle}"
+                                                    ToolTip="More actions">
+                                                <ContentControl x:Name="PubgMoreIcon" Width="15" Height="15" />
+                                            </Button>
+                                            <TextBlock FontSize="14.5" FontWeight="SemiBold" Foreground="#F2F4F7"
+                                                       VerticalAlignment="Center" Text="PUBG MOBILE" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="HomeProfileSummaryText"
+                                                   Margin="0,5,0,0"
+                                                   FontSize="11.5"
+                                                   Foreground="#8F9AA8"
+                                                   Text="1080p · 120 FPS · Vulkan" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Border Background="#1D2B42" BorderBrush="#2E4A78" BorderThickness="1"
+                                                    CornerRadius="6" Padding="8,3">
+                                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#7CB0FF" Text="Play" />
+                                            </Border>
+                                        </StackPanel>
                                     </StackPanel>
-                                    <Button x:Name="PubgMoreButton" Width="24" Height="24" Padding="0" Margin="0,0,0,0"
-                                            VerticalAlignment="Top" HorizontalAlignment="Right"
-                                            Click="PubgMoreButton_Click" ToolTip="More PUBG actions">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-                                                <Setter Property="Opacity" Value="0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsMouseOver, ElementName=PubgGameCard}" Value="True">
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </DataTrigger>
-                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                        <ContentControl x:Name="PubgMoreIcon" Width="16" Height="16" />
-                                    </Button>
                                 </Grid>
                             </Border>
                         </WrapPanel>
-                        <TextBlock x:Name="HomeActionStatusText" Margin="0,10,0,0" MaxWidth="500" HorizontalAlignment="Left"
-                                   Foreground="#9DA4AE" FontSize="11" TextWrapping="Wrap" />
+
+                        <TextBlock x:Name="HomeActionStatusText"
+                                   Margin="0,14,0,0"
+                                   MaxWidth="520"
+                                   HorizontalAlignment="Left"
+                                   Foreground="#8F9AA8"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="GameLoopMissingPanel" Visibility="Collapsed" Margin="44,28,32,24">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid x:Name="GameLoopMissingPanel" Visibility="Collapsed" Margin="48,28,36,24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
                     <StackPanel Grid.Row="0">
-                        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Library" />
-                        <TextBlock Margin="0,4,0,0" Foreground="#A9A9A9" Text="No GameLoop Beta installation was found on this PC." />
+                        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Library" />
+                        <TextBlock Margin="0,4,0,0" FontSize="12.5" Foreground="#8892A0"
+                                   Text="No GameLoop Beta installation was found on this PC." />
                     </StackPanel>
                     <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,30">
-                        <ContentControl x:Name="GameLoopMissingIcon" HorizontalAlignment="Center" Width="40" Height="40" />
-                        <TextBlock Margin="0,15,0,0" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Foreground="#F2F2F2" Text="GameLoop Beta isn't installed" />
-                        <TextBlock Margin="0,8,0,20" HorizontalAlignment="Center" Foreground="#A9A9A9" Text="Simple needs GameLoop Beta. Install it, open it once, then come back here." />
-                        <Button HorizontalAlignment="Center" Padding="28,11" Content="Get GameLoop" Click="GetGameLoop_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                        <Border Width="64" Height="64" CornerRadius="16" Background="#16191E" BorderBrush="#262B34" BorderThickness="1"
+                                HorizontalAlignment="Center">
+                            <ContentControl x:Name="GameLoopMissingIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Width="30" Height="30" />
+                        </Border>
+                        <TextBlock Margin="0,16,0,0" HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold" Foreground="#F2F4F7"
+                                   Text="GameLoop Beta isn’t installed" />
+                        <TextBlock Margin="0,6,0,20" HorizontalAlignment="Center" FontSize="12.5" Foreground="#8F9AA8"
+                                   Text="Install GameLoop Beta, open it once to initialize its config, then come back here." />
+                        <Button HorizontalAlignment="Center" Padding="24,10" Content="Get GameLoop" Click="GetGameLoop_Click"
+                                Style="{StaticResource SettingsActionButtonStyle}" />
                     </StackPanel>
                 </Grid>
             </Grid>
 
+            <!-- SETTINGS PAGE -->
             <Grid x:Name="SettingsPage" Visibility="Collapsed">
-                <Grid Margin="24,18,10,18">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid Margin="22,12,18,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="244" />
+                        <ColumnDefinition Width="1" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Navigation Rail -->
                     <Grid Grid.Column="0" Margin="0,0,18,0">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <TextBlock Margin="8,0,0,16" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
-                        <Border Grid.Row="1" Margin="0,0,0,14" Background="#191B1E" BorderBrush="#3A3D42" BorderThickness="1" CornerRadius="6" Padding="10,2">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ContentControl x:Name="SettingsSearchIcon" Grid.Column="0" Margin="0,0,8,0" Width="15" Height="15" VerticalAlignment="Center" />
-                                <Grid Grid.Column="1">
-                                    <TextBox x:Name="SettingsSearchInput" Background="Transparent" BorderThickness="0" Foreground="#E5E7EB" FontSize="12" Padding="0,8" MinWidth="0" TextChanged="SettingsSearch_TextChanged" ToolTip="Search settings sections" GotKeyboardFocus="SettingsSearch_GotKeyboardFocus" LostKeyboardFocus="SettingsSearch_LostKeyboardFocus" />
-                                    <TextBlock x:Name="SettingsSearchHint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="#89919B" FontSize="12" Text="Search settings" />
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Margin="8,4,0,14" FontSize="20" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Settings" />
+
+                        <Border Grid.Row="1" Margin="0,0,0,12"
+                                Background="#15171B"
+                                BorderBrush="#272C35"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="11,0">
+                            <Grid Height="36">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ContentControl x:Name="SettingsSearchIcon" Grid.Column="0" Margin="0,0,8,0" Width="14" Height="14" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBox x:Name="SettingsSearchInput"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Foreground="#E7EAEE"
+                                             CaretBrush="#4F8EF7"
+                                             FontSize="12.5"
+                                             Padding="0"
+                                             VerticalContentAlignment="Center"
+                                             TextChanged="SettingsSearch_TextChanged"
+                                             GotKeyboardFocus="SettingsSearch_GotKeyboardFocus"
+                                             LostKeyboardFocus="SettingsSearch_LostKeyboardFocus" />
+                                    <TextBlock x:Name="SettingsSearchHint"
+                                               IsHitTestVisible="False"
+                                               VerticalAlignment="Center"
+                                               Foreground="#6D7684"
+                                               FontSize="12.5"
+                                               Text="Search settings..." />
                                 </Grid>
                             </Grid>
                         </Border>
-                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Style="{StaticResource SettingsScrollViewerStyle}">
-                            <StackPanel x:Name="SettingsNavigationList" />
+
+                        <ScrollViewer Grid.Row="2"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Style="{StaticResource LinaScrollViewerStyle}">
+                            <StackPanel x:Name="SettingsNavigationList" Margin="0,2,8,16" />
                         </ScrollViewer>
                     </Grid>
-                    <Border Grid.Column="1" Background="#3A3A3A" />
-                    <ScrollViewer Grid.Column="2" Margin="22,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Style="{StaticResource SettingsScrollViewerStyle}">
-                        <StackPanel x:Name="SettingsContentStack" MaxWidth="1400" HorizontalAlignment="Stretch">
-                        <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
-                        <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution, render detail, and FPS limit." />
 
-                        <StackPanel x:Name="GameSettingsPanel">
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
-                                <DockPanel>
-                                    <ComboBox x:Name="GameResolutionInput" Width="166" AutomationProperties.Name="Game resolution" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Game resolution" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="PUBG’s internal render size." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
-                                <DockPanel>
-                                    <ComboBox x:Name="RenderDetailInput" Width="166" AutomationProperties.Name="Render detail" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Render detail" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="Adjusts how much scene detail PUBG draws." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
-                                <DockPanel>
-                                    <ComboBox x:Name="FrameRateInput" Width="166" AutomationProperties.Name="Frame rate limit" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="FPS limit" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock x:Name="FrameRateDescription" Text="Choose a frame rate supported by GameLoop Beta." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
+                    <!-- Crisp Divider -->
+                    <Border Grid.Column="1" Background="#20232A" />
 
-                        <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <TextBox x:Name="WindowWidthInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Width" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Width" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                    <TextBlock Text="720–3840 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <TextBox x:Name="WindowHeightInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Height" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Height" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                    <TextBlock Text="720–2160 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <ComboBox x:Name="DpiInput" Width="166" AutomationProperties.Name="Screen density" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" IsEditable="True" IsTextSearchEnabled="False" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Screen density (DPI)" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="Choose a preset or enter 120–640 DPI." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <ComboBox x:Name="AutoFullscreenInput" Width="166" AutomationProperties.Name="Start GameLoop in fullscreen" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Start in fullscreen" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="GameLoop Beta opens fullscreen on its next start." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <ComboBox x:Name="AspectRatioInput" Width="166" AutomationProperties.Name="Match screen aspect ratio" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Match screen aspect ratio" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="Lets GameLoop Beta fit its window to the desktop screen ratio." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
-                                <DockPanel>
-                                    <ComboBox x:Name="HideFullscreenTopbarInput" Width="166" AutomationProperties.Name="Hide toolbar in fullscreen" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Hide toolbar in fullscreen" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="Hides GameLoop Beta’s top bar while fullscreen." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
+                    <!-- Right Content Pane + Sticky Save Bar -->
+                    <Grid Grid.Column="2" Margin="24,0,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                        <StackPanel x:Name="EngineSettingsPanel" Visibility="Collapsed">
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
-                                <DockPanel>
-                                    <ComboBox x:Name="EngineModeInput" Width="190" AutomationProperties.Name="Graphics engine" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Graphics engine" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="Renderer used by GameLoop Beta." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,12" Margin="0,0,0,6">
-                                <StackPanel>
-                                    <TextBlock Text="Available in this Beta" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                    <TextBlock Margin="0,5,0,0" Foreground="#A9A9A9" TextWrapping="Wrap"
-                                               Text="Vulkan and OpenGL are available. DirectX and DirectX Lite are shown above but disabled because GameLoop Beta does not provide those renderer backends. A companion app cannot add a renderer to GameLoop through a settings change." />
-                                    <TextBlock Margin="0,8,0,0" Foreground="#89919B" TextWrapping="Wrap"
-                                               Text="Applying a renderer choice requires GameLoop to be closed. The next GameLoop launch reads the new mode." />
+                        <ScrollViewer x:Name="SettingsContentScrollViewer"
+                                      Grid.Row="0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Style="{StaticResource LinaScrollViewerStyle}">
+                            <StackPanel x:Name="SettingsContentStack" HorizontalAlignment="Stretch" Margin="0,4,18,28">
+                                <TextBlock x:Name="SettingsSectionTitle"
+                                           Margin="0,0,0,4"
+                                           FontSize="22"
+                                           FontWeight="SemiBold"
+                                           Foreground="#F2F4F7"
+                                           Text="Game" />
+                                <TextBlock x:Name="SettingsSectionDescription"
+                                           Margin="0,0,0,20"
+                                           FontSize="13"
+                                           Foreground="#8A94A3"
+                                           Text="PUBG Mobile resolution, render detail, and FPS limit." />
+
+                                <!-- GAME SETTINGS -->
+                                <StackPanel x:Name="GameSettingsPanel">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="GameResolutionInput" Width="176"
+                                                      AutomationProperties.Name="Game resolution"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="SettingOption_Changed"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Game resolution" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Internal render resolution used by PUBG MOBILE." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="RenderDetailInput" Width="176"
+                                                      AutomationProperties.Name="Render detail"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="SettingOption_Changed"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Render detail" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Controls scene clarity and post-processing weight." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="FrameRateInput" Width="176"
+                                                      AutomationProperties.Name="Frame rate limit"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="SettingOption_Changed"
+                                                      SelectedValuePath="Tag"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="FPS limit" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock x:Name="FrameRateDescription"
+                                                           Text="Choose a frame rate supported by GameLoop Beta."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
                                 </StackPanel>
-                            </Border>
-                        </StackPanel>
 
-                        <StackPanel x:Name="OverlaySettingsPanel" Visibility="Collapsed">
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,14" Margin="0,0,0,8">
-                                <DockPanel LastChildFill="False">
-                                    <Button x:Name="OverlayToggleButton" DockPanel.Dock="Right" MinWidth="120" Padding="14,9"
-                                            Content="Show overlay" Click="OverlayToggleButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
-                                        <TextBlock Text="Performance overlay" FontSize="16" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock x:Name="OverlayStateText" Margin="0,5,0,0" Foreground="#A9A9A9" TextWrapping="Wrap"
-                                                   Text="A small always-on-top panel for live frame rate, CPU and memory." />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,12" Margin="0,0,0,8">
-                                <DockPanel>
-                                    <ComboBox x:Name="OverlayPositionInput" Width="150" AutomationProperties.Name="Overlay position"
-                                              Style="{StaticResource SettingsComboStyle}" SelectionChanged="OverlayPositionInput_SelectionChanged"
-                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Position" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Margin="0,3,0,0" Foreground="#A9A9A9" Text="Choose which corner of the primary display to use." />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,12" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="What the overlay reads" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                    <TextBlock Margin="0,6,0,0" Foreground="#A9A9A9" TextWrapping="Wrap"
-                                               Text="CPU and RAM come from Windows. FPS is read from GameLoop’s Android frame timings when PUBG is rendering; it shows — when that data is unavailable. Simple does not inject code or install a driver." />
+                                <!-- WINDOW SETTINGS -->
+                                <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Width="176" Height="38" Margin="18,0,0,0"
+                                                    Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="10" Padding="13,0">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                               FontSize="11.5" FontWeight="Medium" Foreground="#6F7885" Text="px" />
+                                                    <TextBox x:Name="WindowWidthInput" AutomationProperties.Name="Width"
+                                                             MaxLength="4" Style="{StaticResource SettingsInputStyle}"
+                                                             TextChanged="WindowSize_TextChanged" />
+                                                </DockPanel>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Window width" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Horizontal render window size (720–3840 px)." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Width="176" Height="38" Margin="18,0,0,0"
+                                                    Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="10" Padding="13,0">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                               FontSize="11.5" FontWeight="Medium" Foreground="#6F7885" Text="px" />
+                                                    <TextBox x:Name="WindowHeightInput" AutomationProperties.Name="Height"
+                                                             MaxLength="4" Style="{StaticResource SettingsInputStyle}"
+                                                             TextChanged="WindowSize_TextChanged" />
+                                                </DockPanel>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Window height" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Vertical render window size (720–2160 px)." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="DpiInput" Width="176"
+                                                      AutomationProperties.Name="Screen density"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="SettingOption_Changed"
+                                                      IsEditable="True" IsTextSearchEnabled="False"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Screen density (DPI)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Pick a preset or type any value from 120 to 640 DPI." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="AutoFullscreenToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Start in fullscreen"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Start in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Automatically enter fullscreen on GameLoop’s next launch." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="AspectRatioToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Match screen aspect ratio"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Match screen aspect ratio" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Fits GameLoop’s render canvas to your monitor’s aspect ratio." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="HideFullscreenTopbarToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Hide toolbar in fullscreen"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Hide toolbar in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Keeps GameLoop’s top bar hidden while playing in fullscreen." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
                                 </StackPanel>
-                            </Border>
-                        </StackPanel>
 
-                        <Border x:Name="SettingsPlaceholderPanel" Style="{StaticResource SettingsCardStyle}" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="SettingsPlaceholderTitle" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                <TextBlock x:Name="SettingsPlaceholderDescription" Margin="0,8,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                <!-- ENGINE SETTINGS -->
+                                <StackPanel x:Name="EngineSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="EngineModeInput" Width="192"
+                                                      AutomationProperties.Name="Graphics engine"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="SettingOption_Changed"
+                                                      SelectedValuePath="Tag"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Graphics engine" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Renderer backend used by GameLoop Beta." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
+                                        <StackPanel>
+                                            <TextBlock Text="Supported backends in this Beta" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                            <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="Vulkan and OpenGL are supported. DirectX and DirectX Lite are disabled because GameLoop Beta does not ship those renderer binaries." />
+                                            <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="#6D7684" TextWrapping="Wrap"
+                                                       Text="Close GameLoop before applying a renderer change so the next launch picks it up cleanly." />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="LAUNCH &amp; STABILITY" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="AutoCloseAppMarketToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Close AppMarket when PUBG starts"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Close AppMarket when PUBG starts" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Automatically closes GameLoop’s store window once PUBG is running so exiting PUBG closes everything cleanly."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="RestartBrokenStartToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Auto-retry broken start"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Auto-retry a broken start" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="If Android ADB fails to respond or PUBG doesn’t launch on the first attempt, Simple retries once automatically."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- OVERLAY SETTINGS -->
+                                <StackPanel x:Name="OverlaySettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="OverlayEnabledToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Enable performance overlay"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="OverlayEnabledToggle_Changed"
+                                                      Unchecked="OverlayEnabledToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Performance overlay" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock x:Name="OverlayStateText"
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Shows live FPS, CPU and RAM only on top of the active GameLoop / PUBG window." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <!-- Live Visual Preview Stage -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,18">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,14">
+                                                <Border DockPanel.Dock="Right" Background="#17241D" BorderBrush="#244232" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                    <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="#4ADE80" Text="GameLoop window only" />
+                                                </Border>
+                                                <TextBlock Text="LIVE PREVIEW" FontSize="10.5" FontWeight="SemiBold" Foreground="#7A8494" VerticalAlignment="Center" />
+                                            </DockPanel>
+
+                                            <Border Background="#0C0D10" BorderBrush="#20242C" BorderThickness="1" CornerRadius="12" Padding="24,22">
+                                                <Grid x:Name="OverlayPreviewHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Grid.LayoutTransform>
+                                                        <ScaleTransform x:Name="OverlayPreviewScale" ScaleX="1" ScaleY="1" />
+                                                    </Grid.LayoutTransform>
+                                                    <!-- Preview A: Telemetry Graph Card (Pin 1 style) -->
+                                                    <Border x:Name="PreviewTelemetryCard"
+                                                            Width="228"
+                                                            CornerRadius="18"
+                                                            BorderThickness="1"
+                                                            Padding="15,13,15,12"
+                                                            Effect="{StaticResource CardPreviewShadow}">
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#1F2126" Offset="0" />
+                                                                <GradientStop Color="#14161A" Offset="0.55" />
+                                                                <GradientStop Color="#101215" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                        <Border.BorderBrush>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                                                                <GradientStop Color="#66FFFFFF" Offset="0" />
+                                                                <GradientStop Color="#22FFFFFF" Offset="0.4" />
+                                                                <GradientStop Color="#12FFFFFF" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Border.BorderBrush>
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <ContentControl x:Name="PreviewTelemetryIcon" DockPanel.Dock="Right" Width="15" Height="15" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                                                    <TextBlock Text="118" FontSize="28" FontWeight="SemiBold" Foreground="#FFFFFF" Typography.NumeralAlignment="Tabular" LineHeight="28" />
+                                                                    <TextBlock Text="FPS" FontSize="11" FontWeight="SemiBold" Foreground="#8892A0" Margin="6,0,0,3" VerticalAlignment="Bottom" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                            <StackPanel Margin="0,8,0,10">
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                                    <Ellipse Width="5" Height="5" Fill="#F2542D" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                    <TextBlock Text="CPU:" FontFamily="Consolas" FontSize="10" Foreground="#808A98" Margin="0,0,4,0" />
+                                                                    <TextBlock Text="34%" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#E5EAF0" Margin="0,0,12,0" />
+                                                                    <Ellipse Width="5" Height="5" Fill="#7B61FF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                    <TextBlock Text="RAM:" FontFamily="Consolas" FontSize="10" Foreground="#808A98" Margin="0,0,4,0" />
+                                                                    <TextBlock Text="8.4 GB" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#E5EAF0" />
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                            <!-- Static preview pill bars -->
+                                                            <Grid Height="42">
+                                                                <UniformGrid Columns="16" VerticalAlignment="Bottom" Height="38">
+                                                                    <Border Width="4" Height="20" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="26" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="22" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="30" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="16" CornerRadius="2" Background="#7B61FF" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="24" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="28" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="36" CornerRadius="2" Background="#F2542D" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="29" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="27" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="31" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="25" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="28" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="32" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="30" CornerRadius="2" Background="#363B44" VerticalAlignment="Bottom" />
+                                                                    <Border Width="4" Height="34" CornerRadius="2" Background="#18D46B" VerticalAlignment="Bottom" />
+                                                                </UniformGrid>
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- Preview B: Split Minimal Card (Pin 2 style) -->
+                                                    <Border x:Name="PreviewSplitCard"
+                                                            Width="228"
+                                                            CornerRadius="18"
+                                                            BorderBrush="#262A32"
+                                                            BorderThickness="1"
+                                                            ClipToBounds="True"
+                                                            Visibility="Collapsed"
+                                                            Effect="{StaticResource CardPreviewShadow}">
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="1" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+
+                                                            <!-- Upper Obsidian Hero Zone -->
+                                                            <Grid Grid.Row="0" Background="#08090B">
+                                                                <!-- Subtle rising glow from divider -->
+                                                                <Border Height="42" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                                                    <Border.Background>
+                                                                        <RadialGradientBrush Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.65" RadiusY="0.95">
+                                                                            <GradientStop Color="#44F46D6D" Offset="0" />
+                                                                            <GradientStop Color="#00F46D6D" Offset="1" />
+                                                                        </RadialGradientBrush>
+                                                                    </Border.Background>
+                                                                </Border>
+                                                                <StackPanel Margin="16,13,16,14">
+                                                                    <DockPanel>
+                                                                        <Ellipse DockPanel.Dock="Right" Width="7" Height="7" Fill="#F46D6D" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="Frame rate" FontSize="11.5" FontWeight="SemiBold" Foreground="#F46D6D" />
+                                                                    </DockPanel>
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Bottom">
+                                                                        <TextBlock Text="118" FontSize="30" FontWeight="SemiBold" Foreground="#FFFFFF" Typography.NumeralAlignment="Tabular" LineHeight="30" />
+                                                                        <TextBlock Text="FPS" FontSize="11.5" FontWeight="Medium" Foreground="#7A8390" Margin="6,0,0,4" VerticalAlignment="Bottom" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </Grid>
+
+                                                            <!-- Luminous 1px Divider -->
+                                                            <Border Grid.Row="1">
+                                                                <Border.Background>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                        <GradientStop Color="#1AFFFFFF" Offset="0" />
+                                                                        <GradientStop Color="#CCF46D6D" Offset="0.5" />
+                                                                        <GradientStop Color="#1AFFFFFF" Offset="1" />
+                                                                    </LinearGradientBrush>
+                                                                </Border.Background>
+                                                            </Border>
+
+                                                            <!-- Lower Matte Charcoal Stats Zone -->
+                                                            <Border Grid.Row="2" Background="#16181C" Padding="16,12">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <StackPanel Grid.Column="0">
+                                                                        <TextBlock Text="CPU" FontSize="10" Foreground="#7D8694" />
+                                                                        <TextBlock Text="34%" Margin="0,3,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#F2F4F7" Typography.NumeralAlignment="Tabular" />
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="1">
+                                                                        <TextBlock Text="RAM" FontSize="10" Foreground="#7D8694" />
+                                                                        <TextBlock Text="8.4 GB" Margin="0,3,0,0" FontSize="15" FontWeight="SemiBold" Foreground="#F2F4F7" Typography.NumeralAlignment="Tabular" />
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Overlay Style Selector -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <RadioButton x:Name="OverlayStyleTelemetryRadio"
+                                                     Grid.Column="0"
+                                                     GroupName="OverlayStyleGroup"
+                                                     Style="{StaticResource OverlayStyleChoiceCard}"
+                                                     Checked="OverlayStyle_Changed">
+                                            <StackPanel>
+                                                <TextBlock Text="Telemetry Graph" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Specular charcoal card with live vertical pill-bar FPS history." />
+                                            </StackPanel>
+                                        </RadioButton>
+
+                                        <RadioButton x:Name="OverlayStyleSplitRadio"
+                                                     Grid.Column="2"
+                                                     GroupName="OverlayStyleGroup"
+                                                     Style="{StaticResource OverlayStyleChoiceCard}"
+                                                     Checked="OverlayStyle_Changed">
+                                            <StackPanel>
+                                                <TextBlock Text="Split Minimal" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Obsidian FPS hero zone with luminous divider and CPU/RAM footer." />
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </Grid>
+
+                                    <!-- Corner Position -->
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="OverlayPositionInput" Width="176"
+                                                      AutomationProperties.Name="Overlay position"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="OverlayPositionInput_SelectionChanged"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Screen corner" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Pins the overlay inside that corner of the GameLoop game window." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <!-- Size Slider -->
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                                                <Slider x:Name="OverlaySizeSlider" Width="154" Minimum="70" Maximum="140" Value="100"
+                                                        TickFrequency="5" IsSnapToTickEnabled="True"
+                                                        Style="{StaticResource SettingsSliderStyle}"
+                                                        ValueChanged="OverlaySizeSlider_ValueChanged" />
+                                                <TextBlock x:Name="OverlaySizeValueText" Width="44" TextAlignment="Right"
+                                                           VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="100%" />
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Size" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Scale the overlay card smaller or larger to fit your display." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <!-- Transparency / Opacity Slider -->
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                                                <Slider x:Name="OverlayOpacitySlider" Width="154" Minimum="35" Maximum="100" Value="96"
+                                                        TickFrequency="5" IsSnapToTickEnabled="True"
+                                                        Style="{StaticResource SettingsSliderStyle}"
+                                                        ValueChanged="OverlayOpacitySlider_ValueChanged" />
+                                                <TextBlock x:Name="OverlayOpacityValueText" Width="44" TextAlignment="Right"
+                                                           VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="96%" />
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Opacity" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Adjust how transparent the overlay appears over PUBG." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <!-- 60-Second Benchmark -->
+                                    <TextBlock Text="BENCHMARK" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button x:Name="BenchmarkToggleButton"
+                                                        DockPanel.Dock="Right"
+                                                        Margin="18,0,0,0"
+                                                        MinWidth="124"
+                                                        Content="Run benchmark"
+                                                        Click="BenchmarkToggleButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="60-second benchmark" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="BenchmarkStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Start it, then play PUBG for a minute: records average FPS, 1% low, CPU and RAM." />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border x:Name="BenchmarkResultCard" Margin="0,12,0,0" Padding="14,10"
+                                                    Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9"
+                                                    Visibility="Collapsed">
+                                                <TextBlock x:Name="BenchmarkResultText" FontFamily="Consolas" FontSize="11.5"
+                                                           Foreground="#DCE4EE" TextWrapping="Wrap" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
+                                        <StackPanel>
+                                            <TextBlock Text="How metrics are read" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                            <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="CPU and RAM come directly from Windows. FPS is read from GameLoop’s Android SurfaceFlinger frame timings while PUBG is rendering. No DLL injection or kernel driver is used, and the overlay stays hidden outside GameLoop." />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- STREAMING SETTINGS -->
+                                <StackPanel x:Name="StreamingSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="StreamerModeToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Enable Streamer Mode"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="StreamerModeToggle_Changed"
+                                                      Unchecked="StreamerModeToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="STREAMER MODE" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,4" />
+                                                <TextBlock Text="Fix black capture of fullscreen GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="At custom resolutions, OBS and Discord can show a black screen in exclusive fullscreen. Streamer Mode converts the active GameLoop window to clean borderless fullscreen while keeping the taskbar hidden." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right"
+                                                        Content="Check GameLoop window"
+                                                        Click="CheckStreamWindowButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="LIVE STATUS" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                        <Border x:Name="StreamerStatusBadge" Background="#1D2027" BorderBrush="#2E333E" BorderThickness="1" CornerRadius="10" Padding="9,3">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Ellipse x:Name="StreamerStatusDot" Width="6" Height="6" Fill="#7E8896" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                <TextBlock x:Name="StreamerStatusBadgeText" FontSize="11" FontWeight="SemiBold" Foreground="#CBD2DC" Text="Off" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock x:Name="StreamerLiveDetailText" Margin="0,10,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="Streamer Mode is off." />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Grid Margin="0,4,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Style="{StaticResource SettingsCardStyle}" Margin="0" Background="#131519">
+                                            <StackPanel>
+                                                <TextBlock Text="TEST YOUR CAPTURE" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,8" />
+                                                <TextBlock FontSize="11.5" LineHeight="19" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="1. Turn Streamer Mode on and launch GameLoop.&#x0a;2. In OBS, add Window Capture for GameLoop — or share it in Discord.&#x0a;3. Verify the preview shows the game instead of black.&#x0a;4. Turn Streamer Mode off any time to restore the original window style." />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="2" Style="{StaticResource SettingsCardStyle}" Margin="0" Background="#131519">
+                                            <StackPanel>
+                                                <TextBlock Text="WHAT IT NEVER DOES" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,8" />
+                                                <TextBlock FontSize="11.5" LineHeight="19" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="• Never injects DLLs or modifies GameLoop binaries.&#x0a;• Never touches mouse input, keymaps, or PUBG files.&#x0a;• Leaves windowed GameLoop sessions alone.&#x0a;• Restores window flags cleanly when turned off or when Simple closes." />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- STORAGE & RECOVERY SETTINGS -->
+                                <StackPanel x:Name="StorageSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="RECOVERY VAULT" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,10" />
+                                            <DockPanel Margin="0,0,0,12">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                    <Button Content="Open folder" Click="OpenBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                                    <Button Content="Create backup" Click="CreateManualBackupButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                                    <Button x:Name="RestoreBackupButton" Content="Restore latest" Click="RestoreLatestBackupButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="GameLoop Configs.db backups" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="RecoveryVaultSummaryText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Scanning backups..." />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock x:Name="StorageActionFeedbackText" FontSize="12" Foreground="#7CB0FF" Visibility="Collapsed" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <DockPanel Margin="2,12,2,8">
+                                        <Button DockPanel.Dock="Right" Content="Rescan" Click="RescanStorageButton_Click"
+                                                Padding="10,4" FontSize="11.5" Style="{StaticResource SecondaryButtonStyle}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="STORAGE CLEANER" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+                                            <TextBlock Margin="0,3,0,0" FontSize="11.5" Foreground="#6D7684"
+                                                       Text="Safe leftovers only — never touches Android disk, PUBG data, keymaps, or Configs.db." />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <TextBlock x:Name="CleanerLogsSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                            <CheckBox x:Name="CleanLogsToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="GameLoop logs &amp; crash reports" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Old diagnostic logs and crash dumps rebuilt fresh on next start." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <TextBlock x:Name="CleanerCacheSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                            <CheckBox x:Name="CleanCacheToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="GameLoop web &amp; store cache" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Cached images and pages from GameLoop’s built-in store browser." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <TextBlock x:Name="CleanerTempSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                            <CheckBox x:Name="CleanTempToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="GameLoop temporary files" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Installer and update leftovers inside GameLoop’s temp directories." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
+                                        <DockPanel>
+                                            <Button x:Name="CleanSelectedButton" DockPanel.Dock="Right"
+                                                    Content="Clean selected"
+                                                    Click="CleanSelectedButton_Click"
+                                                    Style="{StaticResource SettingsActionButtonStyle}" />
+                                            <TextBlock x:Name="CleanerTotalSummaryText" VerticalAlignment="Center"
+                                                       FontSize="12.5" Foreground="#9AA3AE" Text="0 B selected to free." />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- ABOUT & DIAGNOSTICS -->
+                                <StackPanel x:Name="AboutSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Background="#1D222B" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
+                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.2" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Simple for GameLoop Beta" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Lightweight companion for PUBG MOBILE launch, safe SQLite config edits, and live telemetry." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                <Button Content="Refresh" Click="RefreshStatusButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                                <Button Content="Open backups" Click="OpenBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="GameLoop bridge &amp; backups" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock x:Name="AboutBridgeDetailText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Checking GameLoop Beta configuration..." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock x:Name="SettingsBridgeStatusText"
+                                           Margin="2,6,0,0"
+                                           FontSize="12"
+                                           Foreground="#7E8897"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
-                        </Border>
+                        </ScrollViewer>
 
-                        <TextBlock x:Name="SettingsBridgeStatusText" Margin="0,4,0,12" Foreground="#A9A9A9" TextWrapping="Wrap" />
-
-                        <Border x:Name="SaveSettingsBar" Background="#1B1B1B" BorderBrush="#343434" BorderThickness="1" CornerRadius="9" Padding="16" Visibility="Collapsed">
+                        <!-- Sticky Bottom Save / Discard Bar -->
+                        <Border x:Name="SaveSettingsBar"
+                                Grid.Row="1"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,10,18,0"
+                                Background="#171A20"
+                                BorderBrush="#2D333E"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="16,12"
+                                Visibility="Collapsed"
+                                Effect="{StaticResource CardPreviewShadow}">
                             <DockPanel LastChildFill="False">
-                                <TextBlock x:Name="SettingsValidationText" DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#A9A9A9" Text="Unsaved changes" />
-                                <Button DockPanel.Dock="Right" Margin="18,0,0,0" Content="Save changes" Click="SaveSettings_Click" Style="{StaticResource SettingsActionButtonStyle}" />
-                                <Button DockPanel.Dock="Right" Content="Discard" Click="DiscardSettings_Click" Style="{StaticResource CaptionButtonStyle}" Padding="16,10" />
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="#4F8EF7" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="SettingsValidationText"
+                                               VerticalAlignment="Center"
+                                               FontSize="12.5"
+                                               Foreground="#CFD6E0"
+                                               Text="Unsaved changes" />
+                                </StackPanel>
+                                <Button x:Name="SaveChangesButton"
+                                        DockPanel.Dock="Right"
+                                        Margin="10,0,0,0"
+                                        Content="Save changes"
+                                        Click="SaveSettings_Click"
+                                        Style="{StaticResource SettingsActionButtonStyle}" />
+                                <Button DockPanel.Dock="Right"
+                                        Content="Discard"
+                                        Click="DiscardSettings_Click"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
                             </DockPanel>
                         </Border>
-                    </StackPanel>
-                    </ScrollViewer>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>
 
-        <Grid x:Name="ApplyDialogLayer" Grid.RowSpan="2" Panel.ZIndex="100" Background="#B8000000" Visibility="Collapsed">
-            <Border Width="480" MaxWidth="640" Margin="24" Padding="20"
+        <!-- Apply Confirmation / Result Modal -->
+        <Grid x:Name="ApplyDialogLayer" Grid.RowSpan="2" Panel.ZIndex="100" Background="#BA000000" Visibility="Collapsed">
+            <Border Width="476" MaxWidth="620" Margin="24" Padding="22"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#1B1D20" BorderBrush="#3B3F45" BorderThickness="1" CornerRadius="10">
-                <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="0" Opacity="0.58" />
-                </Border.Effect>
+                    Background="#181B20" BorderBrush="#2F3540" BorderThickness="1" CornerRadius="14"
+                    Effect="{StaticResource DialogShadow}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -773,46 +1874,46 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="32" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="38" Height="38" CornerRadius="11" Background="#263A52" VerticalAlignment="Top">
+                        <Border Width="38" Height="38" CornerRadius="11" Background="#1D2B42" VerticalAlignment="Top">
                             <ContentControl x:Name="ApplyDialogIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Grid.Column="1" Margin="8,0,8,0">
-                            <TextBlock x:Name="ApplyDialogTitle" FontSize="18" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Review your changes" />
-                            <TextBlock x:Name="ApplyDialogDescription" Margin="0,5,0,0" FontSize="12" Foreground="#A9A9A9"
+                            <TextBlock x:Name="ApplyDialogTitle" FontSize="17" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Review your changes" />
+                            <TextBlock x:Name="ApplyDialogDescription" Margin="0,4,0,0" FontSize="12.5" Foreground="#8F9AA8"
                                        TextWrapping="Wrap" Text="These settings will be written to GameLoop Beta and used on its next start." />
                         </StackPanel>
                         <Button x:Name="ApplyDialogCloseButton" Grid.Column="2" Width="30" Height="30" Padding="0"
                                 Click="ApplyDialogCancel_Click"
                                 Style="{StaticResource CaptionButtonStyle}" VerticalAlignment="Top"
                                 AutomationProperties.Name="Close confirmation">
-                            <Path Width="12" Height="12" Data="M18,6 L6,18 M6,6 L18,18"
-                                  Stretch="Uniform" Stroke="#D8D8D8" StrokeThickness="2"
+                            <Path Width="11" Height="11" Data="M18,6 L6,18 M6,6 L18,18"
+                                  Stretch="Uniform" Stroke="#B5BECB" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                         </Button>
                     </Grid>
 
-                    <Border Grid.Row="1" Margin="0,0,0,10" Padding="14,12" Background="#141619"
-                            BorderBrush="#30343A" BorderThickness="1" CornerRadius="7">
+                    <Border Grid.Row="1" Margin="0,0,0,10" Padding="14,12" Background="#121417"
+                            BorderBrush="#272C35" BorderThickness="1" CornerRadius="10">
                         <StackPanel>
-                            <TextBlock Text="CHANGES TO APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#8F9AA7" />
-                            <TextBlock x:Name="ApplyDialogSummary" Margin="0,8,0,0" FontSize="12" Foreground="#E1E5EA"
-                                       TextWrapping="Wrap" LineHeight="19" Text="Game settings" />
+                            <TextBlock Text="CHANGES TO APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" />
+                            <TextBlock x:Name="ApplyDialogSummary" Margin="0,8,0,0" FontSize="12.5" Foreground="#E1E6EC"
+                                       TextWrapping="Wrap" LineHeight="20" Text="Game settings" />
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="ApplyDialogBackupCard" Grid.Row="2" Margin="0,0,0,16" Padding="14,11"
-                            Background="#22262B" BorderBrush="#343A42" BorderThickness="1" CornerRadius="7">
+                    <Border x:Name="ApplyDialogBackupCard" Grid.Row="2" Margin="0,0,0,18" Padding="14,11"
+                            Background="#1B1F26" BorderBrush="#2B313C" BorderThickness="1" CornerRadius="10">
                         <StackPanel>
-                            <TextBlock x:Name="ApplyDialogBackupTitle" Text="BACKUP" FontSize="10" FontWeight="SemiBold" Foreground="#8F9AA7" />
-                            <TextBlock x:Name="ApplyDialogBackupText" Margin="0,6,0,0" FontSize="11" Foreground="#B8C1CB"
+                            <TextBlock x:Name="ApplyDialogBackupTitle" Text="SAFE APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" />
+                            <TextBlock x:Name="ApplyDialogBackupText" Margin="0,5,0,0" FontSize="11.5" Foreground="#AEB7C4"
                                        TextWrapping="Wrap" Text="Simple will create a backup before applying." />
                         </StackPanel>
                     </Border>
 
                     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="ApplyDialogCancelButton" MinWidth="92" Margin="0,0,8,0" Padding="14,9"
-                                Content="Cancel" Click="ApplyDialogCancel_Click" Style="{StaticResource CaptionButtonStyle}" IsCancel="True" />
-                        <Button x:Name="ApplyDialogPrimaryButton" MinWidth="118" Padding="16,9"
+                        <Button x:Name="ApplyDialogCancelButton" MinWidth="90" Margin="0,0,8,0" Padding="14,9"
+                                Content="Cancel" Click="ApplyDialogCancel_Click" Style="{StaticResource SecondaryButtonStyle}" IsCancel="True" />
+                        <Button x:Name="ApplyDialogPrimaryButton" MinWidth="120" Padding="16,9"
                                 Content="Apply settings" Click="ApplyDialogPrimary_Click"
                                 Style="{StaticResource SettingsActionButtonStyle}" />
                     </StackPanel>
@@ -820,5 +1921,4 @@
             </Border>
         </Grid>
     </Grid>
-
 </Window>

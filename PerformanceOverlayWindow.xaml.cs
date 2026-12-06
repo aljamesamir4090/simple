@@ -2,11 +2,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
-using System.Runtime.InteropServices.ComTypes;
 
 namespace Simple;
 
@@ -21,11 +23,40 @@ public partial class PerformanceOverlayWindow : Window
         "com.pubg.imobile"
     ];
 
+    // Strictly GameLoop emulator / game render host processes (excludes store/launcher apps & all other windows)
+    private static readonly HashSet<string> GameLoopGameProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AndroidEmulatorEn",
+        "AndroidEmulatorEx",
+        "AndroidEmulator",
+        "GameLoopEmulator",
+        "aow_exe",
+        "GameLoop"
+    };
+
     private const int GwlExStyle = -20;
     private const long WsExTransparent = 0x00000020L;
+    private const long WsExToolWindow = 0x00000080L;
     private const long WsExNoActivate = 0x08000000L;
+    private const int BarCount = 20;
+
+    private static readonly Brush BarNormalBrush = Freeze(new SolidColorBrush(Color.FromRgb(54, 60, 70)));
+    private static readonly Brush BarIdleBrush = Freeze(new SolidColorBrush(Color.FromRgb(36, 40, 48)));
+    private static readonly Brush BarPeakBrush = Freeze(new SolidColorBrush(Color.FromRgb(242, 84, 45)));
+    private static readonly Brush BarMinBrush = Freeze(new SolidColorBrush(Color.FromRgb(123, 97, 255)));
+    private static readonly Brush BarLatestBrush = Freeze(new SolidColorBrush(Color.FromRgb(24, 212, 107)));
+
     private readonly string? _gameLoopRoot;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly Border[] _bars = new Border[BarCount];
+    private readonly Queue<int> _fpsHistory = new(BarCount);
+
+    private string? _position;
+    private string _style = "Telemetry";
+    private double _scale = 1.0;
+    private int _opacityPercent = 96;
+    private double? _lastCpuPercent;
+    private double? _lastRamGb;
     private int _metricTick;
     private long _previousIdle;
     private long _previousKernel;
@@ -33,25 +64,59 @@ public partial class PerformanceOverlayWindow : Window
     private bool _hasPreviousCpuSample;
     private bool _fpsReadInProgress;
     private int _fpsPollCount;
+    private bool _isAttachedToGame;
 
-    public PerformanceOverlayWindow(string? gameLoopRoot, string? position)
+    public event Action<int?, double?, double?>? MetricsSampled;
+
+    public PerformanceOverlayWindow(string? gameLoopRoot, string? position, string? style = "Telemetry", int sizePercent = 100, int opacityPercent = 96)
     {
         InitializeComponent();
         _gameLoopRoot = gameLoopRoot;
         _position = position;
 
-        _timer.Interval = TimeSpan.FromMilliseconds(40);
+        TelemetryIconHost.Content = LucideIcons.Create("activity", 15, Color.FromRgb(136, 146, 160));
+        InitializeBars();
+        SetScalePercent(sizePercent);
+        SetOpacityPercent(opacityPercent);
+        SetOverlayStyle(style);
+
+        _timer.Interval = TimeSpan.FromMilliseconds(50);
         _timer.Tick += MetricsTimer_Tick;
-        Loaded += (_, _) =>
-        {
-            SetMousePassthrough();
-            UpdateGameLoopAttachment();
-            _timer.Start();
-        };
+
+        SourceInitialized += (_, _) => ApplyOverlayWindowStyles();
         Closed += (_, _) => _timer.Stop();
     }
 
-    private string? _position;
+    private static Brush Freeze(SolidColorBrush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    private void InitializeBars()
+    {
+        TelemetryBarsGrid.Children.Clear();
+        for (var i = 0; i < BarCount; i++)
+        {
+            var bar = new Border
+            {
+                Width = 4,
+                Height = 5,
+                CornerRadius = new CornerRadius(2),
+                Background = BarIdleBrush,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            _bars[i] = bar;
+            TelemetryBarsGrid.Children.Add(bar);
+        }
+    }
+
+    public void StartMonitoring()
+    {
+        UpdateGameLoopAttachment();
+        if (!_timer.IsEnabled) _timer.Start();
+    }
 
     public void PositionAt(string? position)
     {
@@ -59,18 +124,55 @@ public partial class PerformanceOverlayWindow : Window
         UpdateGameLoopAttachment();
     }
 
-    private void SetMousePassthrough()
+    public void SetOverlayStyle(string? style)
+    {
+        _style = string.Equals(style, "Split", StringComparison.OrdinalIgnoreCase) ? "Split" : "Telemetry";
+        var isSplit = _style == "Split";
+        TelemetryCardRoot.Visibility = isSplit ? Visibility.Collapsed : Visibility.Visible;
+        SplitCardRoot.Visibility = isSplit ? Visibility.Visible : Visibility.Collapsed;
+        ApplyWindowDimensions();
+    }
+
+    public void SetScalePercent(int sizePercent)
+    {
+        _scale = Math.Clamp(sizePercent, 70, 140) / 100d;
+        if (OverlayScaleTransform is not null)
+        {
+            OverlayScaleTransform.ScaleX = _scale;
+            OverlayScaleTransform.ScaleY = _scale;
+        }
+        ApplyWindowDimensions();
+    }
+
+    public void SetOpacityPercent(int opacityPercent)
+    {
+        _opacityPercent = Math.Clamp(opacityPercent, 35, 100);
+        Opacity = _opacityPercent / 100d;
+    }
+
+    private void ApplyWindowDimensions()
+    {
+        var baseWidth = _style == "Split" ? 248d : 252d;
+        var baseHeight = _style == "Split" ? 166d : 174d;
+        Width = Math.Ceiling(baseWidth * _scale);
+        Height = Math.Ceiling(baseHeight * _scale);
+        if (_isAttachedToGame) UpdateGameLoopAttachment();
+    }
+
+    private void ApplyOverlayWindowStyles()
     {
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero) return;
         var current = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
-        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(current | WsExTransparent | WsExNoActivate));
+        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(current | WsExTransparent | WsExToolWindow | WsExNoActivate));
     }
 
     private void MetricsTimer_Tick(object? sender, EventArgs e)
     {
         UpdateGameLoopAttachment();
-        if (++_metricTick % 25 != 0) return;
+        if (!_isAttachedToGame) return;
+
+        if (++_metricTick % 20 != 0) return;
         ReadHostMetrics();
         if (_fpsReadInProgress || ++_fpsPollCount % 2 != 0) return;
 
@@ -79,61 +181,166 @@ public partial class PerformanceOverlayWindow : Window
         {
             _fpsReadInProgress = false;
             var reading = task.Status == TaskStatus.RanToCompletion ? task.Result : null;
-            FpsValueText.Text = reading is { } fps ? fps.ToString(CultureInfo.InvariantCulture) : "—";
-            FpsDetailText.Text = reading is null ? "No frame data" : "Presented";
-            OverlayConnectionText.Text = reading is null ? "Waiting for game" : "Game active";
+            UpdateFpsDisplay(reading);
+            MetricsSampled?.Invoke(reading, _lastCpuPercent, _lastRamGb);
         }));
+    }
+
+    private void UpdateFpsDisplay(int? reading)
+    {
+        var fpsLabel = reading is { } fps ? fps.ToString(CultureInfo.InvariantCulture) : "—";
+        TelemetryFpsText.Text = fpsLabel;
+        SplitFpsText.Text = fpsLabel;
+        SplitStatusLabel.Text = reading is null ? "Waiting for PUBG" : "Frame rate";
+
+        if (reading is { } value)
+        {
+            if (_fpsHistory.Count >= BarCount) _fpsHistory.Dequeue();
+            _fpsHistory.Enqueue(value);
+        }
+
+        RenderFpsBars();
+    }
+
+    private void RenderFpsBars()
+    {
+        if (_fpsHistory.Count == 0)
+        {
+            TelemetryPeakText.Text = "—";
+            TelemetryMinText.Text = "—";
+            for (var i = 0; i < BarCount; i++)
+            {
+                _bars[i].Height = 5;
+                _bars[i].Background = BarIdleBrush;
+            }
+            return;
+        }
+
+        var samples = _fpsHistory.ToArray();
+        var peak = samples.Max();
+        var min = samples.Min();
+        var scaleMax = Math.Max(60, Math.Max(peak, 120));
+
+        TelemetryPeakText.Text = peak.ToString(CultureInfo.InvariantCulture);
+        TelemetryMinText.Text = min.ToString(CultureInfo.InvariantCulture);
+
+        var peakIndex = Array.LastIndexOf(samples, peak);
+        var minIndex = Array.LastIndexOf(samples, min);
+        var latestIndex = samples.Length - 1;
+        var offset = BarCount - samples.Length;
+
+        for (var i = 0; i < BarCount; i++)
+        {
+            if (i < offset)
+            {
+                _bars[i].Height = 5;
+                _bars[i].Background = BarIdleBrush;
+                continue;
+            }
+
+            var sampleIndex = i - offset;
+            var normalized = Math.Clamp(samples[sampleIndex] / (double)scaleMax, 0.12, 1.0);
+            _bars[i].Height = Math.Round(6 + normalized * 34);
+
+            if (sampleIndex == latestIndex)
+                _bars[i].Background = BarLatestBrush;
+            else if (sampleIndex == peakIndex && peak != min)
+                _bars[i].Background = BarPeakBrush;
+            else if (sampleIndex == minIndex && peak != min)
+                _bars[i].Background = BarMinBrush;
+            else
+                _bars[i].Background = BarNormalBrush;
+        }
     }
 
     private void UpdateGameLoopAttachment()
     {
         var foreground = GetForegroundWindow();
-        var foregroundThread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out var foregroundPid);
-        if (foreground == IntPtr.Zero || foregroundThread == 0)
+        if (foreground == IntPtr.Zero || IsIconic(foreground))
         {
-            Hide();
-            return;
-        }
-        GetWindowThreadProcessId(foreground, out var activeProcessId);
-
-        Process? gameLoop = null;
-        foreach (var name in new[] { "GameLoop", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "AppMarket", "Tenstore" })
-        {
-            foreach (var process in Process.GetProcessesByName(name))
-            {
-                try
-                {
-                    if (process.Id == activeProcessId && process.MainWindowHandle != IntPtr.Zero)
-                    {
-                        gameLoop = process;
-                        break;
-                    }
-                    process.Dispose();
-                }
-                catch { process.Dispose(); }
-            }
-            if (gameLoop is not null) break;
-        }
-
-        if (gameLoop is null || !GetWindowRect(gameLoop.MainWindowHandle, out var bounds))
-        {
-            gameLoop?.Dispose();
-            Hide();
+            HideOverlay();
             return;
         }
 
-        using (gameLoop)
+        var selfHandle = new WindowInteropHelper(this).Handle;
+        if (selfHandle != IntPtr.Zero && foreground == selfHandle)
+            return;
+
+        _ = GetWindowThreadProcessId(foreground, out var foregroundPid);
+        if (foregroundPid == 0 || !IsGameLoopGameProcess(foregroundPid))
         {
-            var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice;
-            var topLeft = transform?.Transform(new Point(bounds.Left, bounds.Top)) ?? new Point(bounds.Left, bounds.Top);
-            var bottomRight = transform?.Transform(new Point(bounds.Right, bounds.Bottom)) ?? new Point(bounds.Right, bounds.Bottom);
-            var right = _position?.Contains("right", StringComparison.OrdinalIgnoreCase) != false;
-            var bottom = _position?.Contains("bottom", StringComparison.OrdinalIgnoreCase) == true;
-            Left = right ? bottomRight.X - Width - 14 : topLeft.X + 14;
-            Top = bottom ? bottomRight.Y - Height - 14 : topLeft.Y + 14;
-            if (!IsVisible) Show();
-            Topmost = true;
+            HideOverlay();
+            return;
         }
+
+        if (!GetWindowRect(foreground, out var bounds))
+        {
+            HideOverlay();
+            return;
+        }
+
+        var pixelWidth = bounds.Right - bounds.Left;
+        var pixelHeight = bounds.Bottom - bounds.Top;
+        if (pixelWidth < 420 || pixelHeight < 280)
+        {
+            HideOverlay();
+            return;
+        }
+
+        var dpi = GetWindowDpiScale(foreground);
+        var leftDip = bounds.Left / dpi;
+        var topDip = bounds.Top / dpi;
+        var rightDip = bounds.Right / dpi;
+        var bottomDip = bounds.Bottom / dpi;
+
+        var right = _position?.Contains("right", StringComparison.OrdinalIgnoreCase) != false;
+        var bottom = _position?.Contains("bottom", StringComparison.OrdinalIgnoreCase) == true;
+
+        Left = right ? rightDip - Width - 10 : leftDip + 10;
+        Top = bottom ? bottomDip - Height - 10 : topDip + 10;
+
+        _isAttachedToGame = true;
+        if (!IsVisible)
+        {
+            Show();
+            ApplyOverlayWindowStyles();
+        }
+        Topmost = true;
+    }
+
+    private void HideOverlay()
+    {
+        _isAttachedToGame = false;
+        if (IsVisible) Hide();
+    }
+
+    private static bool IsGameLoopGameProcess(uint pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return GameLoopGameProcesses.Contains(process.ProcessName);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private double GetWindowDpiScale(IntPtr hwnd)
+    {
+        try
+        {
+            var dpi = GetDpiForWindow(hwnd);
+            if (dpi > 0) return dpi / 96d;
+        }
+        catch { }
+
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget is not null)
+            return source.CompositionTarget.TransformToDevice.M11;
+
+        return 1d;
     }
 
     private void ReadHostMetrics()
@@ -148,11 +355,15 @@ public partial class PerformanceOverlayWindow : Window
                 var idleDelta = idleTicks - _previousIdle;
                 var totalDelta = (kernelTicks - _previousKernel) + (userTicks - _previousUser);
                 var percent = totalDelta <= 0 ? 0 : Math.Clamp(100d * (1d - idleDelta / (double)totalDelta), 0d, 100d);
-                CpuValueText.Text = $"{percent:0}%";
+                _lastCpuPercent = percent;
+                var cpuText = $"{percent:0}%";
+                TelemetryCpuText.Text = cpuText;
+                SplitCpuText.Text = cpuText;
             }
             else
             {
-                CpuValueText.Text = "—";
+                TelemetryCpuText.Text = "—";
+                SplitCpuText.Text = "—";
             }
 
             _previousIdle = idleTicks;
@@ -164,9 +375,10 @@ public partial class PerformanceOverlayWindow : Window
         var memory = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         if (GlobalMemoryStatusEx(ref memory) && memory.TotalPhys > 0)
         {
-            var usedBytes = memory.TotalPhys - memory.AvailPhys;
-            RamValueText.Text = $"{usedBytes / 1073741824d:0.0} GB";
-            RamDetailText.Text = $"{memory.MemoryLoad}% of {memory.TotalPhys / 1073741824d:0.#} GB";
+            var usedGb = (memory.TotalPhys - memory.AvailPhys) / 1073741824d;
+            _lastRamGb = usedGb;
+            TelemetryRamText.Text = $"{usedGb:0.0}G";
+            SplitRamText.Text = $"{usedGb:0.0} GB";
         }
     }
 
@@ -311,6 +523,13 @@ public partial class PerformanceOverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr handle);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr handle);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);

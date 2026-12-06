@@ -1,13 +1,13 @@
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.IO;
-using System.Linq;
-using System.Diagnostics;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -23,7 +23,20 @@ public partial class MainWindow : Window
     private int _maximumFrameRate = 120;
     private string _selectedSettingsSection = "Game";
     private readonly Dictionary<ScrollViewer, SmoothScrollState> _smoothScrollStates = new();
+    private readonly DispatcherTimer _pendingApplyTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _benchmarkTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
+    private CleanerScanSummary? _lastStorageScan;
+
+    private bool _benchmarkRunning;
+    private int _benchmarkRemainingSeconds;
+    private readonly List<int> _benchmarkFpsSamples = [];
+    private readonly List<double> _benchmarkCpuSamples = [];
+    private readonly List<double> _benchmarkRamSamples = [];
+
+    private IntPtr _streamerModifiedHwnd = IntPtr.Zero;
+    private long _streamerOriginalStyle;
 
     private sealed class SmoothScrollState
     {
@@ -38,42 +51,95 @@ public partial class MainWindow : Window
         ("EMULATOR", "Game", "gamepad-2"),
         ("EMULATOR", "Window", "monitor"),
         ("EMULATOR", "Engine", "cpu"),
-        ("APP", "General", "settings"),
-        ("APP", "Appearance", "palette"),
         ("APP", "Overlay", "activity"),
-        ("APP", "Streaming", "video"),
-        ("PC & SUPPORT", "About", "info")
+        ("APP", "Streaming", "radio"),
+        ("APP", "Storage", "hard-drive"),
+        ("APP", "About", "info")
     };
 
     public MainWindow()
     {
         InitializeComponent();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
+        PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
         SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
-        SettingsSearchIcon.Content = LucideIcons.Create("search", 15, Color.FromRgb(169, 178, 189));
-        GameLoopMissingIcon.Content = LucideIcons.Create("monitor", 40, Color.FromRgb(190, 198, 207));
-        PubgMoreIcon.Content = LucideIcons.Create("more-horizontal", 16, Color.FromRgb(182, 189, 199));
+        SettingsSearchIcon.Content = LucideIcons.Create("search", 14, Color.FromRgb(138, 148, 163));
+        GameLoopMissingIcon.Content = LucideIcons.Create("monitor", 30, Color.FromRgb(176, 185, 198));
+        PubgMoreIcon.Content = LucideIcons.Create("more-horizontal", 15, Color.FromRgb(176, 185, 198));
+        PreviewTelemetryIcon.Content = LucideIcons.Create("activity", 15, Color.FromRgb(136, 146, 160));
         ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
         BuildSettingsNavigation();
         BuildPubgContextMenu();
+        BuildPowerMenu();
         InitializeSettings();
+        _pendingApplyTimer.Interval = TimeSpan.FromSeconds(2);
+        _pendingApplyTimer.Tick += (_, _) => TryFlushPendingGameLoopApply(silent: true);
+        _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
+        _benchmarkTimer.Tick += BenchmarkTimer_Tick;
+        _streamerTimer.Interval = TimeSpan.FromMilliseconds(900);
+        _streamerTimer.Tick += (_, _) => ApplyStreamerModeIfNeeded();
         Loaded += (_, _) =>
         {
+            if (_savedSettings.PendingGameLoopApply)
+            {
+                TryFlushPendingGameLoopApply(silent: true);
+                if (_savedSettings.PendingGameLoopApply) _pendingApplyTimer.Start();
+            }
             if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
+            if (_savedSettings.StreamerModeEnabled) _streamerTimer.Start();
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
                 Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
         };
         Closed += (_, _) =>
         {
+            _pendingApplyTimer.Stop();
+            _benchmarkTimer.Stop();
+            _streamerTimer.Stop();
+            RestoreStreamerWindowStyle();
             _performanceOverlay?.Close();
             _performanceOverlay = null;
         };
         Activated += (_, _) =>
         {
+            if (_savedSettings.PendingGameLoopApply) TryFlushPendingGameLoopApply(silent: true);
             RefreshGameLoopPresence();
             UpdateSaveBar();
         };
         RefreshGameLoopPresence();
+    }
+
+    private void LinaScrollViewer_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ScrollViewer viewer)
+            UpdateLinaEdgeFades(viewer);
+    }
+
+    private void LinaScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (sender is ScrollViewer viewer)
+            UpdateLinaEdgeFades(viewer);
+    }
+
+    private static void UpdateLinaEdgeFades(ScrollViewer viewer)
+    {
+        if (viewer.Template is null) return;
+        var topFade = viewer.Template.FindName("PART_TopFade", viewer) as UIElement;
+        var bottomFade = viewer.Template.FindName("PART_BottomFade", viewer) as UIElement;
+        if (topFade is null && bottomFade is null) return;
+
+        var scrollable = viewer.ScrollableHeight;
+        if (scrollable <= 1)
+        {
+            if (topFade is not null) topFade.Opacity = 0;
+            if (bottomFade is not null) bottomFade.Opacity = 0;
+            return;
+        }
+
+        if (topFade is not null)
+            topFade.Opacity = Math.Clamp(viewer.VerticalOffset / 28d, 0d, 1d);
+
+        if (bottomFade is not null)
+            bottomFade.Opacity = Math.Clamp((scrollable - viewer.VerticalOffset) / 28d, 0d, 1d);
     }
 
     private void SettingsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -91,7 +157,7 @@ public partial class MainWindow : Window
 
         var currentTarget = animation.Timer.IsEnabled ? animation.TargetOffset : viewer.VerticalOffset;
         animation.StartOffset = viewer.VerticalOffset;
-        animation.TargetOffset = Math.Clamp(currentTarget - e.Delta / 120d * 74d, 0, viewer.ScrollableHeight);
+        animation.TargetOffset = Math.Clamp(currentTarget - e.Delta / 120d * 82d, 0, viewer.ScrollableHeight);
         animation.StartedAt = Stopwatch.GetTimestamp();
         animation.Timer.Start();
     }
@@ -99,7 +165,7 @@ public partial class MainWindow : Window
     private static void AnimateSmoothScroll(ScrollViewer viewer, SmoothScrollState animation)
     {
         var elapsedSeconds = (Stopwatch.GetTimestamp() - animation.StartedAt) / (double)Stopwatch.Frequency;
-        var progress = Math.Clamp(elapsedSeconds / 0.18, 0, 1);
+        var progress = Math.Clamp(elapsedSeconds / 0.20, 0, 1);
         var easedProgress = 1 - Math.Pow(1 - progress, 3);
         var targetOffset = Math.Clamp(animation.TargetOffset, 0, viewer.ScrollableHeight);
 
@@ -113,24 +179,50 @@ public partial class MainWindow : Window
 
     private void RefreshGameLoopPresence()
     {
-        var installed = FindGameLoopInstallPath() is not null;
-        var connected = GameLoopSettingsBridge.FindDatabasePath() is not null;
+        var installPath = FindGameLoopInstallPath();
+        var installed = installPath is not null;
+        var dbPath = GameLoopSettingsBridge.FindDatabasePath();
+        var connected = dbPath is not null;
         var running = GameLoopSettingsBridge.IsGameLoopRunning(out var runningProcess);
+
         GameLoopStatusText.Text = connected ? "GameLoop connected" : installed ? "GameLoop found" : "Not installed";
         GameLoopStatusDot.Fill = new SolidColorBrush(connected
-            ? System.Windows.Media.Color.FromRgb(47, 207, 133)
+            ? Color.FromRgb(34, 197, 94)
             : installed
-                ? System.Windows.Media.Color.FromRgb(240, 175, 60)
-                : System.Windows.Media.Color.FromRgb(240, 90, 90));
+                ? Color.FromRgb(245, 158, 11)
+                : Color.FromRgb(239, 68, 68));
+
         GameLoopFoundPanel.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         GameLoopMissingPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
-        SettingsBridgeStatusText.Text = connected
-            ? running
-                ? $"GameLoop Beta is running ({runningProcess}). Close it before applying settings; your draft will stay here."
-                : "GameLoop Beta connected · changes are backed up and applied for the next launch."
+
+        var statusMessage = connected
+            ? _savedSettings.PendingGameLoopApply
+                ? running
+                    ? $"Changes saved · will apply automatically for the next launch once GameLoop ({runningProcess}) closes."
+                    : "Applying queued changes for your next GameLoop launch…"
+                : running
+                    ? $"GameLoop Beta is running ({runningProcess}) · you can still save changes now for the next restart."
+                    : "GameLoop Beta connected · changes are backed up and applied atomically for the next launch."
             : installed
                 ? "GameLoop is installed, but its settings database is not ready. Open GameLoop Beta once to connect."
                 : "GameLoop Beta is not connected. Install it and open it once before applying settings.";
+
+        SettingsBridgeStatusText.Text = statusMessage;
+        if (AboutBridgeDetailText is not null)
+            AboutBridgeDetailText.Text = connected
+                ? $"Connected to Configs.db · automatic backups kept in LocalAppData\\Simple\\GameLoopBackups."
+                : statusMessage;
+
+        UpdateHomeProfileSummary();
+    }
+
+    private void UpdateHomeProfileSummary()
+    {
+        if (HomeProfileSummaryText is null) return;
+        var engine = string.IsNullOrWhiteSpace(_savedSettings.EngineMode) || _savedSettings.EngineMode == "GameLoop default"
+            ? "Default renderer"
+            : _savedSettings.EngineMode;
+        HomeProfileSummaryText.Text = $"{_savedSettings.GameResolution} · {_savedSettings.FrameRate} FPS · {engine}";
     }
 
     internal static string? FindGameLoopInstallPath()
@@ -185,10 +277,7 @@ public partial class MainWindow : Window
             if (key?.GetValue("InstallPath") is string path && !string.IsNullOrWhiteSpace(path))
                 candidates.Add(path);
         }
-        catch
-        {
-            // Registry access is optional; well-known install locations are checked too.
-        }
+        catch { }
     }
 
     private static bool HasGameLoopBinaries(string root)
@@ -210,6 +299,101 @@ public partial class MainWindow : Window
         {
             return false;
         }
+    }
+
+    private void BuildPowerMenu()
+    {
+        var menu = new ContextMenu { Style = (Style)FindResource("LibraryContextMenuStyle") };
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = LucideIcons.Create("power", 14, Color.FromRgb(248, 113, 113));
+        icon.Margin = new Thickness(0, 0, 9, 0);
+        header.Children.Add(icon);
+        header.Children.Add(new TextBlock
+        {
+            Text = "Close TAC Safely",
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var closeItem = new MenuItem { Header = header };
+        closeItem.Click += async (_, _) => await CloseTacSafelyAsync();
+        menu.Items.Add(closeItem);
+        PowerToolbarButton.ContextMenu = menu;
+    }
+
+    private void PowerToolbarButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PowerToolbarButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = PowerToolbarButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.VerticalOffset = 4;
+        menu.IsOpen = true;
+    }
+
+    private async Task CloseTacSafelyAsync()
+    {
+        if (!GameLoopSettingsBridge.IsGameLoopRunning(out _))
+        {
+            SetHomeActionStatus("GameLoop / TAC is already closed.", success: true);
+            SettingsBridgeStatusText.Text = "GameLoop / TAC is already closed.";
+            return;
+        }
+
+        SetHomeActionStatus("Closing TAC / GameLoop safely…", success: true);
+        SettingsBridgeStatusText.Text = "Closing TAC / GameLoop safely…";
+
+        await Task.Run(() =>
+        {
+            var processNames = new[]
+            {
+                "GameLoop", "GameLoopLauncher", "GameLoopEmulator",
+                "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
+                "AndroidRenderer", "aow_exe", "AppMarket", "Tenstore"
+            };
+
+            // 1. Ask GUI windows to close gracefully so Android disk & Configs.db flush cleanly
+            foreach (var name in processNames)
+            {
+                foreach (var proc in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        if (proc.MainWindowHandle != IntPtr.Zero)
+                            proc.CloseMainWindow();
+                    }
+                    catch { }
+                    finally { proc.Dispose(); }
+                }
+            }
+
+            // 2. Wait up to 4 seconds for graceful exit
+            var deadline = Environment.TickCount64 + 4000;
+            while (Environment.TickCount64 < deadline && GameLoopSettingsBridge.IsGameLoopRunning(out _))
+                Thread.Sleep(200);
+
+            // 3. Clean up any lingering background helper processes
+            foreach (var name in processNames)
+            {
+                foreach (var proc in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        if (!proc.HasExited)
+                            proc.Kill(entireProcessTree: true);
+                    }
+                    catch { }
+                    finally { proc.Dispose(); }
+                }
+            }
+        });
+
+        RestoreStreamerWindowStyle();
+        if (_savedSettings.PendingGameLoopApply)
+            TryFlushPendingGameLoopApply(silent: true);
+
+        RefreshGameLoopPresence();
+        UpdateSaveBar();
+        if (_selectedSettingsSection == "Storage") RefreshStorageScanAsync();
+        SetHomeActionStatus("TAC / GameLoop closed safely.", success: true);
     }
 
     private void BuildPubgContextMenu()
@@ -240,8 +424,6 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private async void PubgPlayButton_Click(object sender, RoutedEventArgs e) => await StartPubgGameLoopAsync();
-
     private async void StartPubgGameLoop() => await StartPubgGameLoopAsync();
 
     private async Task StartPubgGameLoopAsync()
@@ -249,8 +431,7 @@ public partial class MainWindow : Window
         var root = FindGameLoopInstallPath();
         if (root is null)
         {
-            HomeActionStatusText.Text = "GameLoop Beta was not found.";
-            HomeActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(232, 126, 126));
+            SetHomeActionStatus("GameLoop Beta was not found.", success: false);
             RefreshGameLoopPresence();
             return;
         }
@@ -258,8 +439,7 @@ public partial class MainWindow : Window
         var target = FindGameLoopLaunchTarget(root);
         if (target is null)
         {
-            HomeActionStatusText.Text = "GameLoop’s launcher could not be found.";
-            HomeActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(232, 126, 126));
+            SetHomeActionStatus("GameLoop’s launcher could not be found.", success: false);
             return;
         }
 
@@ -284,6 +464,9 @@ public partial class MainWindow : Window
                           Process.GetProcessesByName("AndroidEmulator").Any();
             if (!running)
             {
+                if (_savedSettings.PendingGameLoopApply)
+                    TryFlushPendingGameLoopApply(silent: true);
+
                 var arguments = fileName.Equals("GameLoopLauncher.exe", StringComparison.OrdinalIgnoreCase)
                     ? "--from \"4\" --launch-proc-name \"GameLoop.exe\""
                     : "-startpkg com.tencent.ig -from DesktopLink";
@@ -297,6 +480,19 @@ public partial class MainWindow : Window
 
             SetHomeActionStatus("Opening GameLoop · checking PUBG…", success: true);
             var started = await Task.Run(() => TryLaunchInstalledPubg(root));
+            if (!started && _savedSettings.RestartBrokenStart)
+            {
+                SetHomeActionStatus("Retrying PUBG launch once…", success: true);
+                started = await Task.Run(() => TryLaunchInstalledPubg(root));
+            }
+            if (started && _savedSettings.AutoCloseAppMarket)
+            {
+                foreach (var appMarket in Process.GetProcessesByName("AppMarket"))
+                {
+                    try { appMarket.CloseMainWindow(); } catch { }
+                    appMarket.Dispose();
+                }
+            }
             SetHomeActionStatus(started
                 ? "PUBG MOBILE is starting."
                 : "GameLoop opened · PUBG wasn’t detected yet.", success: started);
@@ -311,8 +507,8 @@ public partial class MainWindow : Window
     {
         HomeActionStatusText.Text = message;
         HomeActionStatusText.Foreground = new SolidColorBrush(success
-            ? Color.FromRgb(145, 181, 224)
-            : Color.FromRgb(232, 126, 126));
+            ? Color.FromRgb(124, 176, 255)
+            : Color.FromRgb(239, 118, 118));
     }
 
     private static bool TryLaunchInstalledPubg(string root)
@@ -470,12 +666,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OverlayToggleButton_Click(object sender, RoutedEventArgs e)
+    private void OverlayEnabledToggle_Changed(object sender, RoutedEventArgs e)
     {
-        _savedSettings.OverlayEnabled = !_savedSettings.OverlayEnabled;
+        if (_loadingSettings) return;
+        _savedSettings.OverlayEnabled = OverlayEnabledToggle.IsChecked == true;
         SaveLocalSettings();
         SyncPerformanceOverlay();
         UpdateOverlaySettingsState();
+    }
+
+    private void OverlayStyle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.OverlayStyle = OverlayStyleSplitRadio.IsChecked == true ? "Split" : "Telemetry";
+        SaveLocalSettings();
+        UpdateOverlayPreview();
+        _performanceOverlay?.SetOverlayStyle(_savedSettings.OverlayStyle);
     }
 
     private void OverlayPositionInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -486,13 +692,365 @@ public partial class MainWindow : Window
         _performanceOverlay?.PositionAt(position);
     }
 
+    private void OverlaySizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OverlaySizeValueText is null) return;
+        var percent = (int)Math.Round(e.NewValue);
+        OverlaySizeValueText.Text = $"{percent}%";
+        UpdateOverlayPreview();
+        if (_loadingSettings) return;
+        _savedSettings.OverlaySizePercent = percent;
+        SaveLocalSettings();
+        _performanceOverlay?.SetScalePercent(percent);
+    }
+
+    private void OverlayOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OverlayOpacityValueText is null) return;
+        var percent = (int)Math.Round(e.NewValue);
+        OverlayOpacityValueText.Text = $"{percent}%";
+        UpdateOverlayPreview();
+        if (_loadingSettings) return;
+        _savedSettings.OverlayOpacityPercent = percent;
+        SaveLocalSettings();
+        _performanceOverlay?.SetOpacityPercent(percent);
+    }
+
+    private void AppBehaviorToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.AutoCloseAppMarket = AutoCloseAppMarketToggle.IsChecked == true;
+        _savedSettings.RestartBrokenStart = RestartBrokenStartToggle.IsChecked == true;
+        SaveLocalSettings();
+    }
+
+    private void BenchmarkToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_benchmarkRunning)
+        {
+            FinishBenchmark(cancelled: true);
+            return;
+        }
+
+        _benchmarkRunning = true;
+        _benchmarkRemainingSeconds = 60;
+        _benchmarkFpsSamples.Clear();
+        _benchmarkCpuSamples.Clear();
+        _benchmarkRamSamples.Clear();
+
+        if (_performanceOverlay is null)
+        {
+            _performanceOverlay = new PerformanceOverlayWindow(
+                FindGameLoopInstallPath(),
+                _savedSettings.OverlayPosition,
+                _savedSettings.OverlayStyle,
+                _savedSettings.OverlaySizePercent,
+                _savedSettings.OverlayOpacityPercent);
+            _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
+            _performanceOverlay.StartMonitoring();
+        }
+
+        BenchmarkToggleButton.Content = "Stop (60s)";
+        BenchmarkStatusText.Text = "Benchmark running — play PUBG in GameLoop while Simple samples live FPS, CPU and RAM.";
+        BenchmarkResultCard.Visibility = Visibility.Collapsed;
+        _benchmarkTimer.Start();
+    }
+
+    private void OnOverlayMetricsSampled(int? fps, double? cpu, double? ram)
+    {
+        if (!_benchmarkRunning) return;
+        if (fps is > 0) _benchmarkFpsSamples.Add(fps.Value);
+        if (cpu is >= 0) _benchmarkCpuSamples.Add(cpu.Value);
+        if (ram is > 0) _benchmarkRamSamples.Add(ram.Value);
+    }
+
+    private void BenchmarkTimer_Tick(object? sender, EventArgs e)
+    {
+        _benchmarkRemainingSeconds--;
+        if (_benchmarkRemainingSeconds > 0)
+        {
+            BenchmarkToggleButton.Content = $"Stop ({_benchmarkRemainingSeconds}s)";
+            return;
+        }
+        FinishBenchmark(cancelled: false);
+    }
+
+    private void FinishBenchmark(bool cancelled)
+    {
+        _benchmarkTimer.Stop();
+        _benchmarkRunning = false;
+        BenchmarkToggleButton.Content = "Run benchmark";
+
+        if (!_savedSettings.OverlayEnabled && _performanceOverlay is not null)
+        {
+            _performanceOverlay.MetricsSampled -= OnOverlayMetricsSampled;
+            _performanceOverlay.Close();
+            _performanceOverlay = null;
+        }
+
+        if (_benchmarkFpsSamples.Count == 0 && _benchmarkCpuSamples.Count == 0)
+        {
+            BenchmarkStatusText.Text = cancelled
+                ? "Benchmark stopped before any GameLoop samples were captured."
+                : "Benchmark finished — no active GameLoop / PUBG frame samples were detected.";
+            return;
+        }
+
+        var fpsPart = "FPS: —";
+        if (_benchmarkFpsSamples.Count > 0)
+        {
+            var sorted = _benchmarkFpsSamples.OrderBy(v => v).ToArray();
+            var avgFps = sorted.Average();
+            var low1Index = Math.Max(0, (int)Math.Floor(sorted.Length * 0.01));
+            fpsPart = $"Avg FPS: {avgFps:0.0}  ·  1% Low: {sorted[low1Index]}  ·  Min/Peak: {sorted[0]}/{sorted[^1]}";
+        }
+        var cpuPart = _benchmarkCpuSamples.Count > 0 ? $"Avg CPU: {_benchmarkCpuSamples.Average():0}%" : "Avg CPU: —";
+        var ramPart = _benchmarkRamSamples.Count > 0 ? $"Avg RAM: {_benchmarkRamSamples.Average():0.0} GB" : "Avg RAM: —";
+
+        BenchmarkStatusText.Text = cancelled ? "Benchmark stopped early — partial summary:" : "60-second benchmark complete:";
+        BenchmarkResultText.Text = $"{fpsPart}\n{cpuPart}  ·  {ramPart}";
+        BenchmarkResultCard.Visibility = Visibility.Visible;
+    }
+
+    private void StreamerModeToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.StreamerModeEnabled = StreamerModeToggle.IsChecked == true;
+        SaveLocalSettings();
+        if (_savedSettings.StreamerModeEnabled)
+        {
+            _streamerTimer.Start();
+            ApplyStreamerModeIfNeeded();
+        }
+        else
+        {
+            _streamerTimer.Stop();
+            RestoreStreamerWindowStyle();
+        }
+        UpdateStreamerUiState();
+    }
+
+    private void CheckStreamWindowButton_Click(object sender, RoutedEventArgs e)
+    {
+        var hwnd = FindGameLoopRenderWindow();
+        if (hwnd == IntPtr.Zero)
+        {
+            StreamerLiveDetailText.Text = "No active GameLoop render window found right now. Start GameLoop / PUBG first, then check again.";
+            return;
+        }
+
+        if (GetWindowRect(hwnd, out var rect))
+        {
+            var w = rect.Right - rect.Left;
+            var h = rect.Bottom - rect.Top;
+            var style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+            var isBorderless = (style & WsCaption) == 0;
+            StreamerLiveDetailText.Text = $"Detected GameLoop window ({w}×{h} px) · Mode: {(isBorderless ? "Borderless (capture-ready)" : "Standard windowed")}.";
+        }
+    }
+
+    private void UpdateStreamerUiState()
+    {
+        if (StreamerStatusBadgeText is null) return;
+        var enabled = _savedSettings.StreamerModeEnabled;
+        StreamerStatusBadgeText.Text = enabled ? "Active" : "Off";
+        StreamerStatusDot.Fill = new SolidColorBrush(enabled ? Color.FromRgb(34, 197, 94) : Color.FromRgb(126, 136, 150));
+        StreamerLiveDetailText.Text = enabled
+            ? "Streamer Mode is active — fullscreen GameLoop windows are kept in clean borderless mode for OBS & Discord capture."
+            : "Streamer Mode is off.";
+    }
+
+    private void ApplyStreamerModeIfNeeded()
+    {
+        if (!_savedSettings.StreamerModeEnabled) return;
+        var hwnd = FindGameLoopRenderWindow();
+        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == _streamerModifiedHwnd) return;
+
+        if (!GetWindowRect(hwnd, out var rect)) return;
+        var screenW = GetSystemMetrics(0);
+        var screenH = GetSystemMetrics(1);
+        var w = rect.Right - rect.Left;
+        var h = rect.Bottom - rect.Top;
+        if (w < screenW - 24 || h < screenH - 60) return; // Leave normal windowed GameLoop alone
+
+        var currentStyle = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+        if ((currentStyle & WsCaption) == 0) return;
+
+        _streamerModifiedHwnd = hwnd;
+        _streamerOriginalStyle = currentStyle;
+        var borderlessStyle = (currentStyle & ~(WsCaption | WsThickFrame)) | WsPopup;
+        SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(borderlessStyle));
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, screenW, screenH, SwpFrameChanged | SwpNoZOrder | SwpNoActivate);
+    }
+
+    private void RestoreStreamerWindowStyle()
+    {
+        if (_streamerModifiedHwnd == IntPtr.Zero) return;
+        try
+        {
+            if (IsWindow(_streamerModifiedHwnd))
+            {
+                SetWindowLongPtr(_streamerModifiedHwnd, GwlStyle, new IntPtr(_streamerOriginalStyle));
+                SetWindowPos(_streamerModifiedHwnd, IntPtr.Zero, 0, 0, 0, 0,
+                    SwpFrameChanged | SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate);
+            }
+        }
+        catch { }
+        _streamerModifiedHwnd = IntPtr.Zero;
+        _streamerOriginalStyle = 0;
+    }
+
+    private static IntPtr FindGameLoopRenderWindow()
+    {
+        foreach (var name in new[] { "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "GameLoopEmulator", "GameLoop" })
+        {
+            foreach (var proc in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    if (proc.MainWindowHandle != IntPtr.Zero)
+                    {
+                        var handle = proc.MainWindowHandle;
+                        proc.Dispose();
+                        return handle;
+                    }
+                    proc.Dispose();
+                }
+                catch { proc.Dispose(); }
+            }
+        }
+        return IntPtr.Zero;
+    }
+
+    private async void RefreshStorageScanAsync()
+    {
+        if (RecoveryVaultSummaryText is null) return;
+        RecoveryVaultSummaryText.Text = "Scanning backups and GameLoop caches…";
+        var root = FindGameLoopInstallPath();
+        var summary = await Task.Run(() => GameLoopMaintenance.Scan(root));
+        _lastStorageScan = summary;
+
+        RecoveryVaultSummaryText.Text = summary.BackupCount == 0
+            ? "No Configs.db backups yet. Backups are created automatically whenever you save settings."
+            : $"{summary.BackupCount} backup(s) ({GameLoopMaintenance.FormatBytes(summary.BackupBytes)}) · latest: {summary.LatestBackupTime:dd MMM, HH:mm}";
+        RestoreBackupButton.IsEnabled = summary.BackupCount > 0;
+
+        CleanerLogsSizeText.Text = GameLoopMaintenance.FormatBytes(summary.Logs.Bytes);
+        CleanerCacheSizeText.Text = GameLoopMaintenance.FormatBytes(summary.WebCache.Bytes);
+        CleanerTempSizeText.Text = GameLoopMaintenance.FormatBytes(summary.TempFiles.Bytes);
+        UpdateCleanerSelectionSummary();
+    }
+
+    private void CleanerSelection_Changed(object sender, RoutedEventArgs e) => UpdateCleanerSelectionSummary();
+
+    private void UpdateCleanerSelectionSummary()
+    {
+        if (_lastStorageScan is null || CleanerTotalSummaryText is null) return;
+        long selected = 0;
+        if (CleanLogsToggle.IsChecked == true) selected += _lastStorageScan.Logs.Bytes;
+        if (CleanCacheToggle.IsChecked == true) selected += _lastStorageScan.WebCache.Bytes;
+        if (CleanTempToggle.IsChecked == true) selected += _lastStorageScan.TempFiles.Bytes;
+
+        var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
+        CleanerTotalSummaryText.Text = selected == 0
+            ? "Nothing selected to clean."
+            : running
+                ? $"{GameLoopMaintenance.FormatBytes(selected)} found · close GameLoop before cleaning."
+                : $"{GameLoopMaintenance.FormatBytes(selected)} selected to free safely.";
+        CleanSelectedButton.IsEnabled = selected > 0 && !running;
+    }
+
+    private void RescanStorageButton_Click(object sender, RoutedEventArgs e)
+    {
+        StorageActionFeedbackText.Visibility = Visibility.Collapsed;
+        RefreshStorageScanAsync();
+    }
+
+    private void CreateManualBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = GameLoopMaintenance.CreateManualBackup();
+            StorageActionFeedbackText.Text = $"Backup created: {Path.GetFileName(path)}";
+            StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            StorageActionFeedbackText.Visibility = Visibility.Visible;
+            RefreshStorageScanAsync();
+        }
+        catch (Exception ex)
+        {
+            StorageActionFeedbackText.Text = ex.Message;
+            StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(239, 118, 118));
+            StorageActionFeedbackText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void RestoreLatestBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var restored = GameLoopMaintenance.RestoreLatestBackup();
+            StorageActionFeedbackText.Text = $"Restored {Path.GetFileName(restored)} into Configs.db.";
+            StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            StorageActionFeedbackText.Visibility = Visibility.Visible;
+            InitializeSettings();
+            SetSettingsCategory("Storage");
+        }
+        catch (Exception ex)
+        {
+            StorageActionFeedbackText.Text = ex.Message;
+            StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(239, 118, 118));
+            StorageActionFeedbackText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void CleanSelectedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastStorageScan is null) return;
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out var proc))
+        {
+            StorageActionFeedbackText.Text = $"Close GameLoop ({proc}) before cleaning caches.";
+            StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(239, 118, 118));
+            StorageActionFeedbackText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        var targets = new List<string>();
+        if (CleanLogsToggle.IsChecked == true) targets.AddRange(_lastStorageScan.Logs.Paths);
+        if (CleanCacheToggle.IsChecked == true) targets.AddRange(_lastStorageScan.WebCache.Paths);
+        if (CleanTempToggle.IsChecked == true) targets.AddRange(_lastStorageScan.TempFiles.Paths);
+
+        CleanSelectedButton.IsEnabled = false;
+        var freed = await Task.Run(() => GameLoopMaintenance.CleanDirectories(targets));
+        StorageActionFeedbackText.Text = $"Cleaned {GameLoopMaintenance.FormatBytes(freed)} of GameLoop cache & leftover files.";
+        StorageActionFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+        StorageActionFeedbackText.Visibility = Visibility.Visible;
+        RefreshStorageScanAsync();
+    }
+
+    private void UpdateOverlayPreview()
+    {
+        if (PreviewTelemetryCard is null || PreviewSplitCard is null) return;
+        var isSplit = string.Equals(_savedSettings.OverlayStyle, "Split", StringComparison.OrdinalIgnoreCase);
+        PreviewTelemetryCard.Visibility = isSplit ? Visibility.Collapsed : Visibility.Visible;
+        PreviewSplitCard.Visibility = isSplit ? Visibility.Visible : Visibility.Collapsed;
+        if (OverlayPreviewScale is not null && OverlaySizeSlider is not null)
+        {
+            var scale = Math.Clamp(OverlaySizeSlider.Value, 70, 140) / 100d;
+            OverlayPreviewScale.ScaleX = scale;
+            OverlayPreviewScale.ScaleY = scale;
+        }
+        if (OverlayPreviewHost is not null && OverlayOpacitySlider is not null)
+            OverlayPreviewHost.Opacity = Math.Clamp(OverlayOpacitySlider.Value, 35, 100) / 100d;
+    }
+
     private void UpdateOverlaySettingsState()
     {
-        if (OverlayToggleButton is null || OverlayStateText is null) return;
-        OverlayToggleButton.Content = _savedSettings.OverlayEnabled ? "Hide overlay" : "Show overlay";
+        if (OverlayStateText is null) return;
         OverlayStateText.Text = _savedSettings.OverlayEnabled
-            ? "Overlay is visible above other apps. It closes when Simple closes."
-            : "A small always-on-top panel for live frame rate, CPU and memory.";
+            ? "Armed — will appear automatically only on top of the active GameLoop / PUBG window."
+            : "Shows live FPS, CPU and RAM only on top of the active GameLoop / PUBG window.";
+        UpdateOverlayPreview();
     }
 
     private void SyncPerformanceOverlay()
@@ -505,11 +1063,41 @@ public partial class MainWindow : Window
         }
 
         if (_performanceOverlay is null)
-            _performanceOverlay = new PerformanceOverlayWindow(FindGameLoopInstallPath(), _savedSettings.OverlayPosition);
+        {
+            _performanceOverlay = new PerformanceOverlayWindow(
+                FindGameLoopInstallPath(),
+                _savedSettings.OverlayPosition,
+                _savedSettings.OverlayStyle,
+                _savedSettings.OverlaySizePercent,
+                _savedSettings.OverlayOpacityPercent);
+            _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
+            _performanceOverlay.StartMonitoring();
+        }
         else
+        {
+            _performanceOverlay.SetOverlayStyle(_savedSettings.OverlayStyle);
+            _performanceOverlay.SetScalePercent(_savedSettings.OverlaySizePercent);
+            _performanceOverlay.SetOpacityPercent(_savedSettings.OverlayOpacityPercent);
             _performanceOverlay.PositionAt(_savedSettings.OverlayPosition);
+        }
+    }
 
-        if (!_performanceOverlay.IsVisible) _performanceOverlay.Show();
+    private void RefreshStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshGameLoopPresence();
+        UpdateSaveBar();
+    }
+
+    private void OpenBackupsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var backupDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple", "GameLoopBackups");
+        try
+        {
+            Directory.CreateDirectory(backupDirectory);
+            Process.Start(new ProcessStartInfo(backupDirectory) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private void SaveLocalSettings()
@@ -559,31 +1147,36 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(_savedSettings.RenderDetail)) _savedSettings.RenderDetail = "Smooth";
         if (string.IsNullOrWhiteSpace(_savedSettings.Dpi)) _savedSettings.Dpi = "240";
         if (string.IsNullOrWhiteSpace(_savedSettings.EngineMode)) _savedSettings.EngineMode = "GameLoop default";
+        if (_savedSettings.OverlayStyle is not ("Telemetry" or "Split")) _savedSettings.OverlayStyle = "Telemetry";
 
         var currentGameLoopSettings = GameLoopSettingsBridge.ReadCurrentSettings();
         if (currentGameLoopSettings is not null)
         {
             if (currentGameLoopSettings.MaximumFrameRate is >= 30 and <= 600)
                 _maximumFrameRate = currentGameLoopSettings.MaximumFrameRate.Value;
-            if (currentGameLoopSettings.FrameRate is int frameRate)
-                _savedSettings.FrameRate = frameRate;
-            if (currentGameLoopSettings.AutoFullscreen is bool autoFullscreen)
-                _savedSettings.AutoFullscreen = autoFullscreen;
-            if (currentGameLoopSettings.FollowScreenAspectRatio is bool followScreenAspectRatio)
-                _savedSettings.FollowScreenAspectRatio = followScreenAspectRatio;
-            if (currentGameLoopSettings.HideFullscreenTopbar is bool hideFullscreenTopbar)
-                _savedSettings.HideFullscreenTopbar = hideFullscreenTopbar;
 
-            var gameResolution = ResolutionName(currentGameLoopSettings.GameWidth, currentGameLoopSettings.GameHeight);
-            if (gameResolution is not null) _savedSettings.GameResolution = gameResolution;
-            if (currentGameLoopSettings.RenderDetail is not null) _savedSettings.RenderDetail = currentGameLoopSettings.RenderDetail;
-            if (currentGameLoopSettings.Dpi is >= 120 and <= 640) _savedSettings.Dpi = currentGameLoopSettings.Dpi.Value.ToString();
-            if (currentGameLoopSettings.EngineMode is not null) _savedSettings.EngineMode = currentGameLoopSettings.EngineMode;
-
-            if (hasLocalSettings)
+            if (!hasLocalSettings || !_savedSettings.PendingGameLoopApply)
             {
-                if (currentGameLoopSettings.WindowWidth is >= 720 and <= 3840) _savedSettings.WindowWidth = currentGameLoopSettings.WindowWidth.Value.ToString();
-                if (currentGameLoopSettings.WindowHeight is >= 720 and <= 2160) _savedSettings.WindowHeight = currentGameLoopSettings.WindowHeight.Value.ToString();
+                if (currentGameLoopSettings.FrameRate is int frameRate)
+                    _savedSettings.FrameRate = frameRate;
+                if (currentGameLoopSettings.AutoFullscreen is bool autoFullscreen)
+                    _savedSettings.AutoFullscreen = autoFullscreen;
+                if (currentGameLoopSettings.FollowScreenAspectRatio is bool followScreenAspectRatio)
+                    _savedSettings.FollowScreenAspectRatio = followScreenAspectRatio;
+                if (currentGameLoopSettings.HideFullscreenTopbar is bool hideFullscreenTopbar)
+                    _savedSettings.HideFullscreenTopbar = hideFullscreenTopbar;
+
+                var gameResolution = ResolutionName(currentGameLoopSettings.GameWidth, currentGameLoopSettings.GameHeight);
+                if (gameResolution is not null) _savedSettings.GameResolution = gameResolution;
+                if (currentGameLoopSettings.RenderDetail is not null) _savedSettings.RenderDetail = currentGameLoopSettings.RenderDetail;
+                if (currentGameLoopSettings.Dpi is >= 120 and <= 640) _savedSettings.Dpi = currentGameLoopSettings.Dpi.Value.ToString();
+                if (currentGameLoopSettings.EngineMode is not null) _savedSettings.EngineMode = currentGameLoopSettings.EngineMode;
+
+                if (hasLocalSettings)
+                {
+                    if (currentGameLoopSettings.WindowWidth is >= 720 and <= 3840) _savedSettings.WindowWidth = currentGameLoopSettings.WindowWidth.Value.ToString();
+                    if (currentGameLoopSettings.WindowHeight is >= 720 and <= 2160) _savedSettings.WindowHeight = currentGameLoopSettings.WindowHeight.Value.ToString();
+                }
             }
         }
 
@@ -597,12 +1190,10 @@ public partial class MainWindow : Window
         if (!FrameRateInput.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, _savedSettings.FrameRate)))
             AddFrameRateChoice(_savedSettings.FrameRate, enabled: false);
 
-        AddBooleanChoices(AutoFullscreenInput);
-        AddBooleanChoices(AspectRatioInput);
-        AddBooleanChoices(HideFullscreenTopbarInput);
         OverlayPositionInput.ItemsSource = new[] { "Top right", "Top left", "Bottom right", "Bottom left" };
         if (!new[] { "Top right", "Top left", "Bottom right", "Bottom left" }.Contains(_savedSettings.OverlayPosition))
             _savedSettings.OverlayPosition = "Top right";
+
         EngineModeInput.Items.Clear();
         AddEngineMode("GameLoop default", "Keep the current renderer without changing it.");
         AddEngineMode("Vulkan");
@@ -615,14 +1206,26 @@ public partial class MainWindow : Window
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
         FrameRateInput.SelectedValue = _savedSettings.FrameRate;
-        AutoFullscreenInput.SelectedValue = _savedSettings.AutoFullscreen;
-        AspectRatioInput.SelectedValue = _savedSettings.FollowScreenAspectRatio;
-        HideFullscreenTopbarInput.SelectedValue = _savedSettings.HideFullscreenTopbar;
+        AutoFullscreenToggle.IsChecked = _savedSettings.AutoFullscreen;
+        AspectRatioToggle.IsChecked = _savedSettings.FollowScreenAspectRatio;
+        HideFullscreenTopbarToggle.IsChecked = _savedSettings.HideFullscreenTopbar;
+        OverlayEnabledToggle.IsChecked = _savedSettings.OverlayEnabled;
+        OverlayStyleTelemetryRadio.IsChecked = _savedSettings.OverlayStyle != "Split";
+        OverlayStyleSplitRadio.IsChecked = _savedSettings.OverlayStyle == "Split";
         OverlayPositionInput.SelectedItem = _savedSettings.OverlayPosition;
+        OverlaySizeSlider.Value = Math.Clamp(_savedSettings.OverlaySizePercent, 70, 140);
+        OverlayOpacitySlider.Value = Math.Clamp(_savedSettings.OverlayOpacityPercent, 35, 100);
+        OverlaySizeValueText.Text = $"{(int)OverlaySizeSlider.Value}%";
+        OverlayOpacityValueText.Text = $"{(int)OverlayOpacitySlider.Value}%";
+        AutoCloseAppMarketToggle.IsChecked = _savedSettings.AutoCloseAppMarket;
+        RestartBrokenStartToggle.IsChecked = _savedSettings.RestartBrokenStart;
+        StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
+        UpdateStreamerUiState();
         UpdateOverlaySettingsState();
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
+        UpdateHomeProfileSummary();
         SetSettingsCategory("Game");
         _loadingSettings = false;
         UpdateSaveBar();
@@ -648,13 +1251,6 @@ public partial class MainWindow : Window
             ToolTip = enabled ? null : "Current GameLoop value is outside this Beta's advertised FPS range; choose a supported value to change it."
         });
 
-    private static void AddBooleanChoices(ComboBox input)
-    {
-        input.Items.Clear();
-        input.Items.Add(new ComboBoxItem { Content = "Off", Tag = false });
-        input.Items.Add(new ComboBoxItem { Content = "On", Tag = true });
-    }
-
     private static string? ResolutionName(int? width, int? height) => (width, height) switch
     {
         (1280, 720) => "720p",
@@ -679,6 +1275,7 @@ public partial class MainWindow : Window
         SettingsSearchHint.Visibility = string.IsNullOrWhiteSpace(query) && !SettingsSearchInput.IsKeyboardFocusWithin
             ? Visibility.Visible
             : Visibility.Collapsed;
+
         foreach (var group in SettingsSections.GroupBy(section => section.Group))
         {
             var matches = group.Where(section => string.IsNullOrWhiteSpace(query) ||
@@ -689,35 +1286,56 @@ public partial class MainWindow : Window
             SettingsNavigationList.Children.Add(new TextBlock
             {
                 Text = group.Key,
-                Margin = new Thickness(10, 10, 0, 6),
-                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(137, 145, 155)),
+                Margin = new Thickness(10, 12, 0, 6),
+                Foreground = new SolidColorBrush(Color.FromRgb(112, 122, 136)),
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold
             });
 
             foreach (var section in matches)
             {
-                var icon = LucideIcons.Create(section.Icon, 16,
-                    section.Name == _selectedSettingsSection
-                        ? Color.FromRgb(228, 232, 237)
-                        : Color.FromRgb(168, 177, 188));
+                var isSelected = section.Name == _selectedSettingsSection;
+                var icon = LucideIcons.Create(section.Icon, 15,
+                    isSelected
+                        ? Color.FromRgb(242, 244, 247)
+                        : Color.FromRgb(142, 152, 166));
                 icon.Margin = new Thickness(0, 0, 10, 0);
-                var label = new TextBlock { Text = section.Name, VerticalAlignment = VerticalAlignment.Center };
-                var content = new StackPanel { Orientation = Orientation.Horizontal };
-                content.Children.Add(icon);
-                content.Children.Add(label);
+
+                var label = new TextBlock
+                {
+                    Text = section.Name,
+                    FontSize = 13,
+                    FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = new SolidColorBrush(isSelected
+                        ? Color.FromRgb(242, 244, 247)
+                        : Color.FromRgb(176, 185, 198)),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                if (isSelected)
+                {
+                    row.Children.Add(new Border
+                    {
+                        Width = 3,
+                        Height = 16,
+                        CornerRadius = new CornerRadius(1.5),
+                        Background = new SolidColorBrush(Color.FromRgb(79, 142, 247)),
+                        Margin = new Thickness(-4, 0, 9, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                }
+                row.Children.Add(icon);
+                row.Children.Add(label);
+
                 var button = new Button
                 {
-                    Content = content,
+                    Content = row,
                     Tag = section.Name,
-                    Background = section.Name == _selectedSettingsSection
-                        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 52, 58))
+                    Background = isSelected
+                        ? new SolidColorBrush(Color.FromRgb(29, 33, 40))
                         : Brushes.Transparent,
-                    Height = 38,
-                    Margin = new Thickness(0, 0, 0, 2),
-                    Padding = new Thickness(10, 0, 10, 0),
-                    Style = (Style)FindResource("SidebarNavigationButtonStyle"),
-                    HorizontalContentAlignment = HorizontalAlignment.Left
+                    Style = (Style)FindResource("SidebarNavigationButtonStyle")
                 };
                 button.Click += SettingsNavigationButton_Click;
                 SettingsNavigationList.Children.Add(button);
@@ -733,29 +1351,31 @@ public partial class MainWindow : Window
     private void SetSettingsCategory(string section)
     {
         _selectedSettingsSection = section;
-        var isGame = section == "Game";
-        var isWindow = section == "Window";
-        var isEngine = section == "Engine";
-        var isOverlay = section == "Overlay";
-        GameSettingsPanel.Visibility = isGame ? Visibility.Visible : Visibility.Collapsed;
-        WindowSettingsPanel.Visibility = isWindow ? Visibility.Visible : Visibility.Collapsed;
-        EngineSettingsPanel.Visibility = isEngine ? Visibility.Visible : Visibility.Collapsed;
-        OverlaySettingsPanel.Visibility = isOverlay ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPlaceholderPanel.Visibility = isGame || isWindow || isEngine || isOverlay ? Visibility.Collapsed : Visibility.Visible;
-        SettingsSectionTitle.Text = section;
+        GameSettingsPanel.Visibility = section == "Game" ? Visibility.Visible : Visibility.Collapsed;
+        WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
+        EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
+        OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
+        StreamingSettingsPanel.Visibility = section == "Streaming" ? Visibility.Visible : Visibility.Collapsed;
+        StorageSettingsPanel.Visibility = section == "Storage" ? Visibility.Visible : Visibility.Collapsed;
+        AboutSettingsPanel.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
+
+        SettingsSectionTitle.Text = section == "Storage" ? "Storage & Recovery" : section;
         SettingsSectionDescription.Text = section switch
         {
-            "Game" => "PUBG Mobile resolution, render detail, and FPS limit.",
-            "Window" => "GameLoop window behavior, dimensions, and Android display density.",
-            "Engine" => "Choose a graphics renderer supported by this GameLoop Beta build.",
-            "Overlay" => "A compact live readout for PUBG frame rate and PC usage.",
-            _ => $"{section} options for Simple and GameLoop."
+            "Game" => "PUBG MOBILE internal resolution, render detail, and frame rate cap.",
+            "Window" => "GameLoop window dimensions, screen density, and fullscreen behavior.",
+            "Engine" => "Graphics renderer backend, launch behavior, and startup recovery.",
+            "Overlay" => "Live FPS, CPU and RAM telemetry shown exclusively over the active GameLoop / PUBG window.",
+            "Streaming" => "Stream or record fullscreen GameLoop cleanly with OBS or Discord.",
+            "Storage" => "Manage Configs.db recovery backups and safely clean GameLoop cache & leftover files.",
+            "About" => "App details, GameLoop database bridge status, and backup shortcuts.",
+            _ => $"{section} options for Simple."
         };
-        if (!isGame && !isWindow && !isEngine && !isOverlay)
-        {
-            SettingsPlaceholderTitle.Text = $"{section} settings";
-            SettingsPlaceholderDescription.Text = "This section is not available in this version.";
-        }
+        if (section == "Storage") RefreshStorageScanAsync();
+
+        SettingsContentScrollViewer?.ScrollToVerticalOffset(0);
+        if (SettingsContentScrollViewer is not null)
+            Dispatcher.InvokeAsync(() => UpdateLinaEdgeFades(SettingsContentScrollViewer), DispatcherPriority.Loaded);
         BuildSettingsNavigation();
     }
 
@@ -782,22 +1402,21 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (GameLoopSettingsBridge.IsGameLoopRunning(out var runningProcess))
-        {
-            SettingsValidationText.Text = $"Close GameLoop Beta ({runningProcess}) before applying. Your changes are still here.";
-            return;
-        }
-
+        var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
         _pendingApplySettings = settings;
-        ApplyDialogTitle.Text = "Review your changes";
-        ApplyDialogDescription.Text = "Apply these settings to GameLoop Beta? They will take effect the next time it starts.";
+        ApplyDialogTitle.Text = running ? "Save for next restart" : "Review your changes";
+        ApplyDialogDescription.Text = running
+            ? "GameLoop Beta is running right now. Simple will save these changes without affecting your current session, and apply them automatically once GameLoop closes."
+            : "Apply these settings to GameLoop Beta? They will take effect the next time it starts.";
         ApplyDialogSummary.Text = BuildSettingsChangeSummary(_savedSettings, settings);
-        ApplyDialogBackupTitle.Text = "SAFE APPLY";
-        ApplyDialogBackupText.Text = "Simple will back up GameLoop’s settings first, then apply your changes together.";
+        ApplyDialogBackupTitle.Text = running ? "NEXT RESTART APPLY" : "SAFE APPLY";
+        ApplyDialogBackupText.Text = running
+            ? "Your active game stays untouched. As soon as GameLoop closes (or before your next launch from Simple), Simple backs up Configs.db and writes these settings."
+            : "Simple will back up GameLoop’s Configs.db first, then write your changes in one transaction.";
         ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
         ApplyDialogCancelButton.Visibility = Visibility.Visible;
         ApplyDialogCancelButton.Content = "Cancel";
-        ApplyDialogPrimaryButton.Content = "Apply settings";
+        ApplyDialogPrimaryButton.Content = running ? "Save for next restart" : "Apply settings";
         ApplyDialogLayer.Visibility = Visibility.Visible;
         ApplyDialogPrimaryButton.Focus();
     }
@@ -847,6 +1466,24 @@ public partial class MainWindow : Window
 
     private void ApplySettings(SettingsSnapshot settings)
     {
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out _))
+        {
+            settings.PendingGameLoopApply = true;
+            _savedSettings = settings;
+            SaveSettingsBar.Visibility = Visibility.Collapsed;
+            SaveLocalSettings();
+            if (!_pendingApplyTimer.IsEnabled) _pendingApplyTimer.Start();
+
+            RefreshGameLoopPresence();
+            UpdateSaveBar();
+            ShowApplyResult(
+                "Saved for next restart",
+                "Your running GameLoop session was not affected.",
+                "Simple will automatically back up Configs.db and apply these settings the moment GameLoop closes.",
+                succeeded: true);
+            return;
+        }
+
         string backupPath;
         try
         {
@@ -866,17 +1503,56 @@ public partial class MainWindow : Window
         {
             SettingsValidationText.Text = ex.Message;
             ShowApplyResult("Couldn’t apply settings", ex.Message,
-                "Your changes are still in Simple. Review the message, then try again when GameLoop is ready.", succeeded: false);
+                "Your changes are still staged in Simple. Review the message and try again.", succeeded: false);
             return;
         }
 
+        settings.PendingGameLoopApply = false;
         _savedSettings = settings;
+        _pendingApplyTimer.Stop();
         SaveSettingsBar.Visibility = Visibility.Collapsed;
         SaveLocalSettings();
 
         RefreshGameLoopPresence();
         UpdateSaveBar();
         ShowApplyResult("Settings applied", "GameLoop Beta will use these settings the next time it starts.", backupPath, succeeded: true);
+    }
+
+    private void TryFlushPendingGameLoopApply(bool silent)
+    {
+        if (!_savedSettings.PendingGameLoopApply)
+        {
+            _pendingApplyTimer.Stop();
+            return;
+        }
+
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out _))
+            return;
+
+        try
+        {
+            GameLoopSettingsBridge.Apply(
+                _savedSettings.GameResolution,
+                _savedSettings.RenderDetail,
+                int.Parse(_savedSettings.WindowWidth),
+                int.Parse(_savedSettings.WindowHeight),
+                int.Parse(_savedSettings.Dpi),
+                _savedSettings.EngineMode,
+                _savedSettings.FrameRate,
+                _savedSettings.AutoFullscreen,
+                _savedSettings.FollowScreenAspectRatio,
+                _savedSettings.HideFullscreenTopbar);
+
+            _savedSettings.PendingGameLoopApply = false;
+            _pendingApplyTimer.Stop();
+            SaveLocalSettings();
+            RefreshGameLoopPresence();
+            SettingsBridgeStatusText.Text = "Queued changes were automatically applied · ready for your next GameLoop launch.";
+        }
+        catch
+        {
+            if (!silent) RefreshGameLoopPresence();
+        }
     }
 
     private void ShowApplyResult(string title, string description, string detail, bool succeeded)
@@ -889,7 +1565,7 @@ public partial class MainWindow : Window
         ApplyDialogBackupTitle.Text = succeeded ? "BACKUP SAVED" : "WHAT YOU CAN DO";
         ApplyDialogBackupText.Text = succeeded ? detail : "Your staged settings have not been applied.";
         ApplyDialogIcon.Content = LucideIcons.Create(succeeded ? "check-circle" : "triangle-alert", 19,
-            succeeded ? Color.FromRgb(77, 210, 151) : Color.FromRgb(255, 157, 117));
+            succeeded ? Color.FromRgb(74, 222, 128) : Color.FromRgb(251, 146, 60));
         ApplyDialogCancelButton.Visibility = Visibility.Collapsed;
         ApplyDialogPrimaryButton.Content = "Done";
         ApplyDialogLayer.Visibility = Visibility.Visible;
@@ -903,9 +1579,9 @@ public partial class MainWindow : Window
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
         FrameRateInput.SelectedValue = _savedSettings.FrameRate;
-        AutoFullscreenInput.SelectedValue = _savedSettings.AutoFullscreen;
-        AspectRatioInput.SelectedValue = _savedSettings.FollowScreenAspectRatio;
-        HideFullscreenTopbarInput.SelectedValue = _savedSettings.HideFullscreenTopbar;
+        AutoFullscreenToggle.IsChecked = _savedSettings.AutoFullscreen;
+        AspectRatioToggle.IsChecked = _savedSettings.FollowScreenAspectRatio;
+        HideFullscreenTopbarToggle.IsChecked = _savedSettings.HideFullscreenTopbar;
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -918,8 +1594,7 @@ public partial class MainWindow : Window
         var valid = TryCreateSettings(out var current, out var error);
         var changed = valid && !SettingsEqual(current, _savedSettings);
         var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
-        if (running)
-            SettingsBridgeStatusText.Text = "GameLoop Beta is running. Close it completely before applying settings; your draft will stay here.";
+
         var invalidDirty = !valid &&
                            (WindowWidthInput.Text != _savedSettings.WindowWidth ||
                             WindowHeightInput.Text != _savedSettings.WindowHeight ||
@@ -928,18 +1603,22 @@ public partial class MainWindow : Window
                             !Equals(GameResolutionInput.SelectedItem, _savedSettings.GameResolution) ||
                             !Equals(RenderDetailInput.SelectedItem, _savedSettings.RenderDetail) ||
                             !Equals(FrameRateInput.SelectedValue, _savedSettings.FrameRate) ||
-                            !Equals(AutoFullscreenInput.SelectedValue, _savedSettings.AutoFullscreen) ||
-                            !Equals(AspectRatioInput.SelectedValue, _savedSettings.FollowScreenAspectRatio) ||
-                            !Equals(HideFullscreenTopbarInput.SelectedValue, _savedSettings.HideFullscreenTopbar));
+                            (AutoFullscreenToggle.IsChecked == true) != _savedSettings.AutoFullscreen ||
+                            (AspectRatioToggle.IsChecked == true) != _savedSettings.FollowScreenAspectRatio ||
+                            (HideFullscreenTopbarToggle.IsChecked == true) != _savedSettings.HideFullscreenTopbar);
 
         SaveSettingsBar.Visibility = changed || invalidDirty ? Visibility.Visible : Visibility.Collapsed;
         SettingsValidationText.Text = invalidDirty
             ? error
             : running && changed
-                ? "Close GameLoop Beta before applying. Your changes will stay here."
-                : changed ? "Unsaved changes" : "";
-        if (SaveSettingsBar.Child is DockPanel panel && panel.Children.OfType<Button>().FirstOrDefault() is { } saveButton)
-            saveButton.IsEnabled = changed && !running;
+                ? "GameLoop is running — saves now and applies automatically on next restart."
+                : changed ? "You have unsaved changes" : "";
+
+        if (SaveChangesButton is not null)
+        {
+            SaveChangesButton.IsEnabled = changed;
+            SaveChangesButton.Content = running && changed ? "Save for next restart" : "Save changes";
+        }
     }
 
     private bool TryCreateSettings(out SettingsSnapshot settings, out string error)
@@ -949,6 +1628,7 @@ public partial class MainWindow : Window
         var width = WindowWidthInput.Text.Trim();
         var height = WindowHeightInput.Text.Trim();
         var dpi = DpiInput.Text.Trim();
+
         if (!int.TryParse(width, out var widthValue) || widthValue is < 720 or > 3840)
         {
             error = "Width must be between 720 and 3840 px for this GameLoop Beta build.";
@@ -981,12 +1661,19 @@ public partial class MainWindow : Window
             WindowHeight = heightValue.ToString(),
             Dpi = dpiValue.ToString(),
             FrameRate = frameRate,
-            AutoFullscreen = AutoFullscreenInput.SelectedValue is bool autoFullscreen ? autoFullscreen : _savedSettings.AutoFullscreen,
-            FollowScreenAspectRatio = AspectRatioInput.SelectedValue is bool followAspectRatio ? followAspectRatio : _savedSettings.FollowScreenAspectRatio,
-            HideFullscreenTopbar = HideFullscreenTopbarInput.SelectedValue is bool hideTopbar ? hideTopbar : _savedSettings.HideFullscreenTopbar,
+            AutoFullscreen = AutoFullscreenToggle.IsChecked == true,
+            FollowScreenAspectRatio = AspectRatioToggle.IsChecked == true,
+            HideFullscreenTopbar = HideFullscreenTopbarToggle.IsChecked == true,
             OverlayEnabled = _savedSettings.OverlayEnabled,
-            OverlayPosition = _savedSettings.OverlayPosition
+            OverlayPosition = _savedSettings.OverlayPosition,
+            OverlayStyle = _savedSettings.OverlayStyle,
+            OverlaySizePercent = _savedSettings.OverlaySizePercent,
+            OverlayOpacityPercent = _savedSettings.OverlayOpacityPercent,
+            AutoCloseAppMarket = _savedSettings.AutoCloseAppMarket,
+            RestartBrokenStart = _savedSettings.RestartBrokenStart,
+            StreamerModeEnabled = _savedSettings.StreamerModeEnabled
         };
+
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
         {
             error = $"{settings.EngineMode} is not available in the installed GameLoop Beta build.";
@@ -1001,10 +1688,47 @@ public partial class MainWindow : Window
         left.EngineMode == right.EngineMode && left.FrameRate == right.FrameRate &&
         left.AutoFullscreen == right.AutoFullscreen && left.FollowScreenAspectRatio == right.FollowScreenAspectRatio &&
         left.HideFullscreenTopbar == right.HideFullscreenTopbar && left.OverlayEnabled == right.OverlayEnabled &&
-        left.OverlayPosition == right.OverlayPosition;
+        left.OverlayPosition == right.OverlayPosition && left.OverlayStyle == right.OverlayStyle;
+
+    private const int GwlStyle = -16;
+    private const long WsCaption = 0x00C00000L;
+    private const long WsThickFrame = 0x00040000L;
+    private const long WsPopup = 0x80000000L;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpFrameChanged = 0x0020;
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr GetWindowLongPtr(IntPtr handle, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr handle, int index, IntPtr value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr handle, out NativeRect rectangle);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 
     private sealed class SettingsSnapshot
     {
@@ -1020,6 +1744,13 @@ public partial class MainWindow : Window
         public bool HideFullscreenTopbar { get; set; }
         public bool OverlayEnabled { get; set; }
         public string OverlayPosition { get; set; } = "Top right";
+        public string OverlayStyle { get; set; } = "Telemetry";
+        public int OverlaySizePercent { get; set; } = 100;
+        public int OverlayOpacityPercent { get; set; } = 96;
+        public bool AutoCloseAppMarket { get; set; }
+        public bool RestartBrokenStart { get; set; } = true;
+        public bool StreamerModeEnabled { get; set; }
+        public bool PendingGameLoopApply { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -1035,18 +1766,20 @@ public partial class MainWindow : Window
 
     private void HomeToolbarButton_Click(object sender, RoutedEventArgs e)
     {
-        HomeToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25));
-        SettingsToolbarButton.Background = System.Windows.Media.Brushes.Transparent;
+        HomeToolbarButton.Background = new SolidColorBrush(Color.FromRgb(27, 30, 36));
+        SettingsToolbarButton.Background = Brushes.Transparent;
         HomePage.Visibility = Visibility.Visible;
         SettingsPage.Visibility = Visibility.Collapsed;
     }
 
     private void SettingsToolbarButton_Click(object sender, RoutedEventArgs e)
     {
-        SettingsToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25));
-        HomeToolbarButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Transparent);
+        SettingsToolbarButton.Background = new SolidColorBrush(Color.FromRgb(27, 30, 36));
+        HomeToolbarButton.Background = Brushes.Transparent;
         HomePage.Visibility = Visibility.Collapsed;
         SettingsPage.Visibility = Visibility.Visible;
+        if (SettingsContentScrollViewer is not null)
+            Dispatcher.InvokeAsync(() => UpdateLinaEdgeFades(SettingsContentScrollViewer), DispatcherPriority.Loaded);
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -1058,10 +1791,7 @@ public partial class MainWindow : Window
         {
             DragMove();
         }
-        catch (InvalidOperationException)
-        {
-            // The mouse may have been released before the drag began.
-        }
+        catch (InvalidOperationException) { }
     }
 
     private static bool IsInsideButton(DependencyObject? element)
