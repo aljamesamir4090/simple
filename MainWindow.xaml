@@ -124,6 +124,7 @@
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
+                <ColumnDefinition Width="46" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="HomeToolbarButton"
@@ -145,14 +146,14 @@
                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="MinimizeButton"
-                    Grid.Column="2"
+                    Grid.Column="3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Border Width="14" Height="3" CornerRadius="2" Background="#F5F5F5" />
             </Button>
             <Button x:Name="MaximizeButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -178,7 +179,7 @@
                     </Canvas>
                 </Grid>
             </Button>
-            <Button Grid.Column="4"
+            <Button Grid.Column="5"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -188,41 +189,16 @@
                           Data="M 2,2 L 12,12 M 12,2 L 2,12" />
                 </Canvas>
             </Button>
+            <Button x:Name="SettingsToolbarButton"
+                    Grid.Column="2"
+                    Click="SettingsToolbarButton_Click"
+                    Style="{StaticResource CaptionButtonStyle}"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;" />
+            </Button>
         </Grid>
 
-        <Grid Grid.Row="1" Background="#252525">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="224" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0"
-                    Background="#191919"
-                    BorderBrush="#343434"
-                    BorderThickness="0,0,1,0">
-                <StackPanel Margin="12,14,12,0">
-                    <Button x:Name="SettingsNavButton"
-                            Background="#252525"
-                            Click="SettingsNavButton_Click"
-                            Style="{StaticResource SidebarNavigationButtonStyle}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="3" />
-                                <ColumnDefinition Width="18" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="SettingsIndicator" Grid.Column="0" Background="#FFC20E" CornerRadius="2" />
-                            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;" />
-                            <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="Settings" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
-            </Border>
-
-            <Grid Grid.Column="1" Background="#252525" />
-        </Grid>
+        <Grid Grid.Row="1" Background="#252525" />
     </Grid>
 
 </Window>
