@@ -467,7 +467,7 @@
                     </ScrollViewer.Resources>
                         <StackPanel x:Name="SettingsContentStack" MaxWidth="1400" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
-                        <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution and render detail." />
+                        <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution, render detail, and FPS limit." />
 
                         <StackPanel x:Name="GameSettingsPanel">
                             <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
@@ -488,6 +488,15 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <ComboBox x:Name="FrameRateInput" Width="166" AutomationProperties.Name="Frame rate limit" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="FPS limit" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                        <TextBlock x:Name="FrameRateDescription" Text="Choose a frame rate supported by GameLoop Beta." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
 
                         <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
@@ -496,7 +505,7 @@
                                     <TextBox x:Name="WindowWidthInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Width" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Width" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="640–7680 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    <TextBlock Text="720–3840 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -505,7 +514,7 @@
                                     <TextBox x:Name="WindowHeightInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Height" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Height" FontWeight="SemiBold" Foreground="#F2F2F2" />
-                                        <TextBlock Text="480–4320 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    <TextBlock Text="720–2160 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -515,6 +524,33 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Screen density (DPI)" FontWeight="SemiBold" Foreground="#F2F2F2" />
                                         <TextBlock Text="Choose a preset or enter 120–640 DPI." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
+                                <DockPanel>
+                                    <ComboBox x:Name="AutoFullscreenInput" Width="166" AutomationProperties.Name="Start GameLoop in fullscreen" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Start in fullscreen" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                        <TextBlock Text="GameLoop Beta opens fullscreen on its next start." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
+                                <DockPanel>
+                                    <ComboBox x:Name="AspectRatioInput" Width="166" AutomationProperties.Name="Match screen aspect ratio" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Match screen aspect ratio" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                        <TextBlock Text="Lets GameLoop Beta fit its window to the desktop screen ratio." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
+                                <DockPanel>
+                                    <ComboBox x:Name="HideFullscreenTopbarInput" Width="166" AutomationProperties.Name="Hide toolbar in fullscreen" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Hide toolbar in fullscreen" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                        <TextBlock Text="Hides GameLoop Beta’s top bar while fullscreen." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>

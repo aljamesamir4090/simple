@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple", "settings.json");
     private SettingsSnapshot _savedSettings = new();
     private bool _loadingSettings = true;
+    private int _maximumFrameRate = 120;
     private string _selectedSettingsSection = "Game";
     private static readonly (string Group, string Name, string Glyph)[] SettingsSections =
     {
@@ -35,7 +36,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         BuildSettingsNavigation();
         InitializeSettings();
-        Activated += (_, _) => RefreshGameLoopPresence();
+        Activated += (_, _) =>
+        {
+            RefreshGameLoopPresence();
+            UpdateSaveBar();
+        };
         RefreshGameLoopPresence();
     }
 
@@ -43,6 +48,7 @@ public partial class MainWindow : Window
     {
         var installed = FindGameLoopInstallPath() is not null;
         var connected = GameLoopSettingsBridge.FindDatabasePath() is not null;
+        var running = GameLoopSettingsBridge.IsGameLoopRunning(out var runningProcess);
         GameLoopStatusText.Text = connected ? "GameLoop connected" : installed ? "GameLoop found" : "Not installed";
         GameLoopStatusDot.Fill = new SolidColorBrush(connected
             ? System.Windows.Media.Color.FromRgb(47, 207, 133)
@@ -52,7 +58,9 @@ public partial class MainWindow : Window
         GameLoopFoundPanel.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         GameLoopMissingPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
         SettingsBridgeStatusText.Text = connected
-            ? "GameLoop Beta connected · changes are backed up and applied for the next launch."
+            ? running
+                ? $"GameLoop Beta is running ({runningProcess}). Close it before applying settings; your draft will stay here."
+                : "GameLoop Beta connected · changes are backed up and applied for the next launch."
             : installed
                 ? "GameLoop is installed, but its settings database is not ready. Open GameLoop Beta once to connect."
                 : "GameLoop Beta is not connected. Install it and open it once before applying settings.";
@@ -139,9 +147,9 @@ public partial class MainWindow : Window
         }
 
         if (string.IsNullOrWhiteSpace(_savedSettings.WindowWidth))
-            _savedSettings.WindowWidth = GetSystemMetrics(0).ToString();
+            _savedSettings.WindowWidth = Math.Clamp(GetSystemMetrics(0), 720, 3840).ToString();
         if (string.IsNullOrWhiteSpace(_savedSettings.WindowHeight))
-            _savedSettings.WindowHeight = GetSystemMetrics(1).ToString();
+            _savedSettings.WindowHeight = Math.Clamp(GetSystemMetrics(1), 720, 2160).ToString();
         if (string.IsNullOrWhiteSpace(_savedSettings.GameResolution)) _savedSettings.GameResolution = "1080p";
         if (string.IsNullOrWhiteSpace(_savedSettings.RenderDetail)) _savedSettings.RenderDetail = "Smooth";
         if (string.IsNullOrWhiteSpace(_savedSettings.Dpi)) _savedSettings.Dpi = "240";
@@ -150,6 +158,17 @@ public partial class MainWindow : Window
         var currentGameLoopSettings = GameLoopSettingsBridge.ReadCurrentSettings();
         if (currentGameLoopSettings is not null)
         {
+            if (currentGameLoopSettings.MaximumFrameRate is >= 30 and <= 600)
+                _maximumFrameRate = currentGameLoopSettings.MaximumFrameRate.Value;
+            if (currentGameLoopSettings.FrameRate is int frameRate)
+                _savedSettings.FrameRate = frameRate;
+            if (currentGameLoopSettings.AutoFullscreen is bool autoFullscreen)
+                _savedSettings.AutoFullscreen = autoFullscreen;
+            if (currentGameLoopSettings.FollowScreenAspectRatio is bool followScreenAspectRatio)
+                _savedSettings.FollowScreenAspectRatio = followScreenAspectRatio;
+            if (currentGameLoopSettings.HideFullscreenTopbar is bool hideFullscreenTopbar)
+                _savedSettings.HideFullscreenTopbar = hideFullscreenTopbar;
+
             var gameResolution = ResolutionName(currentGameLoopSettings.GameWidth, currentGameLoopSettings.GameHeight);
             if (gameResolution is not null) _savedSettings.GameResolution = gameResolution;
             if (currentGameLoopSettings.RenderDetail is not null) _savedSettings.RenderDetail = currentGameLoopSettings.RenderDetail;
@@ -158,14 +177,24 @@ public partial class MainWindow : Window
 
             if (hasLocalSettings)
             {
-                if (currentGameLoopSettings.WindowWidth is >= 640 and <= 7680) _savedSettings.WindowWidth = currentGameLoopSettings.WindowWidth.Value.ToString();
-                if (currentGameLoopSettings.WindowHeight is >= 480 and <= 4320) _savedSettings.WindowHeight = currentGameLoopSettings.WindowHeight.Value.ToString();
+                if (currentGameLoopSettings.WindowWidth is >= 720 and <= 3840) _savedSettings.WindowWidth = currentGameLoopSettings.WindowWidth.Value.ToString();
+                if (currentGameLoopSettings.WindowHeight is >= 720 and <= 2160) _savedSettings.WindowHeight = currentGameLoopSettings.WindowHeight.Value.ToString();
             }
         }
 
         GameResolutionInput.ItemsSource = new[] { "720p", "1080p", "2K", "4K" };
         RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
         DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
+        FrameRateDescription.Text = $"Choose a frame rate supported by GameLoop Beta · max {_maximumFrameRate} FPS.";
+        FrameRateInput.Items.Clear();
+        foreach (var frameRate in new[] { 30, 60, 90, 120, 144, 165, 180, 200, 240, 300 }.Where(rate => rate <= _maximumFrameRate))
+            AddFrameRateChoice(frameRate);
+        if (!FrameRateInput.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, _savedSettings.FrameRate)))
+            AddFrameRateChoice(_savedSettings.FrameRate, enabled: false);
+
+        AddBooleanChoices(AutoFullscreenInput);
+        AddBooleanChoices(AspectRatioInput);
+        AddBooleanChoices(HideFullscreenTopbarInput);
         EngineModeInput.Items.Clear();
         AddEngineMode("GameLoop default", "Keep the current renderer without changing it.");
         AddEngineMode("Vulkan");
@@ -177,6 +206,10 @@ public partial class MainWindow : Window
         WindowWidthInput.Text = _savedSettings.WindowWidth;
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
+        FrameRateInput.SelectedValue = _savedSettings.FrameRate;
+        AutoFullscreenInput.SelectedValue = _savedSettings.AutoFullscreen;
+        AspectRatioInput.SelectedValue = _savedSettings.FollowScreenAspectRatio;
+        HideFullscreenTopbarInput.SelectedValue = _savedSettings.HideFullscreenTopbar;
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -194,6 +227,22 @@ public partial class MainWindow : Window
             ToolTip = toolTip,
             IsEnabled = enabled
         });
+    }
+
+    private void AddFrameRateChoice(int frameRate, bool enabled = true) =>
+        FrameRateInput.Items.Add(new ComboBoxItem
+        {
+            Content = frameRate > 0 ? $"{frameRate} FPS" : "Current Beta value",
+            Tag = frameRate,
+            IsEnabled = enabled,
+            ToolTip = enabled ? null : "Current GameLoop value is outside this Beta's advertised FPS range; choose a supported value to change it."
+        });
+
+    private static void AddBooleanChoices(ComboBox input)
+    {
+        input.Items.Clear();
+        input.Items.Add(new ComboBoxItem { Content = "Off", Tag = false });
+        input.Items.Add(new ComboBoxItem { Content = "On", Tag = true });
     }
 
     private static string? ResolutionName(int? width, int? height) => (width, height) switch
@@ -287,8 +336,8 @@ public partial class MainWindow : Window
         SettingsSectionTitle.Text = section;
         SettingsSectionDescription.Text = section switch
         {
-            "Game" => "PUBG Mobile resolution and render detail.",
-            "Window" => "GameLoop window dimensions and Android display density.",
+            "Game" => "PUBG Mobile resolution, render detail, and FPS limit.",
+            "Window" => "GameLoop window behavior, dimensions, and Android display density.",
             "Engine" => "Choose a graphics renderer supported by this GameLoop Beta build.",
             _ => $"{section} options for Simple and GameLoop."
         };
@@ -323,6 +372,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out var runningProcess))
+        {
+            SettingsValidationText.Text = $"Close GameLoop Beta ({runningProcess}) before applying. Your changes are still here.";
+            return;
+        }
+
         string backupPath;
         try
         {
@@ -332,7 +387,11 @@ public partial class MainWindow : Window
                 int.Parse(settings.WindowWidth),
                 int.Parse(settings.WindowHeight),
                 int.Parse(settings.Dpi),
-                settings.EngineMode);
+                settings.EngineMode,
+                settings.FrameRate,
+                settings.AutoFullscreen,
+                settings.FollowScreenAspectRatio,
+                settings.HideFullscreenTopbar);
         }
         catch (Exception ex)
         {
@@ -367,6 +426,10 @@ public partial class MainWindow : Window
         WindowWidthInput.Text = _savedSettings.WindowWidth;
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
+        FrameRateInput.SelectedValue = _savedSettings.FrameRate;
+        AutoFullscreenInput.SelectedValue = _savedSettings.AutoFullscreen;
+        AspectRatioInput.SelectedValue = _savedSettings.FollowScreenAspectRatio;
+        HideFullscreenTopbarInput.SelectedValue = _savedSettings.HideFullscreenTopbar;
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -378,16 +441,29 @@ public partial class MainWindow : Window
     {
         var valid = TryCreateSettings(out var current, out var error);
         var changed = valid && !SettingsEqual(current, _savedSettings);
+        var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
+        if (running)
+            SettingsBridgeStatusText.Text = "GameLoop Beta is running. Close it completely before applying settings; your draft will stay here.";
         var invalidDirty = !valid &&
                            (WindowWidthInput.Text != _savedSettings.WindowWidth ||
                             WindowHeightInput.Text != _savedSettings.WindowHeight ||
                             DpiInput.Text != _savedSettings.Dpi ||
-                            !Equals(EngineModeInput.SelectedValue, _savedSettings.EngineMode));
+                            !Equals(EngineModeInput.SelectedValue, _savedSettings.EngineMode) ||
+                            !Equals(GameResolutionInput.SelectedItem, _savedSettings.GameResolution) ||
+                            !Equals(RenderDetailInput.SelectedItem, _savedSettings.RenderDetail) ||
+                            !Equals(FrameRateInput.SelectedValue, _savedSettings.FrameRate) ||
+                            !Equals(AutoFullscreenInput.SelectedValue, _savedSettings.AutoFullscreen) ||
+                            !Equals(AspectRatioInput.SelectedValue, _savedSettings.FollowScreenAspectRatio) ||
+                            !Equals(HideFullscreenTopbarInput.SelectedValue, _savedSettings.HideFullscreenTopbar));
 
         SaveSettingsBar.Visibility = changed || invalidDirty ? Visibility.Visible : Visibility.Collapsed;
-        SettingsValidationText.Text = invalidDirty ? error : changed ? "Unsaved changes" : "";
+        SettingsValidationText.Text = invalidDirty
+            ? error
+            : running && changed
+                ? "Close GameLoop Beta before applying. Your changes will stay here."
+                : changed ? "Unsaved changes" : "";
         if (SaveSettingsBar.Child is DockPanel panel && panel.Children.OfType<Button>().FirstOrDefault() is { } saveButton)
-            saveButton.IsEnabled = changed;
+            saveButton.IsEnabled = changed && !running;
     }
 
     private bool TryCreateSettings(out SettingsSnapshot settings, out string error)
@@ -397,19 +473,26 @@ public partial class MainWindow : Window
         var width = WindowWidthInput.Text.Trim();
         var height = WindowHeightInput.Text.Trim();
         var dpi = DpiInput.Text.Trim();
-        if (!int.TryParse(width, out var widthValue) || widthValue is < 640 or > 7680)
+        if (!int.TryParse(width, out var widthValue) || widthValue is < 720 or > 3840)
         {
-            error = "Width must be between 640 and 7680 px.";
+            error = "Width must be between 720 and 3840 px for this GameLoop Beta build.";
             return false;
         }
-        if (!int.TryParse(height, out var heightValue) || heightValue is < 480 or > 4320)
+        if (!int.TryParse(height, out var heightValue) || heightValue is < 720 or > 2160)
         {
-            error = "Height must be between 480 and 4320 px.";
+            error = "Height must be between 720 and 2160 px for this GameLoop Beta build.";
             return false;
         }
         if (!int.TryParse(dpi, out var dpiValue) || dpiValue is < 120 or > 640)
         {
             error = "DPI must be a whole number from 120 to 640.";
+            return false;
+        }
+
+        var frameRate = FrameRateInput.SelectedValue is int selectedFrameRate ? selectedFrameRate : _savedSettings.FrameRate;
+        if ((frameRate < 30 || frameRate > _maximumFrameRate) && frameRate != _savedSettings.FrameRate)
+        {
+            error = $"Choose an FPS value from 30 to {_maximumFrameRate}, supported by this GameLoop Beta build.";
             return false;
         }
 
@@ -420,7 +503,11 @@ public partial class MainWindow : Window
             EngineMode = EngineModeInput.SelectedValue as string ?? _savedSettings.EngineMode,
             WindowWidth = widthValue.ToString(),
             WindowHeight = heightValue.ToString(),
-            Dpi = dpiValue.ToString()
+            Dpi = dpiValue.ToString(),
+            FrameRate = frameRate,
+            AutoFullscreen = AutoFullscreenInput.SelectedValue is bool autoFullscreen ? autoFullscreen : _savedSettings.AutoFullscreen,
+            FollowScreenAspectRatio = AspectRatioInput.SelectedValue is bool followAspectRatio ? followAspectRatio : _savedSettings.FollowScreenAspectRatio,
+            HideFullscreenTopbar = HideFullscreenTopbarInput.SelectedValue is bool hideTopbar ? hideTopbar : _savedSettings.HideFullscreenTopbar
         };
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
         {
@@ -433,7 +520,9 @@ public partial class MainWindow : Window
     private static bool SettingsEqual(SettingsSnapshot left, SettingsSnapshot right) =>
         left.GameResolution == right.GameResolution && left.RenderDetail == right.RenderDetail &&
         left.WindowWidth == right.WindowWidth && left.WindowHeight == right.WindowHeight && left.Dpi == right.Dpi &&
-        left.EngineMode == right.EngineMode;
+        left.EngineMode == right.EngineMode && left.FrameRate == right.FrameRate &&
+        left.AutoFullscreen == right.AutoFullscreen && left.FollowScreenAspectRatio == right.FollowScreenAspectRatio &&
+        left.HideFullscreenTopbar == right.HideFullscreenTopbar;
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
@@ -446,6 +535,10 @@ public partial class MainWindow : Window
         public string WindowWidth { get; set; } = "";
         public string WindowHeight { get; set; } = "";
         public string Dpi { get; set; } = "240";
+        public int FrameRate { get; set; } = 120;
+        public bool AutoFullscreen { get; set; }
+        public bool FollowScreenAspectRatio { get; set; }
+        public bool HideFullscreenTopbar { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

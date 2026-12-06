@@ -9,11 +9,16 @@ namespace Simple;
 internal sealed record GameLoopSettingsValues(
     int? GameWidth = null,
     int? GameHeight = null,
+    int? FrameRate = null,
+    int? MaximumFrameRate = null,
     string? RenderDetail = null,
     int? WindowWidth = null,
     int? WindowHeight = null,
     int? Dpi = null,
-    string? EngineMode = null);
+    string? EngineMode = null,
+    bool? AutoFullscreen = null,
+    bool? FollowScreenAspectRatio = null,
+    bool? HideFullscreenTopbar = null);
 
 internal static class GameLoopSettingsBridge
 {
@@ -76,6 +81,8 @@ internal static class GameLoopSettingsBridge
             return new GameLoopSettingsValues(
                 GameWidth: resolution?.Width,
                 GameHeight: resolution?.Height,
+                FrameRate: ReadInt(game?["frame_rate"]),
+                MaximumFrameRate: ReadInt(gameHost?["maximum_frame_rate"]),
                 RenderDetail: ReadInt(game?["clarity"]) switch
                 {
                     1 => "Smooth",
@@ -86,7 +93,10 @@ internal static class GameLoopSettingsBridge
                 WindowWidth: windowSize?.Width,
                 WindowHeight: windowSize?.Height,
                 Dpi: ReadInt(launcherHost?["dpi"]),
-                EngineMode: engineMode);
+                EngineMode: engineMode,
+                AutoFullscreen: ReadBoolean(gameHost?["auto_fullscreen"]) ?? ReadBoolean(launcherHost?["auto_fullscreen"]),
+                FollowScreenAspectRatio: ReadBoolean(gameHost?["follow_screen_aspect_ratio"]) ?? ReadBoolean(launcherHost?["follow_screen_aspect_ratio"]),
+                HideFullscreenTopbar: ReadBoolean(game?["hide_full_screen_topbar"]));
         }
         catch
         {
@@ -100,8 +110,19 @@ internal static class GameLoopSettingsBridge
         int windowWidth,
         int windowHeight,
         int dpi,
-        string engineMode)
+        string engineMode,
+        int frameRate,
+        bool autoFullscreen,
+        bool followScreenAspectRatio,
+        bool hideFullscreenTopbar)
     {
+        if (windowWidth is < 720 or > 3840)
+            throw new ArgumentOutOfRangeException(nameof(windowWidth), "GameLoop Beta accepts window widths from 720 to 3840 px.");
+        if (windowHeight is < 720 or > 2160)
+            throw new ArgumentOutOfRangeException(nameof(windowHeight), "GameLoop Beta accepts window heights from 720 to 2160 px.");
+        if (dpi is < 120 or > 640)
+            throw new ArgumentOutOfRangeException(nameof(dpi), "DPI must be from 120 to 640.");
+
         if (IsGameLoopRunning(out var processName))
             throw new InvalidOperationException($"Close GameLoop Beta completely before applying. {processName} is still running.");
 
@@ -124,6 +145,11 @@ internal static class GameLoopSettingsBridge
             var launcherHost = ReadJson(connection, LauncherHostKey, transaction)
                                ?? throw new InvalidDataException("GameLoop display settings are missing from its database.");
 
+            var maximumFrameRate = ReadInt(gameHost["maximum_frame_rate"]) ?? 120;
+            var existingFrameRate = ReadInt(game["frame_rate"]);
+            if ((frameRate < 30 || frameRate > maximumFrameRate) && frameRate != existingFrameRate)
+                throw new ArgumentOutOfRangeException(nameof(frameRate), $"This GameLoop Beta build allows FPS values from 30 to {maximumFrameRate}.");
+
             var gameSize = ResolutionFor(gameResolution);
             game["resolution"] = Pair(gameSize.Width, gameSize.Height);
             game["clarity"] = renderDetail switch
@@ -135,8 +161,14 @@ internal static class GameLoopSettingsBridge
             };
             game["user_select_clarity"] = true;
             game["landscape_render_wnd_size"] = Pair(windowWidth, windowHeight);
+            game["frame_rate"] = frameRate;
+            game["hide_full_screen_topbar"] = hideFullscreenTopbar;
 
             launcherHost["dpi"] = dpi;
+            gameHost["auto_fullscreen"] = autoFullscreen;
+            launcherHost["auto_fullscreen"] = autoFullscreen;
+            gameHost["follow_screen_aspect_ratio"] = followScreenAspectRatio;
+            launcherHost["follow_screen_aspect_ratio"] = followScreenAspectRatio;
 
             if (engineMode is "Vulkan" or "OpenGL")
                 gameHost["vulkan_perfer"] = engineMode == "Vulkan";
@@ -158,7 +190,7 @@ internal static class GameLoopSettingsBridge
         return backupPath;
     }
 
-    private static bool IsGameLoopRunning(out string processName)
+    public static bool IsGameLoopRunning(out string processName)
     {
         foreach (var name in ActiveProcessNames)
         {

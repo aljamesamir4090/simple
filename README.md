@@ -1,6 +1,14 @@
 # Simple
 
-A separate blank WPF app project. The initial window is a resizable 1280 × 720 WPF window with a custom #000000 title bar and an empty #252525 client area.
+Simple is a small WPF companion for GameLoop Beta. It provides a PUBG MOBILE library view and a compact settings page.
+
+## GameLoop settings
+
+- **Game:** PUBG resolution, render detail, and FPS limit.
+- **Window:** width, height, DPI, start fullscreen, match screen aspect ratio, and hide the fullscreen toolbar.
+- **Engine:** Vulkan and OpenGL. DirectX and DirectX Lite stay unavailable unless the installed Beta build supports them.
+
+Simple reads the installed GameLoop Beta configuration to show its current values and FPS ceiling. Applying changes requires GameLoop to be fully closed. Before writing, Simple backs up `Configs.db`, then writes the related settings in one transaction for the next GameLoop start.
 
 ## Build and run
 
