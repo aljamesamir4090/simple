@@ -1358,7 +1358,7 @@
                                                       DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Screen density (DPI)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Pick a preset or type any value from 120 to 640 DPI." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                <TextBlock Text="Scales Android system UI &amp; apps (120–640 DPI). PUBG’s in-game HUD uses its own button size." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

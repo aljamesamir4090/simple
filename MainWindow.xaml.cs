@@ -631,6 +631,9 @@ public partial class MainWindow : Window
                     displays.Contains("mDisplayId=2", StringComparison.OrdinalIgnoreCase))
                 {
                     RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", "2"], 2500);
+                    // Official Android 13 Game Mode API: request native (1.0) surface scaling without touching game files
+                    RunAdb(adbPath, serial, ["shell", "device_config", "put", "game_overlay", "com.tencent.ig", "mode=2,downscaleFactor=1.0"], 2500);
+                    RunAdb(adbPath, serial, ["shell", "cmd", "game", "mode", "performance", "com.tencent.ig"], 2500);
                     return;
                 }
             }
