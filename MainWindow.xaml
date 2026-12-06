@@ -216,37 +216,40 @@
                     </Border>
                 </Grid>
 
-                <Border Width="380"
-                        Height="108"
-                        HorizontalAlignment="Left"
-                        Padding="16"
-                        Background="#1B1B1B"
-                        BorderBrush="#363636"
-                        BorderThickness="1"
-                        CornerRadius="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="68" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Width="64"
-                                Height="64"
-                                Background="#101316"
-                                BorderBrush="#5C470C"
+                <WrapPanel>
+                    <StackPanel Width="128" HorizontalAlignment="Left">
+                        <Border Width="104"
+                                Height="104"
+                                HorizontalAlignment="Center"
+                                Background="#17191D"
+                                BorderBrush="#363636"
                                 BorderThickness="1"
-                                CornerRadius="9">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock HorizontalAlignment="Center" FontSize="15" FontWeight="Bold" Foreground="#FFC20E" Text="PUBG" />
-                                <TextBlock HorizontalAlignment="Center" FontSize="9" FontWeight="SemiBold" Foreground="#F2F2F2" Text="MOBILE" />
-                            </StackPanel>
+                                CornerRadius="12">
+                            <Grid>
+                                <Border Margin="7" Background="#202226" CornerRadius="8" />
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock HorizontalAlignment="Center"
+                                               FontSize="22"
+                                               FontWeight="Black"
+                                               Foreground="#F4F4F4"
+                                               Text="PUBG" />
+                                    <Border Width="54" Height="2" Margin="0,3" Background="#FFC20E" CornerRadius="1" />
+                                    <TextBlock HorizontalAlignment="Center"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="#D8D8D8"
+                                               Text="MOBILE" />
+                                </StackPanel>
+                            </Grid>
                         </Border>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="#F2F2F2" Text="PUBG MOBILE" />
-                            <TextBlock Margin="0,5,0,0" FontSize="12" Foreground="#9C9C9C" Text="Game" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                        <TextBlock Margin="0,10,0,0"
+                                   HorizontalAlignment="Center"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F2F2F2"
+                                   Text="PUBG MOBILE" />
+                    </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </Grid>
     </Grid>
