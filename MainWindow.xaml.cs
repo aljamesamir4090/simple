@@ -113,6 +113,7 @@ public partial class MainWindow : Window
             RefreshGameLoopPresence();
             UpdateSaveBar();
         };
+        StateChanged += (_, _) => UpdateWindowMaximizedChrome();
         RefreshGameLoopPresence();
     }
 
@@ -2112,8 +2113,27 @@ public partial class MainWindow : Window
     private void MaximizeButton_Click(object sender, RoutedEventArgs e)
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        MaximizeGlyph.Visibility = WindowState == WindowState.Maximized ? Visibility.Collapsed : Visibility.Visible;
-        RestoreGlyph.Visibility = WindowState == WindowState.Maximized ? Visibility.Visible : Visibility.Collapsed;
+        UpdateWindowMaximizedChrome();
+    }
+
+    private void UpdateWindowMaximizedChrome()
+    {
+        var isMax = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Visibility = isMax ? Visibility.Collapsed : Visibility.Visible;
+        RestoreGlyph.Visibility = isMax ? Visibility.Visible : Visibility.Collapsed;
+        // Compensate for Windows' invisible resize border overflow when WindowStyle="None" + WindowChrome is maximized
+        if (AppRoot is not null)
+        {
+            if (isMax)
+            {
+                var pad = SystemParameters.WindowResizeBorderThickness;
+                AppRoot.Margin = new Thickness(pad.Left + 3, pad.Top + 3, pad.Right + 3, pad.Bottom + 3);
+            }
+            else
+            {
+                AppRoot.Margin = new Thickness(0);
+            }
+        }
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
@@ -2138,8 +2158,14 @@ public partial class MainWindow : Window
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount > 1 || IsInsideButton(e.OriginalSource as DependencyObject))
+        if (IsInsideButton(e.OriginalSource as DependencyObject))
             return;
+
+        if (e.ClickCount == 2)
+        {
+            MaximizeButton_Click(sender, e);
+            return;
+        }
 
         try
         {
