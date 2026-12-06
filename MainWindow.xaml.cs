@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly string _settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple", "settings.json");
     private SettingsSnapshot _savedSettings = new();
+    private SettingsSnapshot? _pendingApplySettings;
     private bool _loadingSettings = true;
     private int _maximumFrameRate = 120;
     private string _selectedSettingsSection = "Game";
@@ -378,6 +379,66 @@ public partial class MainWindow : Window
             return;
         }
 
+        _pendingApplySettings = settings;
+        ApplyDialogTitle.Text = "Review your changes";
+        ApplyDialogDescription.Text = "Apply these settings to GameLoop Beta? They will take effect the next time it starts.";
+        ApplyDialogSummary.Text = BuildSettingsChangeSummary(_savedSettings, settings);
+        ApplyDialogBackupTitle.Text = "SAFE APPLY";
+        ApplyDialogBackupText.Text = "Simple will back up GameLoop’s settings first, then apply your changes together.";
+        ApplyDialogIcon.Text = "\uE8FB";
+        ApplyDialogIcon.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(121, 184, 255));
+        ApplyDialogCancelButton.Visibility = Visibility.Visible;
+        ApplyDialogCancelButton.Content = "Cancel";
+        ApplyDialogPrimaryButton.Content = "Apply settings";
+        ApplyDialogLayer.Visibility = Visibility.Visible;
+        ApplyDialogPrimaryButton.Focus();
+    }
+
+    private static string BuildSettingsChangeSummary(SettingsSnapshot before, SettingsSnapshot after)
+    {
+        var changes = new List<string>();
+        void AddChange(string label, string oldValue, string newValue)
+        {
+            if (!string.Equals(oldValue, newValue, StringComparison.Ordinal))
+                changes.Add($"•  {label}:  {oldValue}  →  {newValue}");
+        }
+        void AddFlag(string label, bool oldValue, bool newValue) =>
+            AddChange(label, oldValue ? "On" : "Off", newValue ? "On" : "Off");
+
+        AddChange("Game resolution", before.GameResolution, after.GameResolution);
+        AddChange("Render detail", before.RenderDetail, after.RenderDetail);
+        AddChange("FPS limit", $"{before.FrameRate} FPS", $"{after.FrameRate} FPS");
+        AddChange("Window width", $"{before.WindowWidth} px", $"{after.WindowWidth} px");
+        AddChange("Window height", $"{before.WindowHeight} px", $"{after.WindowHeight} px");
+        AddChange("Screen density", $"{before.Dpi} DPI", $"{after.Dpi} DPI");
+        AddChange("Graphics engine", before.EngineMode, after.EngineMode);
+        AddFlag("Start in fullscreen", before.AutoFullscreen, after.AutoFullscreen);
+        AddFlag("Match screen ratio", before.FollowScreenAspectRatio, after.FollowScreenAspectRatio);
+        AddFlag("Hide fullscreen toolbar", before.HideFullscreenTopbar, after.HideFullscreenTopbar);
+        return changes.Count == 0 ? "No settings changed." : string.Join("\n", changes);
+    }
+
+    private void ApplyDialogCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingApplySettings = null;
+        ApplyDialogLayer.Visibility = Visibility.Collapsed;
+    }
+
+    private void ApplyDialogPrimary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pendingApplySettings is not { } settings)
+        {
+            ApplyDialogLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _pendingApplySettings = null;
+        ApplyDialogLayer.Visibility = Visibility.Collapsed;
+        ApplySettings(settings);
+    }
+
+    private void ApplySettings(SettingsSnapshot settings)
+    {
         string backupPath;
         try
         {
@@ -396,7 +457,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SettingsValidationText.Text = ex.Message;
-            MessageBox.Show(ex.Message, "GameLoop Beta is not ready to apply settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowApplyResult("Couldn’t apply settings", ex.Message,
+                "Your changes are still in Simple. Review the message, then try again when GameLoop is ready.", succeeded: false);
             return;
         }
 
@@ -411,13 +473,31 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // The settings are already applied to GameLoop; a local copy is only a convenience.
+            // GameLoop has the settings; this local copy is only a convenience.
         }
 
-        SettingsBridgeStatusText.Text = $"Applied to GameLoop Beta. Backup saved to {backupPath}. Start GameLoop to use the new settings.";
-        MessageBox.Show($"Settings were applied to GameLoop Beta.\n\nA backup was saved at:\n{backupPath}\n\nStart GameLoop Beta to use them.",
-            "Simple", MessageBoxButton.OK, MessageBoxImage.Information);
         RefreshGameLoopPresence();
+        UpdateSaveBar();
+        ShowApplyResult("Settings applied", "GameLoop Beta will use these settings the next time it starts.", backupPath, succeeded: true);
+    }
+
+    private void ShowApplyResult(string title, string description, string detail, bool succeeded)
+    {
+        ApplyDialogTitle.Text = title;
+        ApplyDialogDescription.Text = description;
+        ApplyDialogSummary.Text = succeeded
+            ? "Your changes are saved together and ready for the next GameLoop launch."
+            : detail;
+        ApplyDialogBackupTitle.Text = succeeded ? "BACKUP SAVED" : "WHAT YOU CAN DO";
+        ApplyDialogBackupText.Text = succeeded ? detail : "Your staged settings have not been applied.";
+        ApplyDialogIcon.Text = succeeded ? "\uE73E" : "\uE783";
+        ApplyDialogIcon.Foreground = new SolidColorBrush(succeeded
+            ? System.Windows.Media.Color.FromRgb(77, 210, 151)
+            : System.Windows.Media.Color.FromRgb(255, 157, 117));
+        ApplyDialogCancelButton.Visibility = Visibility.Collapsed;
+        ApplyDialogPrimaryButton.Content = "Done";
+        ApplyDialogLayer.Visibility = Visibility.Visible;
+        ApplyDialogPrimaryButton.Focus();
     }
 
     private void DiscardSettings_Click(object sender, RoutedEventArgs e)

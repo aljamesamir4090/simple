@@ -308,7 +308,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid Background="#252525">
+    <Grid x:Name="AppRoot" Background="#252525">
         <Grid.RowDefinitions>
             <RowDefinition Height="40" />
             <RowDefinition Height="*" />
@@ -597,6 +597,71 @@
                     </ScrollViewer>
                 </Grid>
             </Grid>
+        </Grid>
+
+        <Grid x:Name="ApplyDialogLayer" Grid.RowSpan="2" Panel.ZIndex="100" Background="#B8000000" Visibility="Collapsed">
+            <Border Width="480" MaxWidth="640" Margin="24" Padding="20"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#1B1D20" BorderBrush="#3B3F45" BorderThickness="1" CornerRadius="10">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="0" Opacity="0.58" />
+                </Border.Effect>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="46" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="32" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="38" Height="38" CornerRadius="11" Background="#263A52" VerticalAlignment="Top">
+                            <TextBlock x:Name="ApplyDialogIcon" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                       Foreground="#79B8FF" Text="&#xE8FB;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                            <TextBlock x:Name="ApplyDialogTitle" FontSize="18" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Review your changes" />
+                            <TextBlock x:Name="ApplyDialogDescription" Margin="0,5,0,0" FontSize="12" Foreground="#A9A9A9"
+                                       TextWrapping="Wrap" Text="These settings will be written to GameLoop Beta and used on its next start." />
+                        </StackPanel>
+                        <Button x:Name="ApplyDialogCloseButton" Grid.Column="2" Width="30" Height="30" Padding="0"
+                                Content="&#xE711;" FontFamily="Segoe MDL2 Assets" Click="ApplyDialogCancel_Click"
+                                Style="{StaticResource CaptionButtonStyle}" VerticalAlignment="Top"
+                                AutomationProperties.Name="Close confirmation" />
+                    </Grid>
+
+                    <Border Grid.Row="1" Margin="0,0,0,10" Padding="14,12" Background="#141619"
+                            BorderBrush="#30343A" BorderThickness="1" CornerRadius="7">
+                        <StackPanel>
+                            <TextBlock Text="CHANGES TO APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#8F9AA7" />
+                            <TextBlock x:Name="ApplyDialogSummary" Margin="0,8,0,0" FontSize="12" Foreground="#E1E5EA"
+                                       TextWrapping="Wrap" LineHeight="19" Text="Game settings" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ApplyDialogBackupCard" Grid.Row="2" Margin="0,0,0,16" Padding="14,11"
+                            Background="#22262B" BorderBrush="#343A42" BorderThickness="1" CornerRadius="7">
+                        <StackPanel>
+                            <TextBlock x:Name="ApplyDialogBackupTitle" Text="BACKUP" FontSize="10" FontWeight="SemiBold" Foreground="#8F9AA7" />
+                            <TextBlock x:Name="ApplyDialogBackupText" Margin="0,6,0,0" FontSize="11" Foreground="#B8C1CB"
+                                       TextWrapping="Wrap" Text="Simple will create a backup before applying." />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="ApplyDialogCancelButton" MinWidth="92" Margin="0,0,8,0" Padding="14,9"
+                                Content="Cancel" Click="ApplyDialogCancel_Click" Style="{StaticResource CaptionButtonStyle}" IsCancel="True" />
+                        <Button x:Name="ApplyDialogPrimaryButton" MinWidth="118" Padding="16,9"
+                                Content="Apply settings" Click="ApplyDialogPrimary_Click"
+                                Style="{StaticResource SettingsActionButtonStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 
