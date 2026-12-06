@@ -7,6 +7,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.IO;
 using System.Linq;
+using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace Simple;
 
@@ -21,6 +23,84 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeSettings();
+        Activated += (_, _) => RefreshGameLoopPresence();
+        RefreshGameLoopPresence();
+    }
+
+    private void RefreshGameLoopPresence()
+    {
+        var installed = FindGameLoopInstallPath() is not null;
+        GameLoopStatusText.Text = installed ? "GameLoop found" : "Not installed";
+        GameLoopStatusDot.Fill = new SolidColorBrush(installed
+            ? System.Windows.Media.Color.FromRgb(47, 207, 133)
+            : System.Windows.Media.Color.FromRgb(240, 90, 90));
+        GameLoopFoundPanel.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+        GameLoopMissingPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static string? FindGameLoopInstallPath()
+    {
+        var candidates = new List<string>();
+        AddRegistryInstallPath(candidates, Registry.CurrentUser, @"SOFTWARE\Tencent\GameLoop");
+        AddRegistryInstallPath(candidates, Registry.LocalMachine, @"SOFTWARE\Tencent\GameLoop");
+        AddRegistryInstallPath(candidates, Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Tencent\GameLoop");
+        candidates.AddRange(new[]
+        {
+            @"C:\GameLoop Beta\GameLoop",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "TxGameAssistant"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "TxGameAssistant"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tencent", "TxGameAssistant"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Tencent", "TxGameAssistant")
+        });
+
+        return candidates.FirstOrDefault(HasGameLoopBinaries);
+    }
+
+    private static void AddRegistryInstallPath(List<string> candidates, RegistryKey hive, string keyPath)
+    {
+        try
+        {
+            using var key = hive.OpenSubKey(keyPath);
+            if (key?.GetValue("InstallPath") is string path && !string.IsNullOrWhiteSpace(path))
+                candidates.Add(path);
+        }
+        catch
+        {
+            // Registry access is optional; well-known install locations are checked too.
+        }
+    }
+
+    private static bool HasGameLoopBinaries(string root)
+    {
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return false;
+        if (File.Exists(Path.Combine(root, "GameLoopLauncher.exe")) || File.Exists(Path.Combine(root, "GameLoop.exe"))) return true;
+
+        var applicationDirectory = Path.Combine(root, "Application");
+        if (!Directory.Exists(applicationDirectory)) return false;
+        if (File.Exists(Path.Combine(applicationDirectory, "GameLoop.exe")) ||
+            File.Exists(Path.Combine(applicationDirectory, "GameLoopLauncher.exe"))) return true;
+
+        try
+        {
+            return Directory.EnumerateDirectories(applicationDirectory)
+                .Any(versionDirectory => File.Exists(Path.Combine(versionDirectory, "GameLoop.exe")));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void GetGameLoop_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://www.gameloop.com/product/gameloop-download") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Couldn't open the GameLoop download page: {ex.Message}", "Simple", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void InitializeSettings()
