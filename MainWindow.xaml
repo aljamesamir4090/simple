@@ -21,23 +21,24 @@
     <Window.Resources>
         <Style x:Key="CaptionButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#D8D8D8" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="#191919" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontFamily" Value="Segoe UI" />
-            <Setter Property="FontSize" Value="15" />
             <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="3,2" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBackground" Background="{TemplateBinding Background}">
+                        <Border x:Name="ButtonBackground"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#252525" />
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#303030" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBackground" Property="Background" Value="#383838" />
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="#414141" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -45,11 +46,12 @@
             </Setter>
         </Style>
         <Style x:Key="CloseCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-            <Setter Property="FontSize" Value="20" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBackground" Background="{TemplateBinding Background}">
+                        <Border x:Name="ButtonBackground"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -92,21 +94,48 @@
 
             <Button x:Name="MinimizeButton"
                     Grid.Column="1"
-                    Content="—"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Border Width="14" Height="3" CornerRadius="2" Background="#F5F5F5" />
+            </Button>
             <Button x:Name="MaximizeButton"
                     Grid.Column="2"
-                    Content="□"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Grid Width="14" Height="14">
+                    <Border x:Name="MaximizeGlyph"
+                            Margin="1"
+                            BorderBrush="#F5F5F5"
+                            BorderThickness="2"
+                            CornerRadius="2" />
+                    <Canvas x:Name="RestoreGlyph" Visibility="Collapsed">
+                        <Border Canvas.Left="4" Canvas.Top="1"
+                                Width="9" Height="9"
+                                Background="#191919"
+                                BorderBrush="#F5F5F5"
+                                BorderThickness="2"
+                                CornerRadius="1" />
+                        <Border Canvas.Left="1" Canvas.Top="4"
+                                Width="9" Height="9"
+                                Background="#191919"
+                                BorderBrush="#F5F5F5"
+                                BorderThickness="2"
+                                CornerRadius="1" />
+                    </Canvas>
+                </Grid>
+            </Button>
             <Button Grid.Column="3"
-                    Content="×"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Canvas Width="14" Height="14">
+                    <Path Stroke="#F5F5F5" StrokeThickness="3"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="M 2,2 L 12,12 M 12,2 L 2,12" />
+                </Canvas>
+            </Button>
         </Grid>
 
         <Grid Grid.Row="1" Background="#252525" />
