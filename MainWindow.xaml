@@ -270,6 +270,10 @@
                                             <Setter TargetName="ItemSurface" Property="Background" Value="#303C4B" />
                                             <Setter Property="Foreground" Value="#F2F2F2" />
                                         </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="ItemSurface" Property="Opacity" Value="0.42" />
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="#222222" />
+                                        </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Setter.Value>
@@ -516,12 +520,35 @@
                             </Border>
                         </StackPanel>
 
+                        <StackPanel x:Name="EngineSettingsPanel" Visibility="Collapsed">
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <ComboBox x:Name="EngineModeInput" Width="190" AutomationProperties.Name="Graphics engine" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" SelectedValuePath="Tag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Graphics engine" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                        <TextBlock Text="Renderer used by GameLoop Beta." Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,12" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <TextBlock Text="Available in this Beta" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="#A9A9A9" TextWrapping="Wrap"
+                                               Text="Vulkan and OpenGL are available. DirectX and DirectX Lite are shown above but disabled because GameLoop Beta does not provide those renderer backends. A companion app cannot add a renderer to GameLoop through a settings change." />
+                                    <TextBlock Margin="0,8,0,0" Foreground="#89919B" TextWrapping="Wrap"
+                                               Text="Applying a renderer choice requires GameLoop to be closed. The next GameLoop launch reads the new mode." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
                         <Border x:Name="SettingsPlaceholderPanel" Style="{StaticResource SettingsCardStyle}" Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock x:Name="SettingsPlaceholderTitle" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" />
                                 <TextBlock x:Name="SettingsPlaceholderDescription" Margin="0,8,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
+
+                        <TextBlock x:Name="SettingsBridgeStatusText" Margin="0,4,0,12" Foreground="#A9A9A9" TextWrapping="Wrap" />
 
                         <Border x:Name="SaveSettingsBar" Background="#1B1B1B" BorderBrush="#343434" BorderThickness="1" CornerRadius="9" Padding="16" Visibility="Collapsed">
                             <DockPanel LastChildFill="False">
