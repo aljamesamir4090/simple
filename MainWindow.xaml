@@ -108,7 +108,8 @@
             </Setter>
         </Style>
         <Style x:Key="SettingsScrollBarStyle" TargetType="ScrollBar">
-            <Setter Property="Width" Value="6" />
+            <Setter Property="Width" Value="4" />
+            <Setter Property="Height" Value="4" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -121,16 +122,16 @@
                                    Value="{TemplateBinding Value}"
                                    ViewportSize="{TemplateBinding ViewportSize}">
                                 <Track.Thumb>
-                                    <Thumb Background="#454950" BorderThickness="0">
+                                    <Thumb Background="#665F6872" BorderThickness="0">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="ThumbSurface" Background="#454950" CornerRadius="3" />
+                                                <Border x:Name="ThumbSurface" Margin="1" Background="#665F6872" CornerRadius="2" />
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#666D76" />
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#A68D9AA6" />
                                                     </Trigger>
                                                     <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#818995" />
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#D2C0CBD5" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -139,10 +140,22 @@
                                 </Track.Thumb>
                             </Track>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="Height" Value="4" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
         <Style x:Key="SettingsCardStyle" TargetType="Border">
             <Setter Property="Background" Value="#1B1B1B" />
             <Setter Property="BorderBrush" Value="#343434" />
@@ -234,6 +247,9 @@
                                 <Border Background="#222222" BorderBrush="#494949" BorderThickness="1" CornerRadius="5"
                                         MinWidth="{TemplateBinding ActualWidth}" Padding="3">
                                     <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                        <ScrollViewer.Resources>
+                                            <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
+                                        </ScrollViewer.Resources>
                                         <ItemsPresenter />
                                     </ScrollViewer>
                                 </Border>
@@ -454,17 +470,11 @@
                             </Grid>
                         </Border>
                         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <ScrollViewer.Resources>
-                                <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
-                            </ScrollViewer.Resources>
                             <StackPanel x:Name="SettingsNavigationList" />
                         </ScrollViewer>
                     </Grid>
                     <Border Grid.Column="1" Background="#3A3A3A" />
                     <ScrollViewer Grid.Column="2" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ScrollViewer.Resources>
-                        <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
-                    </ScrollViewer.Resources>
                         <StackPanel x:Name="SettingsContentStack" MaxWidth="1400" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
                         <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution, render detail, and FPS limit." />
