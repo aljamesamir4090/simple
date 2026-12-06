@@ -2126,71 +2126,71 @@
             </Grid>
         </Grid>
 
-        <!-- Apply Confirmation / Result Modal -->
-        <Grid x:Name="ApplyDialogLayer" Grid.RowSpan="2" Panel.ZIndex="100" Background="#BA000000" Visibility="Collapsed">
-            <Border Width="476" MaxWidth="620" Margin="24" Padding="22"
+        <!-- Compact, Minimal Confirmation / Error Modal -->
+        <Grid x:Name="ApplyDialogLayer" Grid.RowSpan="2" Panel.ZIndex="100" Background="#B0000000" Visibility="Collapsed">
+            <Border Width="400" MaxWidth="460" Margin="24" Padding="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#181B20" BorderBrush="#2F3540" BorderThickness="1" CornerRadius="14"
+                    Background="#181B20" BorderBrush="#2D333E" BorderThickness="1" CornerRadius="14"
                     Effect="{StaticResource DialogShadow}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Margin="0,0,0,16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="46" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="32" />
-                        </Grid.ColumnDefinitions>
-                        <Border Width="38" Height="38" CornerRadius="11" Background="#1D2B42" VerticalAlignment="Top">
-                            <ContentControl x:Name="ApplyDialogIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="8,0,8,0">
-                            <TextBlock x:Name="ApplyDialogTitle" FontSize="17" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Review your changes" />
-                            <TextBlock x:Name="ApplyDialogDescription" Margin="0,4,0,0" FontSize="12.5" Foreground="#8F9AA8"
-                                       TextWrapping="Wrap" Text="These settings will be written to GameLoop Beta and used on its next start." />
-                        </StackPanel>
-                        <Button x:Name="ApplyDialogCloseButton" Grid.Column="2" Width="30" Height="30" Padding="0"
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,14">
+                        <Button x:Name="ApplyDialogCloseButton" DockPanel.Dock="Right" Width="28" Height="28" Padding="0"
                                 Click="ApplyDialogCancel_Click"
                                 Style="{StaticResource CaptionButtonStyle}" VerticalAlignment="Top"
                                 AutomationProperties.Name="Close confirmation">
-                            <Path Width="11" Height="11" Data="M18,6 L6,18 M6,6 L18,18"
-                                  Stretch="Uniform" Stroke="#B5BECB" StrokeThickness="1.8"
+                            <Path Width="10" Height="10" Data="M18,6 L6,18 M6,6 L18,18"
+                                  Stretch="Uniform" Stroke="#9AA4B2" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                         </Button>
-                    </Grid>
-
-                    <Border Grid.Row="1" Margin="0,0,0,10" Padding="14,12" Background="#121417"
-                            BorderBrush="#272C35" BorderThickness="1" CornerRadius="10">
-                        <StackPanel>
-                            <TextBlock Text="CHANGES TO APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" />
-                            <TextBlock x:Name="ApplyDialogSummary" Margin="0,8,0,0" FontSize="12.5" Foreground="#E1E6EC"
-                                       TextWrapping="Wrap" LineHeight="20" Text="Game settings" />
+                        <Border Width="34" Height="34" CornerRadius="10" Background="#1D2B42" VerticalAlignment="Top" Margin="0,0,12,0">
+                            <ContentControl x:Name="ApplyDialogIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="ApplyDialogTitle" FontSize="15.5" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Apply changes?" />
+                            <TextBlock x:Name="ApplyDialogDescription" Margin="0,3,0,0" FontSize="12" Foreground="#8F9AA8"
+                                       TextWrapping="Wrap" Text="Takes effect on GameLoop’s next start." />
                         </StackPanel>
+                    </DockPanel>
+
+                    <Border Margin="0,0,0,16" Padding="13,11" Background="#121417"
+                            BorderBrush="#262B34" BorderThickness="1" CornerRadius="10">
+                        <TextBlock x:Name="ApplyDialogSummary" FontSize="12.5" Foreground="#E1E6EC"
+                                   TextWrapping="Wrap" LineHeight="20" Text="Game settings" />
                     </Border>
 
-                    <Border x:Name="ApplyDialogBackupCard" Grid.Row="2" Margin="0,0,0,18" Padding="14,11"
-                            Background="#1B1F26" BorderBrush="#2B313C" BorderThickness="1" CornerRadius="10">
-                        <StackPanel>
-                            <TextBlock x:Name="ApplyDialogBackupTitle" Text="SAFE APPLY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" />
-                            <TextBlock x:Name="ApplyDialogBackupText" Margin="0,5,0,0" FontSize="11.5" Foreground="#AEB7C4"
-                                       TextWrapping="Wrap" Text="Simple will create a backup before applying." />
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="ApplyDialogCancelButton" MinWidth="90" Margin="0,0,8,0" Padding="14,9"
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="ApplyDialogCancelButton" MinWidth="82" Margin="0,0,8,0" Padding="14,8"
                                 Content="Cancel" Click="ApplyDialogCancel_Click" Style="{StaticResource SecondaryButtonStyle}" IsCancel="True" />
-                        <Button x:Name="ApplyDialogPrimaryButton" MinWidth="120" Padding="16,9"
-                                Content="Apply settings" Click="ApplyDialogPrimary_Click"
+                        <Button x:Name="ApplyDialogPrimaryButton" MinWidth="96" Padding="16,8"
+                                Content="Save" Click="ApplyDialogPrimary_Click"
                                 Style="{StaticResource SettingsActionButtonStyle}" />
                     </StackPanel>
-                </Grid>
+                </StackPanel>
             </Border>
         </Grid>
+
+        <!-- Clean Non-Blocking Success Toast -->
+        <Border x:Name="ToastBanner"
+                Grid.Row="1"
+                Panel.ZIndex="110"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,24,20"
+                Padding="14,10"
+                Background="#17231C"
+                BorderBrush="#275038"
+                BorderThickness="1"
+                CornerRadius="10"
+                Visibility="Collapsed"
+                Effect="{StaticResource CardPreviewShadow}">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="13" Height="13" Margin="0,0,9,0" VerticalAlignment="Center"
+                      Data="M 1.5,6.2 L 4.6,9.2 L 10.5,2.8"
+                      Stroke="#22C55E" StrokeThickness="2"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                <TextBlock x:Name="ToastBannerText" FontSize="12.5" FontWeight="Medium" Foreground="#E6F4EA" VerticalAlignment="Center"
+                           Text="Settings saved" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

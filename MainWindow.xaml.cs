@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _pendingApplyTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _benchmarkTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _toastTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
     private CleanerScanSummary? _lastStorageScan;
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
@@ -78,6 +79,12 @@ public partial class MainWindow : Window
         _pendingApplyTimer.Tick += (_, _) => TryFlushPendingGameLoopApply(silent: true);
         _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
         _benchmarkTimer.Tick += BenchmarkTimer_Tick;
+        _toastTimer.Interval = TimeSpan.FromSeconds(3.2);
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            ToastBanner.Visibility = Visibility.Collapsed;
+        };
         _streamerTimer.Interval = TimeSpan.FromMilliseconds(900);
         _streamerTimer.Tick += (_, _) =>
         {
@@ -1723,19 +1730,15 @@ public partial class MainWindow : Window
 
         var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
         _pendingApplySettings = settings;
-        ApplyDialogTitle.Text = running ? "Save for next restart" : "Review your changes";
+        ApplyDialogTitle.Text = running ? "Save for next restart?" : "Apply changes?";
         ApplyDialogDescription.Text = running
-            ? "GameLoop Beta is running right now. Simple will save these changes without affecting your current session, and apply them automatically once GameLoop closes."
-            : "Apply these settings to GameLoop Beta? They will take effect the next time it starts.";
+            ? "Applies automatically when GameLoop closes — current game stays untouched."
+            : "Backed up automatically and used on GameLoop’s next start.";
         ApplyDialogSummary.Text = BuildSettingsChangeSummary(_savedSettings, settings);
-        ApplyDialogBackupTitle.Text = running ? "NEXT RESTART APPLY" : "SAFE APPLY";
-        ApplyDialogBackupText.Text = running
-            ? "Your active game stays untouched. As soon as GameLoop closes (or before your next launch from Simple), Simple backs up Configs.db and writes these settings."
-            : "Simple will back up GameLoop’s Configs.db first, then write your changes in one transaction.";
-        ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
+        ApplyDialogIcon.Content = LucideIcons.Create("info", 17, Color.FromRgb(121, 184, 255));
         ApplyDialogCancelButton.Visibility = Visibility.Visible;
         ApplyDialogCancelButton.Content = "Cancel";
-        ApplyDialogPrimaryButton.Content = running ? "Save for next restart" : "Apply settings";
+        ApplyDialogPrimaryButton.Content = running ? "Save" : "Apply";
         ApplyDialogLayer.Visibility = Visibility.Visible;
         ApplyDialogPrimaryButton.Focus();
     }
@@ -1798,18 +1801,13 @@ public partial class MainWindow : Window
 
             RefreshGameLoopPresence();
             UpdateSaveBar();
-            ShowApplyResult(
-                "Saved for next restart",
-                "Your running GameLoop session was not affected.",
-                "Simple will automatically back up Configs.db and apply these settings the moment GameLoop closes.",
-                succeeded: true);
+            ShowToast("Saved — applies automatically when GameLoop closes.");
             return;
         }
 
-        string backupPath;
         try
         {
-            backupPath = GameLoopSettingsBridge.Apply(
+            GameLoopSettingsBridge.Apply(
                 settings.GameResolution,
                 settings.RenderDetail,
                 int.Parse(settings.WindowWidth),
@@ -1827,8 +1825,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SettingsValidationText.Text = ex.Message;
-            ShowApplyResult("Couldn’t apply settings", ex.Message,
-                "Your changes are still staged in Simple. Review the message and try again.", succeeded: false);
+            ShowApplyError("Couldn’t apply settings", ex.Message);
             return;
         }
 
@@ -1840,7 +1837,27 @@ public partial class MainWindow : Window
 
         RefreshGameLoopPresence();
         UpdateSaveBar();
-        ShowApplyResult("Settings applied", "GameLoop Beta will use these settings the next time it starts.", backupPath, succeeded: true);
+        ShowToast("Settings applied · ready for next GameLoop start.");
+    }
+
+    private void ShowToast(string message)
+    {
+        ToastBannerText.Text = message;
+        ToastBanner.Visibility = Visibility.Visible;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    private void ShowApplyError(string title, string errorMessage)
+    {
+        ApplyDialogTitle.Text = title;
+        ApplyDialogDescription.Text = "Your changes are still staged in Simple.";
+        ApplyDialogSummary.Text = errorMessage;
+        ApplyDialogIcon.Content = LucideIcons.Create("triangle-alert", 17, Color.FromRgb(251, 146, 60));
+        ApplyDialogCancelButton.Visibility = Visibility.Collapsed;
+        ApplyDialogPrimaryButton.Content = "OK";
+        ApplyDialogLayer.Visibility = Visibility.Visible;
+        ApplyDialogPrimaryButton.Focus();
     }
 
     private void TryFlushPendingGameLoopApply(bool silent)
@@ -1881,23 +1898,6 @@ public partial class MainWindow : Window
         {
             if (!silent) RefreshGameLoopPresence();
         }
-    }
-
-    private void ShowApplyResult(string title, string description, string detail, bool succeeded)
-    {
-        ApplyDialogTitle.Text = title;
-        ApplyDialogDescription.Text = description;
-        ApplyDialogSummary.Text = succeeded
-            ? "Your changes are saved together and ready for the next GameLoop launch."
-            : detail;
-        ApplyDialogBackupTitle.Text = succeeded ? "BACKUP SAVED" : "WHAT YOU CAN DO";
-        ApplyDialogBackupText.Text = succeeded ? detail : "Your staged settings have not been applied.";
-        ApplyDialogIcon.Content = LucideIcons.Create(succeeded ? "check-circle" : "triangle-alert", 19,
-            succeeded ? Color.FromRgb(74, 222, 128) : Color.FromRgb(251, 146, 60));
-        ApplyDialogCancelButton.Visibility = Visibility.Collapsed;
-        ApplyDialogPrimaryButton.Content = "Done";
-        ApplyDialogLayer.Visibility = Visibility.Visible;
-        ApplyDialogPrimaryButton.Focus();
     }
 
     private void DiscardSettings_Click(object sender, RoutedEventArgs e)
