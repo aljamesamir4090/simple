@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace Simple;
@@ -21,6 +22,16 @@ public partial class MainWindow : Window
     private bool _loadingSettings = true;
     private int _maximumFrameRate = 120;
     private string _selectedSettingsSection = "Game";
+    private readonly Dictionary<ScrollViewer, SmoothScrollState> _smoothScrollStates = new();
+
+    private sealed class SmoothScrollState
+    {
+        public DispatcherTimer Timer { get; } = new(DispatcherPriority.Render);
+        public double StartOffset { get; set; }
+        public double TargetOffset { get; set; }
+        public long StartedAt { get; set; }
+    }
+
     private static readonly (string Group, string Name, string Glyph)[] SettingsSections =
     {
         ("EMULATOR", "Game", "\uE7FC"),
@@ -43,6 +54,41 @@ public partial class MainWindow : Window
             UpdateSaveBar();
         };
         RefreshGameLoopPresence();
+    }
+
+    private void SettingsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer || viewer.ScrollableHeight <= 0) return;
+
+        e.Handled = true;
+        if (!_smoothScrollStates.TryGetValue(viewer, out var animation))
+        {
+            animation = new SmoothScrollState();
+            animation.Timer.Interval = TimeSpan.FromMilliseconds(16);
+            animation.Timer.Tick += (_, _) => AnimateSmoothScroll(viewer, animation);
+            _smoothScrollStates.Add(viewer, animation);
+        }
+
+        var currentTarget = animation.Timer.IsEnabled ? animation.TargetOffset : viewer.VerticalOffset;
+        animation.StartOffset = viewer.VerticalOffset;
+        animation.TargetOffset = Math.Clamp(currentTarget - e.Delta / 120d * 74d, 0, viewer.ScrollableHeight);
+        animation.StartedAt = Stopwatch.GetTimestamp();
+        animation.Timer.Start();
+    }
+
+    private static void AnimateSmoothScroll(ScrollViewer viewer, SmoothScrollState animation)
+    {
+        var elapsedSeconds = (Stopwatch.GetTimestamp() - animation.StartedAt) / (double)Stopwatch.Frequency;
+        var progress = Math.Clamp(elapsedSeconds / 0.18, 0, 1);
+        var easedProgress = 1 - Math.Pow(1 - progress, 3);
+        var targetOffset = Math.Clamp(animation.TargetOffset, 0, viewer.ScrollableHeight);
+
+        viewer.ScrollToVerticalOffset(animation.StartOffset + (targetOffset - animation.StartOffset) * easedProgress);
+        if (progress >= 1)
+        {
+            animation.Timer.Stop();
+            viewer.ScrollToVerticalOffset(targetOffset);
+        }
     }
 
     private void RefreshGameLoopPresence()
