@@ -368,7 +368,8 @@ public partial class MainWindow : Window
             {
                 "GameLoop", "GameLoopLauncher", "GameLoopEmulator",
                 "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
-                "AndroidRenderer", "aow_exe", "AppMarket", "Tenstore"
+                "AndroidRenderer", "aow_exe", "AppMarket", "Tenstore",
+                "GLABoxHeadless", "GLABoxSVC"
             };
 
             // 1. Ask GUI windows to close gracefully so Android disk & Configs.db flush cleanly
