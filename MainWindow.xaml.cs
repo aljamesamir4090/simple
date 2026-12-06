@@ -132,8 +132,19 @@ public partial class MainWindow : Window
         DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
         SelectRadio("GameResolution", _savedSettings.GameResolution);
         SelectRadio("RenderDetail", _savedSettings.RenderDetail);
+        SettingsGameTab.IsChecked = true;
+        GameSettingsPanel.Visibility = Visibility.Visible;
+        WindowSettingsPanel.Visibility = Visibility.Collapsed;
         _loadingSettings = false;
         UpdateSaveBar();
+    }
+
+    private void SettingsCategory_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        var showGame = SettingsGameTab.IsChecked == true;
+        GameSettingsPanel.Visibility = showGame ? Visibility.Visible : Visibility.Collapsed;
+        WindowSettingsPanel.Visibility = showGame ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)

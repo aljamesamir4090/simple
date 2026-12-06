@@ -350,6 +350,16 @@
                         <TextBlock Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
                         <TextBlock Margin="0,0,0,22" Foreground="#A9A9A9" Text="Choose PUBG Mobile's game graphics and GameLoop's display size." />
 
+                        <WrapPanel Margin="0,0,0,14">
+                            <RadioButton x:Name="SettingsGameTab" GroupName="SettingsCategory" Tag="Game" Checked="SettingsCategory_Changed" Style="{StaticResource SettingChoiceStyle}">
+                                <StackPanel><TextBlock FontWeight="SemiBold" Text="Game"/><TextBlock Margin="0,3,0,0" Foreground="#A9A9A9" Text="PUBG resolution · render detail"/></StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="SettingsWindowTab" GroupName="SettingsCategory" Tag="Window" Checked="SettingsCategory_Changed" Style="{StaticResource SettingChoiceStyle}">
+                                <StackPanel><TextBlock FontWeight="SemiBold" Text="Window"/><TextBlock Margin="0,3,0,0" Foreground="#A9A9A9" Text="Size · screen density (DPI)"/></StackPanel>
+                            </RadioButton>
+                        </WrapPanel>
+
+                        <StackPanel x:Name="GameSettingsPanel">
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="#C6A23B" Text="PUBG MOBILE · GAME RESOLUTION" />
@@ -390,7 +400,9 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
+                        </StackPanel>
 
+                        <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
                                 <TextBlock FontSize="11" Foreground="#C6A23B" Text="GAMELOOP · WINDOW SIZE" />
@@ -421,6 +433,7 @@
                                 <TextBlock Margin="0,8,0,0" Foreground="#888888" FontSize="11" Text="Common presets: 120 · 160 · 240 · 320 · 480 · 640. Enter a value from 120 to 640." />
                             </StackPanel>
                         </Border>
+                        </StackPanel>
 
                         <Border x:Name="SaveSettingsBar" Background="#1B1B1B" BorderBrush="#343434" BorderThickness="1" CornerRadius="9" Padding="16" Visibility="Collapsed">
                             <DockPanel LastChildFill="False">
