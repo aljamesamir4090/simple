@@ -22,6 +22,15 @@ internal sealed record GameLoopSettingsValues(
 
 internal static class GameLoopSettingsBridge
 {
+    public const int ResolutionPresetVersion = 3;
+
+    private static readonly (string Name, int Width, int Height)[] GameResolutionPresets =
+    [
+        ("720p", 1280, 720),
+        ("1080p", 1920, 1080),
+        ("2K", 2560, 1440)
+    ];
+
     private const string GameHostKey = "androws.com.tencent.ig.host_config";
     private const string GameUserKey = "androws.com.tencent.ig.local_user_config";
     private const string LauncherHostKey = "androws.com.tencent.launcher.host_config";
@@ -291,14 +300,40 @@ internal static class GameLoopSettingsBridge
 
     private static JsonArray Pair(int width, int height) => new(JsonValue.Create(width), JsonValue.Create(height));
 
-    private static (int Width, int Height) ResolutionFor(string resolution) => resolution switch
+    public static IReadOnlyList<string> GameResolutionNames =>
+        GameResolutionPresets.Select(preset => preset.Name).ToArray();
+
+    public static (int Width, int Height) ResolutionFor(string resolution)
     {
-        "720p" => (1280, 720),
-        "1080p" => (1920, 1080),
-        "2K" => (2560, 1440),
-        "4K" => (3840, 2160),
-        _ => throw new ArgumentOutOfRangeException(nameof(resolution), "Choose a supported game resolution.")
-    };
+        foreach (var preset in GameResolutionPresets)
+        {
+            if (preset.Name == resolution) return (preset.Width, preset.Height);
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(resolution), "Choose a supported game resolution.");
+    }
+
+    public static string? ResolutionNameFor(int? width, int? height)
+    {
+        if (width is null || height is null) return null;
+
+        var exactMatch = GameResolutionPresets.FirstOrDefault(preset => preset.Width == width && preset.Height == height);
+        if (exactMatch.Name is not null) return exactMatch.Name;
+
+        // Recognize the earlier Simple presets and map them to the corrected standard 16:9 values.
+        return (width, height) switch
+        {
+            (856, 720) => "720p",
+            (1280, 1080) => "1080p",
+            (1712, 1440) => "2K",
+            (2352, 1984) => "2K",
+            (1280, 720) => "720p",
+            (1920, 1080) => "1080p",
+            (2560, 1440) => "2K",
+            (3840, 2160) => "2K",
+            _ => null
+        };
+    }
 
     private static void PruneBackups()
     {

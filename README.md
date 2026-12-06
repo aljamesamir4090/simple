@@ -4,7 +4,7 @@ Simple is a small WPF companion for GameLoop Beta. It provides a PUBG MOBILE lib
 
 ## GameLoop settings
 
-- **Game:** PUBG resolution, render detail, and FPS limit.
+- **Game:** GameLoop Beta's PUBG resolution presets, render detail, and FPS limit. The resolution presets use GameLoop's internal canvas sizes: 856×720, 1280×1080, 1712×1440, and 2352×1984.
 - **Window:** width, height, DPI, start fullscreen, match screen aspect ratio, and hide the fullscreen toolbar.
 - **Engine:** Vulkan and OpenGL. DirectX and DirectX Lite stay unavailable unless the installed Beta build supports them.
 

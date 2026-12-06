@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _toastTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
+    private readonly FrameGenerationEngine _frameGenerationEngine = new();
     private CleanerScanSummary? _lastStorageScan;
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
@@ -54,6 +55,7 @@ public partial class MainWindow : Window
         ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
         ("EMULATOR", "Engine", "cpu"),
+        ("EMULATOR", "Frame Generation", "layers"),
         ("APP", "Overlay", "activity"),
         ("APP", "Streaming", "radio"),
         ("APP", "Storage", "hard-drive"),
@@ -64,6 +66,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
+        HomeSettingsIcon.Content = LucideIcons.Create("settings", 18, Color.FromRgb(121, 184, 255));
         PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
         SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
         SettingsSearchIcon.Content = LucideIcons.Create("search", 14, Color.FromRgb(138, 148, 163));
@@ -75,6 +78,7 @@ public partial class MainWindow : Window
         BuildPubgContextMenu();
         BuildPowerMenu();
         InitializeSettings();
+        _frameGenerationEngine.StatsUpdated += FrameGenerationEngine_StatsUpdated;
         _pendingApplyTimer.Interval = TimeSpan.FromSeconds(2);
         _pendingApplyTimer.Tick += (_, _) => TryFlushPendingGameLoopApply(silent: true);
         _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
@@ -100,6 +104,7 @@ public partial class MainWindow : Window
                 if (_savedSettings.PendingGameLoopApply) _pendingApplyTimer.Start();
             }
             if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
+            SyncFrameGeneration();
             if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled || _savedSettings.KeepRecordingWorking) _streamerTimer.Start();
             if (_savedSettings.ForceHighPerfGpu) ApplyWindowsHighPerfGpuPreference(enable: true);
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
@@ -113,6 +118,8 @@ public partial class MainWindow : Window
             RestoreStreamerWindowStyle();
             _performanceOverlay?.Close();
             _performanceOverlay = null;
+            _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
+            _frameGenerationEngine.Dispose();
         };
         Activated += (_, _) =>
         {
@@ -516,8 +523,7 @@ public partial class MainWindow : Window
                 Process.Start(startInfo);
                 SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta…", success: true);
 
-                if (int.TryParse(_savedSettings.Dpi, out var targetDpi) && targetDpi is >= 120 and <= 640)
-                    _ = Task.Run(() => ApplyAndroidDisplayDensity(root, targetDpi));
+                ScheduleAndroidDisplayDensity(root);
 
                 if (_savedSettings.AutoCloseAppMarket)
                 {
@@ -559,6 +565,7 @@ public partial class MainWindow : Window
                     WorkingDirectory = Path.GetDirectoryName(target) ?? root,
                     UseShellExecute = true
                 });
+                ScheduleAndroidDisplayDensity(root);
                 SetHomeActionStatus("Starting PUBG MOBILE…", success: true);
                 return;
             }
@@ -598,6 +605,7 @@ public partial class MainWindow : Window
                     appMarket.Dispose();
                 }
             }
+            if (started) ScheduleAndroidDisplayDensity(root);
             SetHomeActionStatus(started
                 ? "PUBG MOBILE is starting."
                 : "GameLoop opened · PUBG wasn’t detected yet.", success: started);
@@ -616,10 +624,23 @@ public partial class MainWindow : Window
             : Color.FromRgb(239, 118, 118));
     }
 
-    private static void ApplyAndroidDisplayDensity(string root, int dpi)
+    private void ScheduleAndroidDisplayDensity(string root)
+    {
+        if (!int.TryParse(_savedSettings.Dpi, out var dpi) || dpi is < 120 or > 640) return;
+
+        _ = Task.Run(() => ApplyAndroidDisplayDensity(root, dpi)).ContinueWith(task =>
+        {
+            var result = task.Status == TaskStatus.RanToCompletion
+                ? task.Result
+                : "Could not apply Android display density.";
+            Dispatcher.InvokeAsync(() => SetHomeActionStatus(result, result.StartsWith("Applied", StringComparison.Ordinal)));
+        });
+    }
+
+    private static string ApplyAndroidDisplayDensity(string root, int dpi)
     {
         var adbPath = FindAdbPath(root);
-        if (adbPath is null) return;
+        if (adbPath is null) return "GameLoop ADB was not found; Android DPI was not verified.";
 
         for (var attempt = 0; attempt < 25; attempt++)
         {
@@ -627,18 +648,41 @@ public partial class MainWindow : Window
             if (serial is not null)
             {
                 var displays = RunAdb(adbPath, serial, ["shell", "dumpsys", "display"], 2500);
-                if (displays.Contains("displayId=2", StringComparison.OrdinalIgnoreCase) ||
-                    displays.Contains("mDisplayId=2", StringComparison.OrdinalIgnoreCase))
+                var displayMatch = System.Text.RegularExpressions.Regex.Match(
+                    displays,
+                    "DisplayInfo\\{\\\"HDMI Screen\\\", displayId\\s+(\\d+)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!displayMatch.Success)
+                    displayMatch = System.Text.RegularExpressions.Regex.Match(
+                        displays,
+                        "DisplayInfo\\{\\\"Built-in Screen\\\", displayId\\s+(\\d+)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!displayMatch.Success)
+                    displayMatch = System.Text.RegularExpressions.Regex.Match(
+                        displays,
+                        @"(?im)^\s*mDisplayId=(\d+)\s*$");
+
+                if (displayMatch.Success)
                 {
-                    RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", "2"], 2500);
+                    var displayId = displayMatch.Groups[1].Value;
+                    RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", displayId], 2500);
                     // Official Android 13 Game Mode API: request native (1.0) surface scaling without touching game files
                     RunAdb(adbPath, serial, ["shell", "device_config", "put", "game_overlay", "com.tencent.ig", "mode=2,downscaleFactor=1.0"], 2500);
                     RunAdb(adbPath, serial, ["shell", "cmd", "game", "mode", "performance", "com.tencent.ig"], 2500);
-                    return;
+
+                    var densityState = RunAdb(adbPath, serial, ["shell", "wm", "density", "-d", displayId], 2500);
+                    var densityVerified = System.Text.RegularExpressions.Regex.IsMatch(
+                        densityState,
+                        $@"(?im)^\s*(?:Override|Physical) density:\s*{dpi}\s*$");
+                    return densityVerified
+                        ? $"Applied and verified Android display density · {dpi} DPI (display {displayId})."
+                        : $"GameLoop did not confirm Android density {dpi} DPI on display {displayId}; current display: {densityState.Trim()}";
                 }
             }
             Thread.Sleep(1500);
         }
+
+        return "GameLoop Android display did not become ready; PUBG display size was not changed.";
     }
 
     private static bool TryLaunchInstalledPubg(string root)
@@ -842,6 +886,65 @@ public partial class MainWindow : Window
         SaveLocalSettings();
         SyncPerformanceOverlay();
         UpdateOverlaySettingsState();
+    }
+
+    private void FrameGenerationToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.FrameGenerationEnabled = FrameGenerationEnabledToggle.IsChecked == true;
+        SaveLocalSettings();
+        SyncFrameGeneration();
+    }
+
+    private void FrameGenerationOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.FrameGenerationMultiplier = FrameGenerationMultiplierInput.SelectedItem?.ToString() switch
+        {
+            "3×" => 3,
+            "4×" => 4,
+            _ => 2
+        };
+        _savedSettings.FrameGenerationPerformanceMode = FrameGenerationModeInput.SelectedItem?.ToString() != "Quality";
+        _savedSettings.FrameGenerationMotionBlur = FrameGenerationMotionBlurToggle.IsChecked == true;
+        _savedSettings.FrameGenerationVSync = FrameGenerationVSyncToggle.IsChecked == true;
+        SaveLocalSettings();
+        SyncFrameGeneration();
+    }
+
+    private void SyncFrameGeneration()
+    {
+        if (_savedSettings.FrameGenerationEnabled)
+        {
+            _frameGenerationEngine.Start(
+                _savedSettings.FrameGenerationMultiplier,
+                showFpsOverlay: false,
+                motionBlur: _savedSettings.FrameGenerationMotionBlur,
+                vSync: _savedSettings.FrameGenerationVSync,
+                performanceMode: _savedSettings.FrameGenerationPerformanceMode);
+        }
+        else
+        {
+            _frameGenerationEngine.Stop();
+        }
+    }
+
+    private void FrameGenerationEngine_StatsUpdated(object? sender, FrameGenerationStats stats)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => FrameGenerationEngine_StatsUpdated(sender, stats)));
+            return;
+        }
+        if (FrameGenerationStatusText is null) return;
+        FrameGenerationStatusText.Text = stats.StatusText;
+        FrameGenerationStatusText.Foreground = new SolidColorBrush(stats.IsOverlayActive
+            ? Color.FromRgb(86, 207, 151)
+            : stats.IsRunning ? Color.FromRgb(121, 184, 255) : Color.FromRgb(138, 148, 163));
+        FrameGenerationGpuText.Text = stats.GpuName;
+        FrameGenerationFpsText.Text = stats.IsOverlayActive
+            ? $"Source {stats.RealFps} FPS  ·  Output {stats.GeneratedFps} FPS  ·  {stats.Multiplier}×"
+            : "Source —  ·  Output —";
     }
 
     private void OverlayStyle_Changed(object sender, RoutedEventArgs e)
@@ -1478,6 +1581,9 @@ public partial class MainWindow : Window
             _savedSettings = new SettingsSnapshot();
         }
 
+        if (!hasLocalSettings)
+            _savedSettings.ResolutionPresetVersion = GameLoopSettingsBridge.ResolutionPresetVersion;
+
         if (string.IsNullOrWhiteSpace(_savedSettings.WindowWidth))
             _savedSettings.WindowWidth = Math.Clamp(GetSystemMetrics(0), 720, 3840).ToString();
         if (string.IsNullOrWhiteSpace(_savedSettings.WindowHeight))
@@ -1519,7 +1625,7 @@ public partial class MainWindow : Window
             }
         }
 
-        GameResolutionInput.ItemsSource = new[] { "720p", "1080p", "2K", "4K" };
+        GameResolutionInput.ItemsSource = GameLoopSettingsBridge.GameResolutionNames;
         RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
         DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
         SmartScalingInput.ItemsSource = new[] { "Off", "Performance (75%)", "Balanced (85%)", "Quality (92%)" };
@@ -1535,6 +1641,10 @@ public partial class MainWindow : Window
             AddFrameRateChoice(_savedSettings.FrameRate, enabled: false);
 
         OverlayPositionInput.ItemsSource = new[] { "Top right", "Top left", "Bottom right", "Bottom left" };
+        FrameGenerationMultiplierInput.ItemsSource = new[] { "2×", "3×", "4×" };
+        FrameGenerationModeInput.ItemsSource = new[] { "Performance", "Quality" };
+        try { FrameGenerationGpuText.Text = FrameGenerationEngine.DetectPrimaryGpuSummary(); }
+        catch { FrameGenerationGpuText.Text = "DirectX 11 GPU"; }
         if (!new[] { "Top right", "Top left", "Bottom right", "Bottom left" }.Contains(_savedSettings.OverlayPosition))
             _savedSettings.OverlayPosition = "Top right";
 
@@ -1554,6 +1664,11 @@ public partial class MainWindow : Window
         AspectRatioToggle.IsChecked = _savedSettings.FollowScreenAspectRatio;
         HideFullscreenTopbarToggle.IsChecked = _savedSettings.HideFullscreenTopbar;
         OverlayEnabledToggle.IsChecked = _savedSettings.OverlayEnabled;
+        FrameGenerationEnabledToggle.IsChecked = _savedSettings.FrameGenerationEnabled;
+        FrameGenerationMultiplierInput.SelectedItem = $"{Math.Clamp(_savedSettings.FrameGenerationMultiplier, 2, 4)}×";
+        FrameGenerationModeInput.SelectedItem = _savedSettings.FrameGenerationPerformanceMode ? "Performance" : "Quality";
+        FrameGenerationMotionBlurToggle.IsChecked = _savedSettings.FrameGenerationMotionBlur;
+        FrameGenerationVSyncToggle.IsChecked = _savedSettings.FrameGenerationVSync;
         OverlayStyleTelemetryRadio.IsChecked = _savedSettings.OverlayStyle != "Split";
         OverlayStyleSplitRadio.IsChecked = _savedSettings.OverlayStyle == "Split";
         OverlayPositionInput.SelectedItem = _savedSettings.OverlayPosition;
@@ -1609,6 +1724,7 @@ public partial class MainWindow : Window
         UpdateStreamerUiState();
         UpdateOverlaySettingsState();
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
+        UpdateGameResolutionDescription();
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
         UpdateHomeProfileSummary();
@@ -1637,14 +1753,8 @@ public partial class MainWindow : Window
             ToolTip = enabled ? null : "Current GameLoop value is outside this Beta's advertised FPS range; choose a supported value to change it."
         });
 
-    private static string? ResolutionName(int? width, int? height) => (width, height) switch
-    {
-        (1280, 720) => "720p",
-        (1920, 1080) => "1080p",
-        (2560, 1440) => "2K",
-        (3840, 2160) => "4K",
-        _ => null
-    };
+    private static string? ResolutionName(int? width, int? height) =>
+        GameLoopSettingsBridge.ResolutionNameFor(width, height);
 
     private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e) => BuildSettingsNavigation();
 
@@ -1741,6 +1851,7 @@ public partial class MainWindow : Window
         PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
+        FrameGenerationSettingsPanel.Visibility = section == "Frame Generation" ? Visibility.Visible : Visibility.Collapsed;
         OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
         StreamingSettingsPanel.Visibility = section == "Streaming" ? Visibility.Visible : Visibility.Collapsed;
         StorageSettingsPanel.Visibility = section == "Storage" ? Visibility.Visible : Visibility.Collapsed;
@@ -1758,6 +1869,7 @@ public partial class MainWindow : Window
             "Picture" => "Smart Scaling, Anti-aliasing, Sharpness, Texture filtering, VSync, and dedicated GPU boost.",
             "Window" => "GameLoop window dimensions, screen density, and fullscreen behavior.",
             "Engine" => "Graphics renderer backend, launch behavior, and startup recovery.",
+            "Frame Generation" => "A live, click-through motion interpolation layer for GameLoop.",
             "Overlay" => "Live FPS, CPU and RAM telemetry shown exclusively over the active GameLoop / PUBG window.",
             "Streaming" => "Stream or record fullscreen GameLoop cleanly with OBS or Discord.",
             "Storage" => "Manage Configs.db recovery backups and safely clean GameLoop cache & leftover files.",
@@ -1774,7 +1886,16 @@ public partial class MainWindow : Window
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)
     {
+        if (ReferenceEquals(sender, GameResolutionInput)) UpdateGameResolutionDescription();
         if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
+    }
+
+    private void UpdateGameResolutionDescription()
+    {
+        if (GameResolutionDescription is null) return;
+        var resolution = GameResolutionInput.SelectedItem as string ?? _savedSettings.GameResolution;
+        var (width, height) = GameLoopSettingsBridge.ResolutionFor(resolution);
+        GameResolutionDescription.Text = $"PUBG render preset · {width} × {height} px · 16:9.";
     }
 
     private void WindowSize_TextChanged(object sender, TextChangedEventArgs e)
@@ -1822,6 +1943,9 @@ public partial class MainWindow : Window
             AddChange(label, oldValue ? "On" : "Off", newValue ? "On" : "Off");
 
         AddChange("Game resolution", before.GameResolution, after.GameResolution);
+        AddChange("Resolution profile",
+            before.ResolutionPresetVersion < GameLoopSettingsBridge.ResolutionPresetVersion ? "Previous profile" : "GameLoop Beta profile",
+            after.ResolutionPresetVersion < GameLoopSettingsBridge.ResolutionPresetVersion ? "Previous profile" : "GameLoop Beta profile");
         AddChange("Render detail", before.RenderDetail, after.RenderDetail);
         AddChange("FPS limit", $"{before.FrameRate} FPS", $"{after.FrameRate} FPS");
         AddChange("Window width", $"{before.WindowWidth} px", $"{after.WindowWidth} px");
@@ -2053,6 +2177,7 @@ public partial class MainWindow : Window
         settings = new SettingsSnapshot
         {
             GameResolution = GameResolutionInput.SelectedItem as string ?? _savedSettings.GameResolution,
+            ResolutionPresetVersion = GameLoopSettingsBridge.ResolutionPresetVersion,
             RenderDetail = RenderDetailInput.SelectedItem as string ?? _savedSettings.RenderDetail,
             EngineMode = EngineModeInput.SelectedValue as string ?? _savedSettings.EngineMode,
             WindowWidth = widthValue.ToString(),
@@ -2080,7 +2205,12 @@ public partial class MainWindow : Window
             TextureFiltering = _savedSettings.TextureFiltering,
             VSyncMode = _savedSettings.VSyncMode,
             ForceHighPerfGpu = _savedSettings.ForceHighPerfGpu,
-            HighPriorityEnabled = _savedSettings.HighPriorityEnabled
+            HighPriorityEnabled = _savedSettings.HighPriorityEnabled,
+            FrameGenerationEnabled = _savedSettings.FrameGenerationEnabled,
+            FrameGenerationMultiplier = _savedSettings.FrameGenerationMultiplier,
+            FrameGenerationPerformanceMode = _savedSettings.FrameGenerationPerformanceMode,
+            FrameGenerationMotionBlur = _savedSettings.FrameGenerationMotionBlur,
+            FrameGenerationVSync = _savedSettings.FrameGenerationVSync
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -2093,6 +2223,7 @@ public partial class MainWindow : Window
 
     private static bool SettingsEqual(SettingsSnapshot left, SettingsSnapshot right) =>
         left.GameResolution == right.GameResolution && left.RenderDetail == right.RenderDetail &&
+        left.ResolutionPresetVersion == right.ResolutionPresetVersion &&
         left.WindowWidth == right.WindowWidth && left.WindowHeight == right.WindowHeight && left.Dpi == right.Dpi &&
         left.EngineMode == right.EngineMode && left.FrameRate == right.FrameRate &&
         left.AutoFullscreen == right.AutoFullscreen && left.FollowScreenAspectRatio == right.FollowScreenAspectRatio &&
@@ -2144,6 +2275,7 @@ public partial class MainWindow : Window
     private sealed class SettingsSnapshot
     {
         public string GameResolution { get; set; } = "1080p";
+        public int ResolutionPresetVersion { get; set; }
         public string RenderDetail { get; set; } = "Smooth";
         public string EngineMode { get; set; } = "GameLoop default";
         public string WindowWidth { get; set; } = "";
@@ -2173,6 +2305,11 @@ public partial class MainWindow : Window
         public bool ForceHighPerfGpu { get; set; } = true;
         public bool HighPriorityEnabled { get; set; }
         public bool PendingGameLoopApply { get; set; }
+        public bool FrameGenerationEnabled { get; set; }
+        public int FrameGenerationMultiplier { get; set; } = 2;
+        public bool FrameGenerationPerformanceMode { get; set; } = true;
+        public bool FrameGenerationMotionBlur { get; set; }
+        public bool FrameGenerationVSync { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -2211,6 +2348,78 @@ public partial class MainWindow : Window
         SettingsToolbarButton.Background = Brushes.Transparent;
         HomePage.Visibility = Visibility.Visible;
         SettingsPage.Visibility = Visibility.Collapsed;
+    }
+
+    private async void HomeSettingsCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        await OpenAndroidSettingsAsync();
+    }
+
+    private Task OpenAndroidSettingsAsync()
+    {
+        var root = FindGameLoopInstallPath();
+        if (root is null)
+        {
+            SetHomeActionStatus("GameLoop Beta was not found.", success: false);
+            RefreshGameLoopPresence();
+            return Task.CompletedTask;
+        }
+
+        var emulatorExe = FindGameLoopEmulatorExecutable(root);
+        if (emulatorExe is null)
+        {
+            SetHomeActionStatus("GameLoop’s Android emulator could not be found.", success: false);
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            if (!GameLoopSettingsBridge.IsGameLoopRunning(out _) && _savedSettings.PendingGameLoopApply)
+                TryFlushPendingGameLoopApply(silent: true);
+
+            var launchInfo = JsonSerializer.Serialize(new
+            {
+                app_pullup_type = 0,
+                engine_type = 2,
+                is_premium_game = false,
+                oem_product = "",
+                orientation = -1,
+                pkg_name = "com.android.settings",
+                qb_param = new
+                {
+                    owner_cx = 0,
+                    owner_cy = 0,
+                    owner_dpi = 1.0,
+                    owner_win_handle = 0,
+                    owner_x = 0,
+                    owner_y = 0
+                },
+                rotation = 0,
+                show_full_screen = _savedSettings.AutoFullscreen,
+                show_maximum = false,
+                source = 11
+            });
+
+            var escapedLaunchInfo = launchInfo.Replace("\"", "\\\"");
+            Process.Start(new ProcessStartInfo(emulatorExe)
+            {
+                Arguments = $"--app-launch-info \"{escapedLaunchInfo}\" --from \"11\" --emulator-launch-from \"1\"",
+                WorkingDirectory = Path.GetDirectoryName(emulatorExe) ?? root,
+                UseShellExecute = true
+            });
+            ScheduleAndroidDisplayDensity(root);
+            SetHomeActionStatus("Opening Android Settings in GameLoop Beta… PUBG will not start.", success: true);
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            SetHomeActionStatus("Launch cancelled at Windows permission prompt.", success: false);
+        }
+        catch (Exception ex)
+        {
+            SetHomeActionStatus($"Couldn’t open Android Settings: {ex.Message}", success: false);
+        }
+        return Task.CompletedTask;
     }
 
     private void SettingsToolbarButton_Click(object sender, RoutedEventArgs e)
