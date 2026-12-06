@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private int _maximumFrameRate = 120;
     private string _selectedSettingsSection = "Game";
     private readonly Dictionary<ScrollViewer, SmoothScrollState> _smoothScrollStates = new();
+    private PerformanceOverlayWindow? _performanceOverlay;
 
     private sealed class SmoothScrollState
     {
@@ -32,22 +33,45 @@ public partial class MainWindow : Window
         public long StartedAt { get; set; }
     }
 
-    private static readonly (string Group, string Name, string Glyph)[] SettingsSections =
+    private static readonly (string Group, string Name, string Icon)[] SettingsSections =
     {
-        ("EMULATOR", "Game", "\uE7FC"),
-        ("EMULATOR", "Window", "\uE7F4"),
-        ("EMULATOR", "Engine", "\uE950"),
-        ("APP", "General", "\uE713"),
-        ("APP", "Appearance", "\uE790"),
-        ("APP", "Streaming", "\uE714"),
-        ("PC & SUPPORT", "About", "\uE946")
+        ("EMULATOR", "Game", "gamepad-2"),
+        ("EMULATOR", "Window", "monitor"),
+        ("EMULATOR", "Engine", "cpu"),
+        ("APP", "General", "settings"),
+        ("APP", "Appearance", "palette"),
+        ("APP", "Overlay", "activity"),
+        ("APP", "Streaming", "video"),
+        ("PC & SUPPORT", "About", "info")
     };
 
     public MainWindow()
     {
         InitializeComponent();
+        HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
+        SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
+        SettingsSearchIcon.Content = LucideIcons.Create("search", 15, Color.FromRgb(169, 178, 189));
+        GameLoopMissingIcon.Content = LucideIcons.Create("monitor", 40, Color.FromRgb(190, 198, 207));
+        PubgMoreIcon.Content = LucideIcons.Create("more-horizontal", 16, Color.FromRgb(182, 189, 199));
+        var playButtonContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        playButtonContent.Children.Add(LucideIcons.Create("play", 13, Color.FromRgb(255, 255, 255)));
+        playButtonContent.Children.Add(new TextBlock { Text = "Play", Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        PubgPlayButton.Content = playButtonContent;
+        ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
         BuildSettingsNavigation();
+        BuildPubgContextMenu();
         InitializeSettings();
+        Loaded += (_, _) =>
+        {
+            if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
+            if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
+                Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
+        };
+        Closed += (_, _) =>
+        {
+            _performanceOverlay?.Close();
+            _performanceOverlay = null;
+        };
         Activated += (_, _) =>
         {
             RefreshGameLoopPresence();
@@ -113,7 +137,7 @@ public partial class MainWindow : Window
                 : "GameLoop Beta is not connected. Install it and open it once before applying settings.";
     }
 
-    private static string? FindGameLoopInstallPath()
+    internal static string? FindGameLoopInstallPath()
     {
         var candidates = new List<string>();
         AddRegistryInstallPath(candidates, Registry.CurrentUser, @"SOFTWARE\Tencent\GameLoop");
@@ -129,6 +153,32 @@ public partial class MainWindow : Window
         });
 
         return candidates.FirstOrDefault(HasGameLoopBinaries);
+    }
+
+    private static string? FindGameLoopLaunchTarget(string root)
+    {
+        var applicationDirectory = Path.Combine(root, "Application");
+        string[] versions = [];
+        try
+        {
+            if (Directory.Exists(applicationDirectory))
+                versions = Directory.EnumerateDirectories(applicationDirectory)
+                    .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        catch { }
+        var candidates = new List<string>
+        {
+            Path.Combine(root, "AppMarket", "AppMarket.exe"),
+            Path.Combine(root, "ui", "AppMarket.exe"),
+            Path.Combine(root, "Application", "AppMarket.exe")
+        };
+        candidates.AddRange(versions.Select(path => Path.Combine(path, "AppMarket.exe")));
+        candidates.Add(Path.Combine(applicationDirectory, "GameLoopLauncher.exe"));
+        candidates.Add(Path.Combine(root, "GameLoopLauncher.exe"));
+        candidates.AddRange(versions.Select(path => Path.Combine(path, "GameLoop.exe")));
+        candidates.Add(Path.Combine(applicationDirectory, "GameLoop.exe"));
+        candidates.Add(Path.Combine(root, "GameLoop.exe"));
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     private static void AddRegistryInstallPath(List<string> candidates, RegistryKey hive, string keyPath)
@@ -164,6 +214,318 @@ public partial class MainWindow : Window
         {
             return false;
         }
+    }
+
+    private void BuildPubgContextMenu()
+    {
+        var menu = new ContextMenu { Style = (Style)FindResource("LibraryContextMenuStyle") };
+        var play = new MenuItem { Header = "Play PUBG MOBILE", Icon = LucideIcons.Create("play", 14) };
+        play.Click += (_, _) => StartPubgGameLoop();
+        var shortcut = new MenuItem { Header = "Create desktop shortcut", Icon = LucideIcons.Create("monitor", 14) };
+        shortcut.Click += (_, _) => CreatePubgDesktopShortcut();
+        menu.Items.Add(play);
+        menu.Items.Add(shortcut);
+        PubgGameCard.ContextMenu = menu;
+        PubgMoreButton.ContextMenu = menu;
+    }
+
+    private void PubgGameCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        e.Handled = true;
+        StartPubgGameLoop();
+    }
+
+    private void PubgMoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PubgMoreButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = PubgMoreButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private async void PubgPlayButton_Click(object sender, RoutedEventArgs e) => await StartPubgGameLoopAsync();
+
+    private async void StartPubgGameLoop() => await StartPubgGameLoopAsync();
+
+    private async Task StartPubgGameLoopAsync()
+    {
+        var root = FindGameLoopInstallPath();
+        if (root is null)
+        {
+            HomeActionStatusText.Text = "GameLoop Beta was not found.";
+            HomeActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(232, 126, 126));
+            RefreshGameLoopPresence();
+            return;
+        }
+
+        var target = FindGameLoopLaunchTarget(root);
+        if (target is null)
+        {
+            HomeActionStatusText.Text = "GameLoop’s launcher could not be found.";
+            HomeActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(232, 126, 126));
+            return;
+        }
+
+        var fileName = Path.GetFileName(target);
+        try
+        {
+            if (fileName.Equals("AppMarket.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo(target)
+                {
+                    Arguments = "-startpkg com.tencent.ig -from DesktopLink",
+                    WorkingDirectory = Path.GetDirectoryName(target) ?? root,
+                    UseShellExecute = true
+                });
+                SetHomeActionStatus("Starting PUBG MOBILE…", success: true);
+                return;
+            }
+
+            var running = Process.GetProcessesByName("GameLoop").Any() ||
+                          Process.GetProcessesByName("AndroidEmulatorEn").Any() ||
+                          Process.GetProcessesByName("AndroidEmulatorEx").Any() ||
+                          Process.GetProcessesByName("AndroidEmulator").Any();
+            if (!running)
+            {
+                var arguments = fileName.Equals("GameLoopLauncher.exe", StringComparison.OrdinalIgnoreCase)
+                    ? "--from \"4\" --launch-proc-name \"GameLoop.exe\""
+                    : "-startpkg com.tencent.ig -from DesktopLink";
+                Process.Start(new ProcessStartInfo(target)
+                {
+                    Arguments = arguments,
+                    WorkingDirectory = Path.GetDirectoryName(target) ?? root,
+                    UseShellExecute = true
+                });
+            }
+
+            SetHomeActionStatus("Opening GameLoop · checking PUBG…", success: true);
+            var started = await Task.Run(() => TryLaunchInstalledPubg(root));
+            SetHomeActionStatus(started
+                ? "PUBG MOBILE is starting."
+                : "GameLoop opened · PUBG wasn’t detected yet.", success: started);
+        }
+        catch (Exception ex)
+        {
+            SetHomeActionStatus($"Couldn’t start GameLoop: {ex.Message}", success: false);
+        }
+    }
+
+    private void SetHomeActionStatus(string message, bool success)
+    {
+        HomeActionStatusText.Text = message;
+        HomeActionStatusText.Foreground = new SolidColorBrush(success
+            ? Color.FromRgb(145, 181, 224)
+            : Color.FromRgb(232, 126, 126));
+    }
+
+    private static bool TryLaunchInstalledPubg(string root)
+    {
+        var adbPath = FindAdbPath(root);
+        if (adbPath is null) return false;
+
+        for (var attempt = 0; attempt < 18; attempt++)
+        {
+            var serial = FindAdbDevice(adbPath);
+            if (serial is not null)
+            {
+                var packages = RunAdb(adbPath, serial, ["shell", "pm", "list", "packages"], 2500);
+                var package = new[] { "com.tencent.ig", "com.pubg.krmobile", "com.vng.pubgmobile", "com.rekoo.pubgm", "com.pubg.imobile" }
+                    .FirstOrDefault(name => packages.Contains($"package:{name}", StringComparison.OrdinalIgnoreCase));
+                if (package is not null)
+                {
+                    var launched = RunAdb(adbPath, serial,
+                        ["shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"], 5000);
+                    return launched.Contains("Events injected", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            Thread.Sleep(1800);
+        }
+        return false;
+    }
+
+    private static string? FindAdbPath(string root)
+    {
+        var applicationDirectory = Path.Combine(root, "Application");
+        var candidates = new List<string>
+        {
+            Path.Combine(root, "ui", "adb.exe"),
+            Path.Combine(applicationDirectory, "adb.exe")
+        };
+        try
+        {
+            if (Directory.Exists(applicationDirectory))
+                candidates.AddRange(Directory.EnumerateDirectories(applicationDirectory)
+                    .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
+                    .Select(path => Path.Combine(path, "adb.exe")));
+        }
+        catch { }
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static string? FindAdbDevice(string adbPath)
+    {
+        var output = RunAdb(adbPath, null, ["devices"], 2500);
+        var serial = ParseAdbDevice(output);
+        if (serial is not null) return serial;
+        RunAdb(adbPath, null, ["connect", "127.0.0.1:5555"], 2500);
+        return ParseAdbDevice(RunAdb(adbPath, null, ["devices"], 2500));
+    }
+
+    private static string? ParseAdbDevice(string output)
+    {
+        foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        {
+            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (columns.Length >= 2 && columns[1] == "device" &&
+                System.Text.RegularExpressions.Regex.IsMatch(columns[0], @"^[A-Za-z0-9._:-]+$"))
+                return columns[0];
+        }
+        return null;
+    }
+
+    private static string RunAdb(string adbPath, string? serial, IEnumerable<string> arguments, int timeoutMs)
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo(adbPath)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            if (!string.IsNullOrWhiteSpace(serial))
+            {
+                startInfo.ArgumentList.Add("-s");
+                startInfo.ArgumentList.Add(serial);
+            }
+            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+            using var process = Process.Start(startInfo);
+            if (process is null) return "";
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(timeoutMs))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return "";
+            }
+            return stdout.GetAwaiter().GetResult();
+        }
+        catch { return ""; }
+    }
+
+    private void CreatePubgDesktopShortcut()
+    {
+        var target = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            SetHomeActionStatus("Couldn’t locate Simple to create the shortcut.", success: false);
+            return;
+        }
+
+        var arguments = "--play-pubg";
+        if (Path.GetFileNameWithoutExtension(target).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            target = Path.Combine(AppContext.BaseDirectory, "Simple.dll");
+            arguments = $"\"{target}\" --play-pubg";
+        }
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        var shortcutPath = Path.Combine(desktop, "PUBG MOBILE.lnk");
+        if (File.Exists(shortcutPath))
+        {
+            var suffix = 1;
+            do
+            {
+                var name = suffix == 1 ? "PUBG MOBILE - Simple.lnk" : $"PUBG MOBILE - Simple ({suffix}).lnk";
+                shortcutPath = Path.Combine(desktop, name);
+                suffix++;
+            } while (File.Exists(shortcutPath));
+        }
+
+        object? shell = null;
+        object? shortcut = null;
+        try
+        {
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType is null) throw new InvalidOperationException("Windows shortcut support is unavailable.");
+            shell = Activator.CreateInstance(shellType);
+            if (shell is null) throw new InvalidOperationException("Windows shortcut support could not start.");
+            dynamic shellObject = shell;
+            shortcut = shellObject.CreateShortcut(shortcutPath);
+            dynamic shortcutObject = shortcut;
+            shortcutObject.TargetPath = target;
+            shortcutObject.Arguments = arguments;
+            shortcutObject.WorkingDirectory = Path.GetDirectoryName(target) ?? AppContext.BaseDirectory;
+            shortcutObject.IconLocation = $"{Environment.ProcessPath},0";
+            shortcutObject.Description = "Open PUBG MOBILE from Simple";
+            shortcutObject.Save();
+            SetHomeActionStatus("Desktop shortcut created.", success: true);
+        }
+        catch (Exception ex)
+        {
+            SetHomeActionStatus($"Couldn’t create shortcut: {ex.Message}", success: false);
+        }
+        finally
+        {
+            if (shortcut is not null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut);
+            if (shell is not null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
+    private void OverlayToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        _savedSettings.OverlayEnabled = !_savedSettings.OverlayEnabled;
+        SaveLocalSettings();
+        SyncPerformanceOverlay();
+        UpdateOverlaySettingsState();
+    }
+
+    private void OverlayPositionInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || OverlayPositionInput.SelectedItem is not string position) return;
+        _savedSettings.OverlayPosition = position;
+        SaveLocalSettings();
+        _performanceOverlay?.PositionAt(position);
+    }
+
+    private void UpdateOverlaySettingsState()
+    {
+        if (OverlayToggleButton is null || OverlayStateText is null) return;
+        OverlayToggleButton.Content = _savedSettings.OverlayEnabled ? "Hide overlay" : "Show overlay";
+        OverlayStateText.Text = _savedSettings.OverlayEnabled
+            ? "Overlay is visible above other apps. It closes when Simple closes."
+            : "A small always-on-top panel for live frame rate, CPU and memory.";
+    }
+
+    private void SyncPerformanceOverlay()
+    {
+        if (!_savedSettings.OverlayEnabled)
+        {
+            _performanceOverlay?.Close();
+            _performanceOverlay = null;
+            return;
+        }
+
+        if (_performanceOverlay is null)
+            _performanceOverlay = new PerformanceOverlayWindow(FindGameLoopInstallPath(), _savedSettings.OverlayPosition);
+        else
+            _performanceOverlay.PositionAt(_savedSettings.OverlayPosition);
+
+        if (!_performanceOverlay.IsVisible) _performanceOverlay.Show();
+    }
+
+    private void SaveLocalSettings()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            var temporaryPath = _settingsPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(_savedSettings, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, _settingsPath, overwrite: true);
+        }
+        catch { }
     }
 
     private void GetGameLoop_Click(object sender, RoutedEventArgs e)
@@ -242,6 +604,9 @@ public partial class MainWindow : Window
         AddBooleanChoices(AutoFullscreenInput);
         AddBooleanChoices(AspectRatioInput);
         AddBooleanChoices(HideFullscreenTopbarInput);
+        OverlayPositionInput.ItemsSource = new[] { "Top right", "Top left", "Bottom right", "Bottom left" };
+        if (!new[] { "Top right", "Top left", "Bottom right", "Bottom left" }.Contains(_savedSettings.OverlayPosition))
+            _savedSettings.OverlayPosition = "Top right";
         EngineModeInput.Items.Clear();
         AddEngineMode("GameLoop default", "Keep the current renderer without changing it.");
         AddEngineMode("Vulkan");
@@ -257,6 +622,8 @@ public partial class MainWindow : Window
         AutoFullscreenInput.SelectedValue = _savedSettings.AutoFullscreen;
         AspectRatioInput.SelectedValue = _savedSettings.FollowScreenAspectRatio;
         HideFullscreenTopbarInput.SelectedValue = _savedSettings.HideFullscreenTopbar;
+        OverlayPositionInput.SelectedItem = _savedSettings.OverlayPosition;
+        UpdateOverlaySettingsState();
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -334,14 +701,11 @@ public partial class MainWindow : Window
 
             foreach (var section in matches)
             {
-                var icon = new TextBlock
-                {
-                    Text = section.Glyph,
-                    FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                    Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(190, 198, 207)),
-                    Margin = new Thickness(0, 0, 10, 0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
+                var icon = LucideIcons.Create(section.Icon, 16,
+                    section.Name == _selectedSettingsSection
+                        ? Color.FromRgb(228, 232, 237)
+                        : Color.FromRgb(168, 177, 188));
+                icon.Margin = new Thickness(0, 0, 10, 0);
                 var label = new TextBlock { Text = section.Name, VerticalAlignment = VerticalAlignment.Center };
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
                 content.Children.Add(icon);
@@ -376,19 +740,22 @@ public partial class MainWindow : Window
         var isGame = section == "Game";
         var isWindow = section == "Window";
         var isEngine = section == "Engine";
+        var isOverlay = section == "Overlay";
         GameSettingsPanel.Visibility = isGame ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = isWindow ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = isEngine ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPlaceholderPanel.Visibility = isGame || isWindow || isEngine ? Visibility.Collapsed : Visibility.Visible;
+        OverlaySettingsPanel.Visibility = isOverlay ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPlaceholderPanel.Visibility = isGame || isWindow || isEngine || isOverlay ? Visibility.Collapsed : Visibility.Visible;
         SettingsSectionTitle.Text = section;
         SettingsSectionDescription.Text = section switch
         {
             "Game" => "PUBG Mobile resolution, render detail, and FPS limit.",
             "Window" => "GameLoop window behavior, dimensions, and Android display density.",
             "Engine" => "Choose a graphics renderer supported by this GameLoop Beta build.",
+            "Overlay" => "A compact live readout for PUBG frame rate and PC usage.",
             _ => $"{section} options for Simple and GameLoop."
         };
-        if (!isGame && !isWindow && !isEngine)
+        if (!isGame && !isWindow && !isEngine && !isOverlay)
         {
             SettingsPlaceholderTitle.Text = $"{section} settings";
             SettingsPlaceholderDescription.Text = "This section is not available in this version.";
@@ -431,8 +798,7 @@ public partial class MainWindow : Window
         ApplyDialogSummary.Text = BuildSettingsChangeSummary(_savedSettings, settings);
         ApplyDialogBackupTitle.Text = "SAFE APPLY";
         ApplyDialogBackupText.Text = "Simple will back up GameLoop’s settings first, then apply your changes together.";
-        ApplyDialogIcon.Text = "\uE8FB";
-        ApplyDialogIcon.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(121, 184, 255));
+        ApplyDialogIcon.Content = LucideIcons.Create("info", 19, Color.FromRgb(121, 184, 255));
         ApplyDialogCancelButton.Visibility = Visibility.Visible;
         ApplyDialogCancelButton.Content = "Cancel";
         ApplyDialogPrimaryButton.Content = "Apply settings";
@@ -510,17 +876,7 @@ public partial class MainWindow : Window
 
         _savedSettings = settings;
         SaveSettingsBar.Visibility = Visibility.Collapsed;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
-            var temporaryPath = _settingsPath + ".tmp";
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporaryPath, _settingsPath, overwrite: true);
-        }
-        catch
-        {
-            // GameLoop has the settings; this local copy is only a convenience.
-        }
+        SaveLocalSettings();
 
         RefreshGameLoopPresence();
         UpdateSaveBar();
@@ -536,10 +892,8 @@ public partial class MainWindow : Window
             : detail;
         ApplyDialogBackupTitle.Text = succeeded ? "BACKUP SAVED" : "WHAT YOU CAN DO";
         ApplyDialogBackupText.Text = succeeded ? detail : "Your staged settings have not been applied.";
-        ApplyDialogIcon.Text = succeeded ? "\uE73E" : "\uE783";
-        ApplyDialogIcon.Foreground = new SolidColorBrush(succeeded
-            ? System.Windows.Media.Color.FromRgb(77, 210, 151)
-            : System.Windows.Media.Color.FromRgb(255, 157, 117));
+        ApplyDialogIcon.Content = LucideIcons.Create(succeeded ? "check-circle" : "triangle-alert", 19,
+            succeeded ? Color.FromRgb(77, 210, 151) : Color.FromRgb(255, 157, 117));
         ApplyDialogCancelButton.Visibility = Visibility.Collapsed;
         ApplyDialogPrimaryButton.Content = "Done";
         ApplyDialogLayer.Visibility = Visibility.Visible;
@@ -633,7 +987,9 @@ public partial class MainWindow : Window
             FrameRate = frameRate,
             AutoFullscreen = AutoFullscreenInput.SelectedValue is bool autoFullscreen ? autoFullscreen : _savedSettings.AutoFullscreen,
             FollowScreenAspectRatio = AspectRatioInput.SelectedValue is bool followAspectRatio ? followAspectRatio : _savedSettings.FollowScreenAspectRatio,
-            HideFullscreenTopbar = HideFullscreenTopbarInput.SelectedValue is bool hideTopbar ? hideTopbar : _savedSettings.HideFullscreenTopbar
+            HideFullscreenTopbar = HideFullscreenTopbarInput.SelectedValue is bool hideTopbar ? hideTopbar : _savedSettings.HideFullscreenTopbar,
+            OverlayEnabled = _savedSettings.OverlayEnabled,
+            OverlayPosition = _savedSettings.OverlayPosition
         };
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
         {
@@ -648,7 +1004,8 @@ public partial class MainWindow : Window
         left.WindowWidth == right.WindowWidth && left.WindowHeight == right.WindowHeight && left.Dpi == right.Dpi &&
         left.EngineMode == right.EngineMode && left.FrameRate == right.FrameRate &&
         left.AutoFullscreen == right.AutoFullscreen && left.FollowScreenAspectRatio == right.FollowScreenAspectRatio &&
-        left.HideFullscreenTopbar == right.HideFullscreenTopbar;
+        left.HideFullscreenTopbar == right.HideFullscreenTopbar && left.OverlayEnabled == right.OverlayEnabled &&
+        left.OverlayPosition == right.OverlayPosition;
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
@@ -665,6 +1022,8 @@ public partial class MainWindow : Window
         public bool AutoFullscreen { get; set; }
         public bool FollowScreenAspectRatio { get; set; }
         public bool HideFullscreenTopbar { get; set; }
+        public bool OverlayEnabled { get; set; }
+        public string OverlayPosition { get; set; } = "Top right";
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

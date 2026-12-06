@@ -1,0 +1,148 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace Simple;
+
+/// <summary>
+/// Small, local WPF renderer for the Lucide community icons used by Simple.
+/// The icon paths are kept as vector geometry so the app has no runtime web/font dependency.
+/// </summary>
+internal static class LucideIcons
+{
+    private readonly record struct Layer(Geometry Geometry, bool Filled = false);
+
+    public static FrameworkElement Create(string name, double size = 16, Color? color = null)
+    {
+        var ink = new SolidColorBrush(color ?? Color.FromRgb(194, 201, 210));
+        ink.Freeze();
+        var canvas = new Canvas { Width = 24, Height = 24, IsHitTestVisible = false };
+
+        foreach (var layer in GetLayers(name))
+        {
+            var path = new Path
+            {
+                Data = layer.Geometry,
+                Stroke = layer.Filled ? Brushes.Transparent : ink,
+                Fill = layer.Filled ? ink : Brushes.Transparent,
+                StrokeThickness = 2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                SnapsToDevicePixels = true
+            };
+            canvas.Children.Add(path);
+        }
+
+        return new Viewbox
+        {
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            Child = canvas,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsHitTestVisible = false
+        };
+    }
+
+    private static IEnumerable<Layer> GetLayers(string name)
+    {
+        switch (name)
+        {
+            case "gamepad-2":
+                yield return Stroke("M17.32,5 H6.68 a4,4 0 0 0 -3.978,3.59 l-.017,.152 C2.604,9.416 2,14.456 2,16 a3,3 0 0 0 3,3 c1,0 1.5,-.5 2,-1 l1.414,-1.414 A2,2 0 0 1 9.828,16 h4.344 a2,2 0 0 1 1.414,.586 L17,18 c.5,.5 1,1 2,1 a3,3 0 0 0 3,-3 c0,-1.545 -.604,-6.584 -.685,-7.258 q-.01,-.075 -.017,-.151 A4,4 0 0 0 17.32,5");
+                yield return Stroke("M6,11 H10 M8,9 V13");
+                yield return Dot(15.5, 12, .55);
+                yield return Dot(18.5, 10, .55);
+                break;
+
+            case "monitor":
+                yield return Stroke("M4,3 H20 A2,2 0 0 1 22,5 V15 A2,2 0 0 1 20,17 H4 A2,2 0 0 1 2,15 V5 A2,2 0 0 1 4,3 Z");
+                yield return Stroke("M8,21 H16 M12,17 V21");
+                break;
+
+            case "cpu":
+                yield return Stroke("M12,2 V4 M17,2 V4 M7,2 V4 M12,20 V22 M17,20 V22 M7,20 V22 M2,12 H4 M2,17 H4 M2,7 H4 M20,12 H22 M20,17 H22 M20,7 H22");
+                yield return Stroke("M6,4 H18 A2,2 0 0 1 20,6 V18 A2,2 0 0 1 18,20 H6 A2,2 0 0 1 4,18 V6 A2,2 0 0 1 6,4 Z");
+                yield return Stroke("M9,8 H15 A1,1 0 0 1 16,9 V15 A1,1 0 0 1 15,16 H9 A1,1 0 0 1 8,15 V9 A1,1 0 0 1 9,8 Z");
+                break;
+
+            case "settings":
+                yield return Stroke("M9.671,4.136 a2.34,2.34 0 0 1 4.659,0 2.34,2.34 0 0 0 3.319,1.915 2.34,2.34 0 0 1 2.33,4.033 2.34,2.34 0 0 0 0,3.831 2.34,2.34 0 0 1 -2.33,4.033 2.34,2.34 0 0 0 -3.319,1.915 2.34,2.34 0 0 1 -4.659,0 2.34,2.34 0 0 0 -3.32,-1.915 2.34,2.34 0 0 1 -2.33,-4.033 2.34,2.34 0 0 0 0,-3.831 A2.34,2.34 0 0 1 6.35,6.051 a2.34,2.34 0 0 0 3.319,-1.915");
+                yield return new Layer(new EllipseGeometry(new Point(12, 12), 3, 3));
+                break;
+
+            case "palette":
+                yield return Stroke("M12,22 a1,1 0 0 1 0,-20 10,9 0 0 1 10,9 5,5 0 0 1 -5,5 h-2.25 a1.75,1.75 0 0 0 -1.4,2.8 l.3,.4 a1.75,1.75 0 0 1 -1.4,2.8 Z");
+                yield return Dot(13.5, 6.5, .65);
+                yield return Dot(17.5, 10.5, .65);
+                yield return Dot(6.5, 12.5, .65);
+                yield return Dot(8.5, 7.5, .65);
+                break;
+
+            case "video":
+                yield return Stroke("M4,6 H14 A2,2 0 0 1 16,8 V16 A2,2 0 0 1 14,18 H4 A2,2 0 0 1 2,16 V8 A2,2 0 0 1 4,6 Z");
+                yield return Stroke("M16,10.5 L20.5,7.5 A.5,.5 0 0 1 21,8 V16 A.5,.5 0 0 1 20.5,16.5 L16,13.5");
+                break;
+
+            case "info":
+                yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
+                yield return Stroke("M12,16 V12 M12,8 H12.01");
+                break;
+
+            case "house":
+                yield return Stroke("M15,21 V13 A1,1 0 0 0 14,12 H10 A1,1 0 0 0 9,13 V21");
+                yield return Stroke("M3,10 A2,2 0 0 1 3.709,8.472 L10.709,2.472 A2,2 0 0 1 13.291,2.472 L20.291,8.472 A2,2 0 0 1 21,10 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 Z");
+                break;
+
+            case "search":
+                yield return Stroke("M21,21 L16.66,16.66");
+                yield return new Layer(new EllipseGeometry(new Point(11, 11), 8, 8));
+                break;
+
+            case "chevron-down":
+                yield return Stroke("M6,9 L12,15 L18,9");
+                break;
+
+            case "check-circle":
+                yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
+                yield return Stroke("M8,12 L11,15 L16,9");
+                break;
+
+            case "triangle-alert":
+                yield return Stroke("M10.3,3.9 L2.7,17.1 A2,2 0 0 0 4.4,20 H19.6 A2,2 0 0 0 21.3,17.1 L13.7,3.9 A2,2 0 0 0 10.3,3.9 Z");
+                yield return Stroke("M12,9 V13 M12,17 H12.01");
+                break;
+
+            case "x":
+                yield return Stroke("M18,6 L6,18 M6,6 L18,18");
+                break;
+
+            case "play":
+                yield return Stroke("M6,4 L20,12 L6,20 Z");
+                break;
+
+            case "activity":
+                yield return Stroke("M22,12 H18 L15,21 L9,3 L6,12 H2");
+                break;
+
+            case "more-horizontal":
+                yield return Dot(5, 12, 1.2);
+                yield return Dot(12, 12, 1.2);
+                yield return Dot(19, 12, 1.2);
+                break;
+
+            default:
+                yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
+                yield return Stroke("M12,16 V12 M12,8 H12.01");
+                break;
+        }
+    }
+
+    private static Layer Stroke(string data) => new(Geometry.Parse(data));
+
+    private static Layer Dot(double x, double y, double radius) =>
+        new(new EllipseGeometry(new Point(x, y), radius, radius), Filled: true);
+}
