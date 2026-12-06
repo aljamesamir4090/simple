@@ -194,7 +194,7 @@ public sealed class FrameGenerationEngine : IDisposable
         {
             Name = "Simple Frame Gen v4 Render Thread",
             IsBackground = true,
-            Priority = ThreadPriority.AboveNormal
+            Priority = ThreadPriority.Normal
         };
         _renderThread.Start();
     }
@@ -841,7 +841,7 @@ public sealed class FrameGenerationEngine : IDisposable
 
         // Use a click-through desktop overlay that follows the GameLoop viewport.
         var hwnd = CreateWindowExW(
-            WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
             className,
             title,
             WS_POPUP,
@@ -850,6 +850,7 @@ public sealed class FrameGenerationEngine : IDisposable
 
         if (hwnd != IntPtr.Zero)
         {
+            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
             SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
         }
         return hwnd;
