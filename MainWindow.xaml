@@ -208,8 +208,8 @@
 
                 <WrapPanel>
                     <StackPanel Width="128" HorizontalAlignment="Left">
-                        <Border Width="104"
-                                Height="104"
+                        <Border Width="102"
+                                Height="102"
                                 HorizontalAlignment="Center"
                                 BorderBrush="#363636"
                                 BorderThickness="1"
