@@ -1167,6 +1167,147 @@
                                     </Border>
                                 </StackPanel>
 
+                                <!-- PICTURE QUALITY & GPU BOOST -->
+                                <StackPanel x:Name="PictureSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,14">
+                                                <TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="#7A8494" VerticalAlignment="Center"
+                                                           Text="Anti-cheat safe · no DLL injection" />
+                                                <TextBlock Text="PICTURE QUALITY" FontSize="10.5" FontWeight="SemiBold" Foreground="#7A8494" VerticalAlignment="Center" />
+                                            </DockPanel>
+
+                                            <!-- SMART SCALING -->
+                                            <TextBlock Text="SMART SCALING" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,2,0,6" />
+                                            <DockPanel Margin="0,0,0,14">
+                                                <ComboBox x:Name="SmartScalingInput" Width="184"
+                                                          AutomationProperties.Name="Smart Scaling"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="PictureOption_Changed"
+                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Smart Scaling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Pairs a lower internal render scale with your window size for higher FPS."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
+
+                                            <!-- ANTI-ALIASING & SHARPNESS -->
+                                            <TextBlock Text="ANTI-ALIASING &amp; SHARPNESS" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
+                                            <DockPanel Margin="0,0,0,12">
+                                                <ComboBox x:Name="AntiAliasingInput" Width="184"
+                                                          AutomationProperties.Name="Anti-aliasing"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="PictureOption_Changed"
+                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Anti-aliasing" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Smooths jagged edges on roofs, poles and wires while keeping foliage crisp."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#1D2128" Margin="0,0,0,12" />
+
+                                            <DockPanel Margin="0,0,0,14">
+                                                <ComboBox x:Name="SharpnessInput" Width="184"
+                                                          AutomationProperties.Name="Sharpness"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="PictureOption_Changed"
+                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Sharpness" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Crisper edges and distant target clarity without harsh ringing halos."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
+
+                                            <!-- TEXTURES -->
+                                            <TextBlock Text="TEXTURES" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
+                                            <DockPanel Margin="0,0,0,14">
+                                                <ComboBox x:Name="TextureFilteringInput" Width="184"
+                                                          AutomationProperties.Name="Texture filtering"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="PictureOption_Changed"
+                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Texture filtering" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Keeps ground, roads and walls sharp at a distance and steep angles."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
+
+                                            <!-- DISPLAY -->
+                                            <TextBlock Text="DISPLAY" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
+                                            <DockPanel>
+                                                <ComboBox x:Name="VSyncInput" Width="184"
+                                                          AutomationProperties.Name="VSync"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="PictureOption_Changed"
+                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="VSync" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Off gives the lowest input delay. On stops screen tearing at slight extra delay."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="GPU &amp; PERFORMANCE BOOST" Margin="2,12,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="ForceHighPerfGpuToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Force High-Performance GPU"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Force High-Performance GPU" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock x:Name="DetectedGpuText"
+                                                           Text="Locks GameLoopEmulator to your dedicated GPU in Windows Graphics preferences."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="HighPriorityToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="High CPU Priority for GameLoop"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="High CPU priority for GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Raises GameLoopEmulator’s Windows scheduling priority while running for steadier 1% low FPS."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                    Content="Windows Graphics"
+                                                    Click="OpenWindowsGraphicsButton_Click"
+                                                    Style="{StaticResource SecondaryButtonStyle}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Driver-level sharpening &amp; filtering" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Simple saves your Picture Quality profile without injecting DLLs into PUBG. Pair with AMD Adrenalin (Radeon Image Sharpening / Anisotropic Filtering) or Windows Graphics for driver-level post-processing." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+
                                 <!-- WINDOW SETTINGS -->
                                 <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
                                     <Border Style="{StaticResource SettingsCardStyle}">

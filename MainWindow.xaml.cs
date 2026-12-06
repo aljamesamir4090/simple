@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     private static readonly (string Group, string Name, string Icon)[] SettingsSections =
     {
         ("EMULATOR", "Game", "gamepad-2"),
+        ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
         ("EMULATOR", "Engine", "cpu"),
         ("APP", "Overlay", "activity"),
@@ -77,7 +78,11 @@ public partial class MainWindow : Window
         _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
         _benchmarkTimer.Tick += BenchmarkTimer_Tick;
         _streamerTimer.Interval = TimeSpan.FromMilliseconds(900);
-        _streamerTimer.Tick += (_, _) => ApplyStreamerModeIfNeeded();
+        _streamerTimer.Tick += (_, _) =>
+        {
+            ApplyStreamerModeIfNeeded();
+            if (_savedSettings.HighPriorityEnabled) ApplyGameLoopProcessPriority(high: true);
+        };
         Loaded += (_, _) =>
         {
             if (_savedSettings.PendingGameLoopApply)
@@ -86,7 +91,8 @@ public partial class MainWindow : Window
                 if (_savedSettings.PendingGameLoopApply) _pendingApplyTimer.Start();
             }
             if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
-            if (_savedSettings.StreamerModeEnabled) _streamerTimer.Start();
+            if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled) _streamerTimer.Start();
+            if (_savedSettings.ForceHighPerfGpu) ApplyWindowsHighPerfGpuPreference(enable: true);
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
                 Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
         };
@@ -810,6 +816,85 @@ public partial class MainWindow : Window
         SaveLocalSettings();
     }
 
+    private void PictureOption_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.SmartScaling = SmartScalingInput.SelectedItem as string ?? "Off";
+        _savedSettings.AntiAliasing = AntiAliasingInput.SelectedItem as string ?? "Off";
+        _savedSettings.Sharpness = SharpnessInput.SelectedItem as string ?? "Off";
+        _savedSettings.TextureFiltering = TextureFilteringInput.SelectedItem as string ?? "GameLoop default";
+        _savedSettings.VSyncMode = VSyncInput.SelectedItem as string ?? "GameLoop default";
+        SaveLocalSettings();
+    }
+
+    private void GpuBoostToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.ForceHighPerfGpu = ForceHighPerfGpuToggle.IsChecked == true;
+        _savedSettings.HighPriorityEnabled = HighPriorityToggle.IsChecked == true;
+        SaveLocalSettings();
+
+        ApplyWindowsHighPerfGpuPreference(_savedSettings.ForceHighPerfGpu);
+        ApplyGameLoopProcessPriority(_savedSettings.HighPriorityEnabled);
+
+        if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled)
+            _streamerTimer.Start();
+        else
+            _streamerTimer.Stop();
+    }
+
+    private void OpenWindowsGraphicsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:display-advancedgraphics") { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void ApplyWindowsHighPerfGpuPreference(bool enable)
+    {
+        var root = FindGameLoopInstallPath();
+        if (root is null) return;
+        var targets = new List<string>();
+        var emulatorExe = FindGameLoopEmulatorExecutable(root);
+        if (emulatorExe is not null) targets.Add(emulatorExe);
+        var launcher = FindGameLoopLaunchTarget(root);
+        if (launcher is not null) targets.Add(launcher);
+
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences");
+            if (key is null) return;
+            foreach (var exe in targets.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (enable)
+                    key.SetValue(exe, "GpuPreference=2;", RegistryValueKind.String);
+                else
+                    key.DeleteValue(exe, throwOnMissingValue: false);
+            }
+        }
+        catch { }
+    }
+
+    private static void ApplyGameLoopProcessPriority(bool high)
+    {
+        foreach (var name in new[] { "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "GLABoxHeadless" })
+        {
+            foreach (var proc in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    var desired = high ? ProcessPriorityClass.High : ProcessPriorityClass.Normal;
+                    if (proc.PriorityClass != desired)
+                        proc.PriorityClass = desired;
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+        }
+    }
+
     private void BenchmarkToggleButton_Click(object sender, RoutedEventArgs e)
     {
         if (_benchmarkRunning)
@@ -1269,6 +1354,11 @@ public partial class MainWindow : Window
         GameResolutionInput.ItemsSource = new[] { "720p", "1080p", "2K", "4K" };
         RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
         DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
+        SmartScalingInput.ItemsSource = new[] { "Off", "Performance (75%)", "Balanced (85%)", "Quality (92%)" };
+        AntiAliasingInput.ItemsSource = new[] { "Off", "2x (Light)", "4x (Smooth)" };
+        SharpnessInput.ItemsSource = new[] { "Off", "Low", "Medium", "High" };
+        TextureFilteringInput.ItemsSource = new[] { "GameLoop default", "4x Anisotropic", "8x Anisotropic", "16x Anisotropic" };
+        VSyncInput.ItemsSource = new[] { "GameLoop default", "Off (Lowest delay)", "On (No tearing)" };
         FrameRateDescription.Text = $"Choose a frame rate supported by GameLoop Beta · max {_maximumFrameRate} FPS.";
         FrameRateInput.Items.Clear();
         foreach (var frameRate in new[] { 30, 60, 90, 120, 144, 165, 180, 200, 240, 300 }.Where(rate => rate <= _maximumFrameRate))
@@ -1306,6 +1396,13 @@ public partial class MainWindow : Window
         AutoCloseAppMarketToggle.IsChecked = _savedSettings.AutoCloseAppMarket;
         RestartBrokenStartToggle.IsChecked = _savedSettings.RestartBrokenStart;
         StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
+        SmartScalingInput.SelectedItem = _savedSettings.SmartScaling;
+        AntiAliasingInput.SelectedItem = _savedSettings.AntiAliasing;
+        SharpnessInput.SelectedItem = _savedSettings.Sharpness;
+        TextureFilteringInput.SelectedItem = _savedSettings.TextureFiltering;
+        VSyncInput.SelectedItem = _savedSettings.VSyncMode;
+        ForceHighPerfGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
+        HighPriorityToggle.IsChecked = _savedSettings.HighPriorityEnabled;
         UpdateStreamerUiState();
         UpdateOverlaySettingsState();
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
@@ -1438,6 +1535,7 @@ public partial class MainWindow : Window
     {
         _selectedSettingsSection = section;
         GameSettingsPanel.Visibility = section == "Game" ? Visibility.Visible : Visibility.Collapsed;
+        PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
         OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
@@ -1445,10 +1543,16 @@ public partial class MainWindow : Window
         StorageSettingsPanel.Visibility = section == "Storage" ? Visibility.Visible : Visibility.Collapsed;
         AboutSettingsPanel.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
 
-        SettingsSectionTitle.Text = section == "Storage" ? "Storage & Recovery" : section;
+        SettingsSectionTitle.Text = section switch
+        {
+            "Storage" => "Storage & Recovery",
+            "Picture" => "Picture & GPU",
+            _ => section
+        };
         SettingsSectionDescription.Text = section switch
         {
             "Game" => "PUBG MOBILE internal resolution, render detail, and frame rate cap.",
+            "Picture" => "Smart Scaling, Anti-aliasing, Sharpness, Texture filtering, VSync, and dedicated GPU boost.",
             "Window" => "GameLoop window dimensions, screen density, and fullscreen behavior.",
             "Engine" => "Graphics renderer backend, launch behavior, and startup recovery.",
             "Overlay" => "Live FPS, CPU and RAM telemetry shown exclusively over the active GameLoop / PUBG window.",
@@ -1757,7 +1861,14 @@ public partial class MainWindow : Window
             OverlayOpacityPercent = _savedSettings.OverlayOpacityPercent,
             AutoCloseAppMarket = _savedSettings.AutoCloseAppMarket,
             RestartBrokenStart = _savedSettings.RestartBrokenStart,
-            StreamerModeEnabled = _savedSettings.StreamerModeEnabled
+            StreamerModeEnabled = _savedSettings.StreamerModeEnabled,
+            SmartScaling = _savedSettings.SmartScaling,
+            AntiAliasing = _savedSettings.AntiAliasing,
+            Sharpness = _savedSettings.Sharpness,
+            TextureFiltering = _savedSettings.TextureFiltering,
+            VSyncMode = _savedSettings.VSyncMode,
+            ForceHighPerfGpu = _savedSettings.ForceHighPerfGpu,
+            HighPriorityEnabled = _savedSettings.HighPriorityEnabled
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -1836,6 +1947,13 @@ public partial class MainWindow : Window
         public bool AutoCloseAppMarket { get; set; }
         public bool RestartBrokenStart { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
+        public string SmartScaling { get; set; } = "Off";
+        public string AntiAliasing { get; set; } = "Off";
+        public string Sharpness { get; set; } = "Off";
+        public string TextureFiltering { get; set; } = "GameLoop default";
+        public string VSyncMode { get; set; } = "GameLoop default";
+        public bool ForceHighPerfGpu { get; set; } = true;
+        public bool HighPriorityEnabled { get; set; }
         public bool PendingGameLoopApply { get; set; }
     }
 
