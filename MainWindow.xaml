@@ -78,7 +78,7 @@
         </Style>
         <Style x:Key="SidebarNavigationButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#ECECEC" />
-            <Setter Property="Background" Value="#191919" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Height" Value="46" />
             <Setter Property="Margin" Value="0,0,0,7" />
@@ -90,19 +90,55 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="NavigationSurface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="7">
+                                CornerRadius="6">
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavigationSurface" Property="Background" Value="#252525" />
+                                <Setter TargetName="NavigationSurface" Property="Background" Value="#292B30" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="NavigationSurface" Property="Background" Value="#303030" />
+                                <Setter TargetName="NavigationSurface" Property="Background" Value="#34373D" />
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SettingsScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" SnapsToDevicePixels="True">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True"
+                                   Orientation="{TemplateBinding Orientation}"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value}"
+                                   ViewportSize="{TemplateBinding ViewportSize}">
+                                <Track.Thumb>
+                                    <Thumb Background="#454950" BorderThickness="0">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbSurface" Background="#454950" CornerRadius="3" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#666D76" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#818995" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -365,17 +401,27 @@
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <TextBlock Margin="8,0,0,16" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
                         <Border Grid.Row="1" Margin="0,0,0,14" Background="#191B1E" BorderBrush="#3A3D42" BorderThickness="1" CornerRadius="6" Padding="10,2">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Foreground="#AAB2BC" Text="&#xE721;" />
-                                <TextBox x:Name="SettingsSearchInput" Background="Transparent" BorderThickness="0" Foreground="#E5E7EB" FontSize="12" Padding="0,8" MinWidth="0" TextChanged="SettingsSearch_TextChanged" ToolTip="Search settings sections" />
-                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Foreground="#AAB2BC" Text="&#xE721;" />
+                                <Grid Grid.Column="1">
+                                    <TextBox x:Name="SettingsSearchInput" Background="Transparent" BorderThickness="0" Foreground="#E5E7EB" FontSize="12" Padding="0,8" MinWidth="0" TextChanged="SettingsSearch_TextChanged" ToolTip="Search settings sections" GotKeyboardFocus="SettingsSearch_GotKeyboardFocus" LostKeyboardFocus="SettingsSearch_LostKeyboardFocus" />
+                                    <TextBlock x:Name="SettingsSearchHint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="#89919B" FontSize="12" Text="Search settings" />
+                                </Grid>
+                            </Grid>
                         </Border>
                         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
+                            </ScrollViewer.Resources>
                             <StackPanel x:Name="SettingsNavigationList" />
                         </ScrollViewer>
                     </Grid>
                     <Border Grid.Column="1" Background="#3A3A3A" />
                     <ScrollViewer Grid.Column="2" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource SettingsScrollBarStyle}" />
+                    </ScrollViewer.Resources>
                         <StackPanel x:Name="SettingsContentStack" MaxWidth="1400" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
                         <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution and render detail." />
@@ -470,7 +516,6 @@
                                 <Button DockPanel.Dock="Right" Content="Discard" Click="DiscardSettings_Click" Style="{StaticResource CaptionButtonStyle}" Padding="16,10" />
                             </DockPanel>
                         </Border>
-                        <TextBlock Margin="2,2,0,0" Foreground="#888888" FontSize="11" Text="Values are saved in Simple. GameLoop control can be connected separately." />
                     </StackPanel>
                     </ScrollViewer>
                 </Grid>

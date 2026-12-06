@@ -158,11 +158,19 @@ public partial class MainWindow : Window
 
     private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e) => BuildSettingsNavigation();
 
+    private void SettingsSearch_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        SettingsSearchHint.Visibility = Visibility.Collapsed;
+
+    private void SettingsSearch_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => BuildSettingsNavigation();
+
     private void BuildSettingsNavigation()
     {
         if (SettingsNavigationList is null) return;
         SettingsNavigationList.Children.Clear();
         var query = SettingsSearchInput.Text.Trim();
+        SettingsSearchHint.Visibility = string.IsNullOrWhiteSpace(query) && !SettingsSearchInput.IsKeyboardFocusWithin
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         foreach (var group in SettingsSections.GroupBy(section => section.Group))
         {
             var matches = group.Where(section => string.IsNullOrWhiteSpace(query) ||
@@ -199,7 +207,7 @@ public partial class MainWindow : Window
                     Tag = section.Name,
                     Background = section.Name == _selectedSettingsSection
                         ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 52, 58))
-                        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25)),
+                        : Brushes.Transparent,
                     Height = 38,
                     Margin = new Thickness(0, 0, 0, 2),
                     Padding = new Thickness(10, 0, 10, 0),
@@ -235,7 +243,7 @@ public partial class MainWindow : Window
         if (!isGame && !isWindow)
         {
             SettingsPlaceholderTitle.Text = $"{section} settings";
-            SettingsPlaceholderDescription.Text = "This section is planned and will be added separately.";
+            SettingsPlaceholderDescription.Text = "This section is not available in this version.";
         }
         BuildSettingsNavigation();
     }
