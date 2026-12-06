@@ -40,7 +40,7 @@ public partial class PerformanceOverlayWindow : Window
         _gameLoopRoot = gameLoopRoot;
         _position = position;
 
-        _timer.Interval = TimeSpan.FromMilliseconds(250);
+        _timer.Interval = TimeSpan.FromMilliseconds(40);
         _timer.Tick += MetricsTimer_Tick;
         Loaded += (_, _) =>
         {
@@ -70,7 +70,7 @@ public partial class PerformanceOverlayWindow : Window
     private void MetricsTimer_Tick(object? sender, EventArgs e)
     {
         UpdateGameLoopAttachment();
-        if (++_metricTick % 4 != 0) return;
+        if (++_metricTick % 25 != 0) return;
         ReadHostMetrics();
         if (_fpsReadInProgress || ++_fpsPollCount % 2 != 0) return;
 
@@ -115,7 +115,7 @@ public partial class PerformanceOverlayWindow : Window
             if (gameLoop is not null) break;
         }
 
-        if (gameLoop is null || !GetWindowRect(foreground, out var bounds))
+        if (gameLoop is null || !GetWindowRect(gameLoop.MainWindowHandle, out var bounds))
         {
             gameLoop?.Dispose();
             Hide();
