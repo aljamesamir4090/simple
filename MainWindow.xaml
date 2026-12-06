@@ -187,7 +187,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="MinWidth" Value="180" />
+            <Setter Property="MinWidth" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
