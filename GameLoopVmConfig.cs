@@ -97,33 +97,35 @@ internal static class GameLoopVmConfig
             var backupName = $"{stamp}-{Path.GetFileName(Path.GetDirectoryName(path))}-androws.abox";
             File.Copy(path, Path.Combine(GameLoopMaintenance.BackupDirectory, backupName), overwrite: true);
 
-            var doc = XDocument.Load(path);
-            var ns = doc.Root?.Name.Namespace ?? XNamespace.None;
+            // Preserve exact original XML declaration & encoding (UTF-8 without BOM) so GameLoop's C++ XML parser accepts it
+            var utf8NoBom = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            var content = File.ReadAllText(path, utf8NoBom);
 
-            var cpu = doc.Descendants(ns + "CPU").FirstOrDefault();
-            if (cpu is not null)
-            {
-                cpu.SetAttributeValue("count", clampedCores);
-                SetChildFlag(cpu, ns + "HardwareVirtExVPID", multiThreadEnabled);
-                SetChildFlag(cpu, ns + "HardwareVirtExLargePages", multiThreadEnabled);
-            }
+            content = System.Text.RegularExpressions.Regex.Replace(
+                content,
+                @"(<CPU\b[^>]*\bcount="")\d+("")",
+                $"${{1}}{clampedCores}${{2}}");
 
-            var mem = doc.Descendants(ns + "Memory").FirstOrDefault();
-            mem?.SetAttributeValue("RAMSize", clampedRamMb);
+            content = System.Text.RegularExpressions.Regex.Replace(
+                content,
+                @"(<Memory\b[^>]*\bRAMSize="")\d+("")",
+                $"${{1}}{clampedRamMb}${{2}}");
 
-            doc.Save(path);
+            var flag = multiThreadEnabled ? "true" : "false";
+            content = System.Text.RegularExpressions.Regex.Replace(
+                content,
+                @"(<HardwareVirtExVPID\b[^>]*\benabled="")(true|false)("")",
+                $"${{1}}{flag}${{3}}",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            content = System.Text.RegularExpressions.Regex.Replace(
+                content,
+                @"(<HardwareVirtExLargePages\b[^>]*\benabled="")(true|false)("")",
+                $"${{1}}{flag}${{3}}",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            File.WriteAllText(path, content, utf8NoBom);
         }
-    }
-
-    private static void SetChildFlag(XElement parent, XName name, bool enabled)
-    {
-        var el = parent.Element(name);
-        if (el is null)
-        {
-            el = new XElement(name);
-            parent.Add(el);
-        }
-        el.SetAttributeValue("enabled", enabled ? "true" : "false");
     }
 
     private static int CountPhysicalCores()
