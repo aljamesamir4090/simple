@@ -26,6 +26,7 @@ public partial class PerformanceOverlayWindow : Window
     private const long WsExNoActivate = 0x08000000L;
     private readonly string? _gameLoopRoot;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private int _metricTick;
     private long _previousIdle;
     private long _previousKernel;
     private long _previousUser;
@@ -37,26 +38,25 @@ public partial class PerformanceOverlayWindow : Window
     {
         InitializeComponent();
         _gameLoopRoot = gameLoopRoot;
-        PositionAt(position);
+        _position = position;
 
-        _timer.Interval = TimeSpan.FromSeconds(1);
+        _timer.Interval = TimeSpan.FromMilliseconds(250);
         _timer.Tick += MetricsTimer_Tick;
         Loaded += (_, _) =>
         {
             SetMousePassthrough();
-            ReadHostMetrics();
+            UpdateGameLoopAttachment();
             _timer.Start();
         };
         Closed += (_, _) => _timer.Stop();
     }
 
+    private string? _position;
+
     public void PositionAt(string? position)
     {
-        var area = SystemParameters.WorkArea;
-        var right = position?.Contains("right", StringComparison.OrdinalIgnoreCase) != false;
-        var bottom = position?.Contains("bottom", StringComparison.OrdinalIgnoreCase) == true;
-        Left = right ? area.Right - Width - 16 : area.Left + 16;
-        Top = bottom ? area.Bottom - Height - 16 : area.Top + 16;
+        _position = position;
+        UpdateGameLoopAttachment();
     }
 
     private void SetMousePassthrough()
@@ -69,6 +69,8 @@ public partial class PerformanceOverlayWindow : Window
 
     private void MetricsTimer_Tick(object? sender, EventArgs e)
     {
+        UpdateGameLoopAttachment();
+        if (++_metricTick % 4 != 0) return;
         ReadHostMetrics();
         if (_fpsReadInProgress || ++_fpsPollCount % 2 != 0) return;
 
@@ -81,6 +83,57 @@ public partial class PerformanceOverlayWindow : Window
             FpsDetailText.Text = reading is null ? "No frame data" : "Presented";
             OverlayConnectionText.Text = reading is null ? "Waiting for game" : "Game active";
         }));
+    }
+
+    private void UpdateGameLoopAttachment()
+    {
+        var foreground = GetForegroundWindow();
+        var foregroundThread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out var foregroundPid);
+        if (foreground == IntPtr.Zero || foregroundThread == 0)
+        {
+            Hide();
+            return;
+        }
+        GetWindowThreadProcessId(foreground, out var activeProcessId);
+
+        Process? gameLoop = null;
+        foreach (var name in new[] { "GameLoop", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "AppMarket", "Tenstore" })
+        {
+            foreach (var process in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    if (process.Id == activeProcessId && process.MainWindowHandle != IntPtr.Zero)
+                    {
+                        gameLoop = process;
+                        break;
+                    }
+                    process.Dispose();
+                }
+                catch { process.Dispose(); }
+            }
+            if (gameLoop is not null) break;
+        }
+
+        if (gameLoop is null || !GetWindowRect(foreground, out var bounds))
+        {
+            gameLoop?.Dispose();
+            Hide();
+            return;
+        }
+
+        using (gameLoop)
+        {
+            var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice;
+            var topLeft = transform?.Transform(new Point(bounds.Left, bounds.Top)) ?? new Point(bounds.Left, bounds.Top);
+            var bottomRight = transform?.Transform(new Point(bounds.Right, bounds.Bottom)) ?? new Point(bounds.Right, bounds.Bottom);
+            var right = _position?.Contains("right", StringComparison.OrdinalIgnoreCase) != false;
+            var bottom = _position?.Contains("bottom", StringComparison.OrdinalIgnoreCase) == true;
+            Left = right ? bottomRight.X - Width - 14 : topLeft.X + 14;
+            Top = bottom ? bottomRight.Y - Height - 14 : topLeft.Y + 14;
+            if (!IsVisible) Show();
+            Topmost = true;
+        }
     }
 
     private void ReadHostMetrics()
@@ -255,6 +308,25 @@ public partial class PerformanceOverlayWindow : Window
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr handle, int index, IntPtr value);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr handle, out NativeRect rectangle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private struct MemoryStatusEx
