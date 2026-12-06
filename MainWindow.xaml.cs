@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     private readonly string _settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple", "settings.json");
     private SettingsSnapshot _savedSettings = new();
-    private bool _loadingSettings;
+    private bool _loadingSettings = true;
 
     public MainWindow()
     {
