@@ -273,7 +273,9 @@ public partial class PerformanceOverlayWindow : Window
             return;
         }
 
-        if (!GetWindowRect(foreground, out var bounds))
+        // Always anchor to the main emulator render window (even if a GameLoop keymap/dialog popup has focus)
+        var targetHwnd = FindPrimaryGameLoopWindow(foreground);
+        if (targetHwnd == IntPtr.Zero || IsIconic(targetHwnd) || !GetWindowRect(targetHwnd, out var bounds))
         {
             HideOverlay();
             return;
@@ -287,17 +289,27 @@ public partial class PerformanceOverlayWindow : Window
             return;
         }
 
-        var dpi = GetWindowDpiScale(foreground);
+        var dpi = GetWindowDpiScale(targetHwnd);
         var leftDip = bounds.Left / dpi;
         var topDip = bounds.Top / dpi;
         var rightDip = bounds.Right / dpi;
         var bottomDip = bounds.Bottom / dpi;
 
+        // Detect windowed vs fullscreen so we never cover GameLoop's titlebar (- □ ×) or right sidebar
+        var screenW = GetSystemMetrics(0);
+        var screenH = GetSystemMetrics(1);
+        var isFullscreen = pixelWidth >= screenW - 16 && pixelHeight >= screenH - 40;
+
+        var topInset = isFullscreen ? 12d : 44d;
+        var rightInset = isFullscreen ? 12d : 54d;
+        var leftInset = 12d;
+        var bottomInset = 12d;
+
         var right = _position?.Contains("right", StringComparison.OrdinalIgnoreCase) != false;
         var bottom = _position?.Contains("bottom", StringComparison.OrdinalIgnoreCase) == true;
 
-        Left = right ? rightDip - Width - 10 : leftDip + 10;
-        Top = bottom ? bottomDip - Height - 10 : topDip + 10;
+        Left = right ? rightDip - Width - rightInset : leftDip + leftInset;
+        Top = bottom ? bottomDip - Height - bottomInset : topDip + topInset;
 
         _isAttachedToGame = true;
         if (!IsVisible)
@@ -306,6 +318,31 @@ public partial class PerformanceOverlayWindow : Window
             ApplyOverlayWindowStyles();
         }
         Topmost = true;
+    }
+
+    private static IntPtr FindPrimaryGameLoopWindow(IntPtr fallbackForeground)
+    {
+        foreach (var name in new[] { "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "aow_exe" })
+        {
+            foreach (var proc in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    var handle = proc.MainWindowHandle;
+                    if (handle != IntPtr.Zero && !IsIconic(handle) && GetWindowRect(handle, out var rect))
+                    {
+                        if (rect.Right - rect.Left >= 420 && rect.Bottom - rect.Top >= 280)
+                        {
+                            proc.Dispose();
+                            return handle;
+                        }
+                    }
+                    proc.Dispose();
+                }
+                catch { proc.Dispose(); }
+            }
+        }
+        return fallbackForeground;
     }
 
     private void HideOverlay()
@@ -394,14 +431,17 @@ public partial class PerformanceOverlayWindow : Window
         var matchingLayers = layers.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(layer => PubgPackages.Any(packageName => layer.Contains(packageName, StringComparison.OrdinalIgnoreCase)))
             .Where(IsSafeLayerName)
-            .OrderByDescending(layer => layer.Contains("SurfaceView", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(layer => layer.Contains("(BLAST)", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(layer => layer.Contains("SurfaceView", StringComparison.OrdinalIgnoreCase))
             .ThenBy(layer => layer.Length)
             .Take(6)
             .ToArray();
 
         foreach (var layer in matchingLayers)
         {
-            var output = RunAdb(adbPath, serial, ["shell", "dumpsys", "SurfaceFlinger", "--latency", layer], 3000);
+            // Single-quote layer name so Android /system/bin/sh doesn't choke on (BLAST) or [...]
+            var quotedCommand = $"dumpsys SurfaceFlinger --latency '{layer.Replace("'", "")}'";
+            var output = RunAdb(adbPath, serial, ["shell", quotedCommand], 3000);
             var timestamps = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .Skip(1)
                 .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
@@ -520,6 +560,9 @@ public partial class PerformanceOverlayWindow : Window
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr handle, int index, IntPtr value);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

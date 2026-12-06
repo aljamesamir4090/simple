@@ -152,6 +152,8 @@ internal static class GameLoopSettingsBridge
 
             var gameSize = ResolutionFor(gameResolution);
             game["resolution"] = Pair(gameSize.Width, gameSize.Height);
+            game["landscape_size"] = Pair(gameSize.Width, gameSize.Height);
+            gameHost["is_use_automatic_resolution"] = 0;
             game["clarity"] = renderDetail switch
             {
                 "Smooth" => 1,
@@ -165,6 +167,7 @@ internal static class GameLoopSettingsBridge
             game["hide_full_screen_topbar"] = hideFullscreenTopbar;
 
             launcherHost["dpi"] = dpi;
+            gameHost["dpi"] = dpi;
             gameHost["auto_fullscreen"] = autoFullscreen;
             launcherHost["auto_fullscreen"] = autoFullscreen;
             gameHost["follow_screen_aspect_ratio"] = followScreenAspectRatio;
