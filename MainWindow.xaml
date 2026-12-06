@@ -1433,6 +1433,120 @@
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- CPU CORES & RAM (capped strictly at physical cores) -->
+                                    <TextBlock Text="CPU CORES &amp; RAM" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <TextBlock x:Name="VmCurrentSummaryText" DockPanel.Dock="Right" FontSize="11.5" Foreground="#7A8494" VerticalAlignment="Center"
+                                                           Text="4 cores · 8 GB" />
+                                                <StackPanel>
+                                                    <TextBlock Text="Android VM allocation" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="HostHardwareSummaryText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                               Text="Detecting CPU and memory..." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <StackPanel Margin="0,4,0,0">
+                                                <RadioButton x:Name="VmPresetAutoRadio" GroupName="VmPresetGroup" Margin="0,0,0,7"
+                                                             Style="{StaticResource OverlayStyleChoiceCard}" Checked="VmPreset_Changed">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="VmAutoSpecText" FontSize="12" FontWeight="SemiBold" Foreground="#DCE4EE" VerticalAlignment="Center" Margin="0,0,8,0" Text="4 cores · 8 GB" />
+                                                            <Border Background="#1B2B42" BorderBrush="#315282" BorderThickness="1" CornerRadius="6" Padding="7,2">
+                                                                <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#7CB0FF" Text="Recommended" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="Auto — best for this PC" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                            <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
+                                                                       Text="Uses up to your physical cores and leaves extra threads &amp; RAM free for Windows." />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </RadioButton>
+
+                                                <RadioButton x:Name="VmPresetHighRadio" GroupName="VmPresetGroup" Margin="0,0,0,7"
+                                                             Style="{StaticResource OverlayStyleChoiceCard}" Checked="VmPreset_Changed">
+                                                    <DockPanel>
+                                                        <TextBlock x:Name="VmHighSpecText" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" VerticalAlignment="Center" Text="4 cores · 6 GB" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="High" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                            <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="Balanced high preset for smooth PUBG matches." />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </RadioButton>
+
+                                                <RadioButton x:Name="VmPresetMidRadio" GroupName="VmPresetGroup" Margin="0,0,0,7"
+                                                             Style="{StaticResource OverlayStyleChoiceCard}" Checked="VmPreset_Changed">
+                                                    <DockPanel>
+                                                        <TextBlock x:Name="VmMidSpecText" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" VerticalAlignment="Center" Text="4 cores · 4 GB" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="Mid" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                            <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="GameLoop’s default middle allocation." />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </RadioButton>
+
+                                                <RadioButton x:Name="VmPresetLowRadio" GroupName="VmPresetGroup" Margin="0,0,0,7"
+                                                             Style="{StaticResource OverlayStyleChoiceCard}" Checked="VmPreset_Changed">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" VerticalAlignment="Center" Text="2 cores · 3 GB" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="Low" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                            <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="Lightest preset for older PCs." />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </RadioButton>
+
+                                                <RadioButton x:Name="VmPresetCustomRadio" GroupName="VmPresetGroup"
+                                                             Style="{StaticResource OverlayStyleChoiceCard}" Checked="VmPreset_Changed">
+                                                    <StackPanel>
+                                                        <DockPanel>
+                                                            <TextBlock x:Name="VmCustomSpecText" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" VerticalAlignment="Center" Text="4 cores · 8 GB" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="Custom" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                                <TextBlock x:Name="VmCustomLimitText" Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
+                                                                           Text="Capped at your physical cores so game threads never fight over Hyper-Threading." />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <Grid x:Name="VmCustomInputsRow" Margin="0,12,0,0" Visibility="Collapsed">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="12" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Grid.Column="0">
+                                                                <TextBlock Text="CPU cores (max physical)" FontSize="11" Foreground="#8A94A3" Margin="0,0,0,5" />
+                                                                <ComboBox x:Name="VmCustomCoresInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VmCustomInput_Changed" />
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="2">
+                                                                <TextBlock Text="Memory (RAM)" FontSize="11" Foreground="#8A94A3" Margin="0,0,0,5" />
+                                                                <ComboBox x:Name="VmCustomRamInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VmCustomInput_Changed" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </RadioButton>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- MULTI-THREAD (On/Off only, capped at physical cores inside game) -->
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="MultiThreadToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Multi-Thread"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="MULTI-THREAD" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,3" />
+                                                <TextBlock Text="Dedicated multi-thread VM &amp; renderer scheduling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="On: enables VM VPID + Large Pages and keeps GameLoop’s drawing work off the game’s main thread while capping game vCPUs to your physical cores. Used from GameLoop’s next start." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
                                     <TextBlock Text="LAUNCH &amp; STABILITY" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
 
                                     <Border Style="{StaticResource SettingsCardStyle}">
@@ -1777,6 +1891,23 @@
                                                 <TextBlock Text="Fix black capture of fullscreen GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
                                                 <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
                                                            Text="At custom resolutions, OBS and Discord can show a black screen in exclusive fullscreen. Streamer Mode converts the active GameLoop window to clean borderless fullscreen while keeping the taskbar hidden." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="KeepRecordingWorkingToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Keep Instant Replay and recording working"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="KeepRecordingWorkingToggle_Changed"
+                                                      Unchecked="KeepRecordingWorkingToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="RECORDING &amp; INSTANT REPLAY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,4" />
+                                                <TextBlock Text="Keep Instant Replay, recording and screenshots working" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="GameLoop’s Frame Generation (AndrowsFG) can break AMD ReLive, NVIDIA Instant Replay, or cause black frames in recordings. Turn this on to disable Frame Generation when launching from Simple." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
     private CleanerScanSummary? _lastStorageScan;
+    private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
     private bool _benchmarkRunning;
     private int _benchmarkRemainingSeconds;
@@ -82,6 +83,7 @@ public partial class MainWindow : Window
         {
             ApplyStreamerModeIfNeeded();
             if (_savedSettings.HighPriorityEnabled) ApplyGameLoopProcessPriority(high: true);
+            if (_savedSettings.KeepRecordingWorking) StopFrameGenerationHelper();
         };
         Loaded += (_, _) =>
         {
@@ -91,7 +93,7 @@ public partial class MainWindow : Window
                 if (_savedSettings.PendingGameLoopApply) _pendingApplyTimer.Start();
             }
             if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
-            if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled) _streamerTimer.Start();
+            if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled || _savedSettings.KeepRecordingWorking) _streamerTimer.Start();
             if (_savedSettings.ForceHighPerfGpu) ApplyWindowsHighPerfGpuPreference(enable: true);
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
                 Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
@@ -995,10 +997,101 @@ public partial class MainWindow : Window
         }
         else
         {
-            _streamerTimer.Stop();
             RestoreStreamerWindowStyle();
+            if (!_savedSettings.HighPriorityEnabled && !_savedSettings.KeepRecordingWorking)
+                _streamerTimer.Stop();
         }
         UpdateStreamerUiState();
+    }
+
+    private void KeepRecordingWorkingToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.KeepRecordingWorking = KeepRecordingWorkingToggle.IsChecked == true;
+        SaveLocalSettings();
+        if (_savedSettings.KeepRecordingWorking)
+        {
+            StopFrameGenerationHelper();
+            _streamerTimer.Start();
+        }
+        else if (!_savedSettings.StreamerModeEnabled && !_savedSettings.HighPriorityEnabled)
+        {
+            _streamerTimer.Stop();
+        }
+    }
+
+    private static void StopFrameGenerationHelper()
+    {
+        foreach (var proc in Process.GetProcessesByName("AndrowsFG"))
+        {
+            try { proc.Kill(); } catch { }
+            finally { proc.Dispose(); }
+        }
+    }
+
+    private void VmPreset_Changed(object sender, RoutedEventArgs e)
+    {
+        if (VmCustomInputsRow is not null)
+            VmCustomInputsRow.Visibility = VmPresetCustomRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        UpdateVmCustomSpecPreview();
+        if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
+    }
+
+    private void VmCustomInput_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateVmCustomSpecPreview();
+        if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
+    }
+
+    private void UpdateVmCustomSpecPreview()
+    {
+        if (VmCustomSpecText is null) return;
+        var (cores, ramGb) = GetSelectedVmResources();
+        if (VmPresetCustomRadio.IsChecked == true)
+            VmCustomSpecText.Text = $"{cores} cores · {ramGb} GB";
+    }
+
+    private (int Cores, int RamGb) GetSelectedVmResources()
+    {
+        var maxCores = Math.Max(2, _hostHardware.PhysicalCores);
+        var autoCores = Math.Min(4, maxCores);
+        var autoRam = Math.Clamp(_hostHardware.TotalRamGb / 2, 4, 8);
+        var highRam = Math.Clamp(Math.Min(6, _hostHardware.TotalRamGb - 4), 4, 6);
+
+        if (VmPresetAutoRadio?.IsChecked == true) return (autoCores, autoRam);
+        if (VmPresetHighRadio?.IsChecked == true) return (autoCores, highRam);
+        if (VmPresetMidRadio?.IsChecked == true) return (autoCores, 4);
+        if (VmPresetLowRadio?.IsChecked == true) return (2, 3);
+
+        var customCores = VmCustomCoresInput?.SelectedItem is string cs && int.TryParse(cs.Split(' ')[0], out var c)
+            ? Math.Clamp(c, 2, maxCores)
+            : autoCores;
+        var customRam = VmCustomRamInput?.SelectedItem is string rs && int.TryParse(rs.Split(' ')[0], out var r)
+            ? Math.Clamp(r, 2, Math.Max(4, Math.Min(12, _hostHardware.TotalRamGb - 4)))
+            : autoRam;
+        return (customCores, customRam);
+    }
+
+    private void SelectVmPresetFromValues(int cores, int ramGb)
+    {
+        var maxCores = Math.Max(2, _hostHardware.PhysicalCores);
+        var autoCores = Math.Min(4, maxCores);
+        var autoRam = Math.Clamp(_hostHardware.TotalRamGb / 2, 4, 8);
+        var highRam = Math.Clamp(Math.Min(6, _hostHardware.TotalRamGb - 4), 4, 6);
+
+        VmCustomCoresInput.SelectedItem = $"{Math.Clamp(cores, 2, maxCores)} cores";
+        var maxRam = Math.Max(4, Math.Min(12, _hostHardware.TotalRamGb - 4));
+        VmCustomRamInput.SelectedItem = $"{Math.Clamp(ramGb, 2, maxRam)} GB";
+
+        if (cores == autoCores && ramGb == autoRam) VmPresetAutoRadio.IsChecked = true;
+        else if (cores == autoCores && ramGb == highRam) VmPresetHighRadio.IsChecked = true;
+        else if (cores == autoCores && ramGb == 4) VmPresetMidRadio.IsChecked = true;
+        else if (cores == 2 && ramGb == 3) VmPresetLowRadio.IsChecked = true;
+        else VmPresetCustomRadio.IsChecked = true;
+
+        VmCustomInputsRow.Visibility = VmPresetCustomRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        VmCustomSpecText.Text = $"{Math.Clamp(cores, 2, maxCores)} cores · {Math.Clamp(ramGb, 2, maxRam)} GB";
+        VmCurrentSummaryText.Text = $"Current: {cores} cores · {ramGb} GB";
     }
 
     private void CheckStreamWindowButton_Click(object sender, RoutedEventArgs e)
@@ -1393,9 +1486,44 @@ public partial class MainWindow : Window
         OverlayOpacitySlider.Value = Math.Clamp(_savedSettings.OverlayOpacityPercent, 35, 100);
         OverlaySizeValueText.Text = $"{(int)OverlaySizeSlider.Value}%";
         OverlayOpacityValueText.Text = $"{(int)OverlayOpacitySlider.Value}%";
+        _hostHardware = GameLoopVmConfig.GetHostHardware();
+        var maxPhysCores = Math.Max(2, _hostHardware.PhysicalCores);
+        var maxSafeRamGb = Math.Max(4, Math.Min(12, _hostHardware.TotalRamGb - 4));
+        var autoCores = Math.Min(4, maxPhysCores);
+        var autoRam = Math.Clamp(_hostHardware.TotalRamGb / 2, 4, 8);
+        var highRam = Math.Clamp(Math.Min(6, _hostHardware.TotalRamGb - 4), 4, 6);
+
+        HostHardwareSummaryText.Text = $"This PC: {_hostHardware.PhysicalCores} physical cores / {_hostHardware.LogicalThreads} threads · {_hostHardware.TotalRamGb} GB RAM";
+        VmAutoSpecText.Text = $"{autoCores} cores · {autoRam} GB";
+        VmHighSpecText.Text = $"{autoCores} cores · {highRam} GB";
+        VmMidSpecText.Text = $"{autoCores} cores · 4 GB";
+        VmCustomLimitText.Text = $"Up to {maxPhysCores} physical cores · {maxSafeRamGb} GB RAM (leaves Hyper-Threading free for Windows).";
+
+        VmCustomCoresInput.ItemsSource = Enumerable.Range(2, Math.Max(1, maxPhysCores - 1)).Select(c => $"{c} cores").ToArray();
+        VmCustomRamInput.ItemsSource = new[] { 2, 3, 4, 6, 8, 10, 12 }.Where(r => r <= maxSafeRamGb).Select(r => $"{r} GB").ToArray();
+
+        if (!hasLocalSettings || !_savedSettings.PendingGameLoopApply)
+        {
+            var vmCurrent = GameLoopVmConfig.ReadCurrent(FindGameLoopInstallPath());
+            if (vmCurrent is not null)
+            {
+                _savedSettings.VmCpuCores = Math.Clamp(vmCurrent.CpuCores, 2, maxPhysCores);
+                _savedSettings.VmRamGb = Math.Clamp((int)Math.Round(vmCurrent.RamMb / 1024d), 2, maxSafeRamGb);
+                _savedSettings.MultiThreadEnabled = vmCurrent.MultiThreadOptimized;
+            }
+            else
+            {
+                _savedSettings.VmCpuCores = autoCores;
+                _savedSettings.VmRamGb = autoRam;
+            }
+        }
+
         AutoCloseAppMarketToggle.IsChecked = _savedSettings.AutoCloseAppMarket;
         RestartBrokenStartToggle.IsChecked = _savedSettings.RestartBrokenStart;
         StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
+        KeepRecordingWorkingToggle.IsChecked = _savedSettings.KeepRecordingWorking;
+        MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
+        SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
         SmartScalingInput.SelectedItem = _savedSettings.SmartScaling;
         AntiAliasingInput.SelectedItem = _savedSettings.AntiAliasing;
         SharpnessInput.SelectedItem = _savedSettings.Sharpness;
@@ -1629,6 +1757,9 @@ public partial class MainWindow : Window
         AddChange("Window height", $"{before.WindowHeight} px", $"{after.WindowHeight} px");
         AddChange("Screen density", $"{before.Dpi} DPI", $"{after.Dpi} DPI");
         AddChange("Graphics engine", before.EngineMode, after.EngineMode);
+        AddChange("CPU cores", $"{before.VmCpuCores} cores", $"{after.VmCpuCores} cores");
+        AddChange("Android RAM", $"{before.VmRamGb} GB", $"{after.VmRamGb} GB");
+        AddFlag("Multi-Thread", before.MultiThreadEnabled, after.MultiThreadEnabled);
         AddFlag("Start in fullscreen", before.AutoFullscreen, after.AutoFullscreen);
         AddFlag("Match screen ratio", before.FollowScreenAspectRatio, after.FollowScreenAspectRatio);
         AddFlag("Hide fullscreen toolbar", before.HideFullscreenTopbar, after.HideFullscreenTopbar);
@@ -1688,6 +1819,9 @@ public partial class MainWindow : Window
                 settings.AutoFullscreen,
                 settings.FollowScreenAspectRatio,
                 settings.HideFullscreenTopbar);
+
+            if (GameLoopVmConfig.FindAboxFiles(FindGameLoopInstallPath()).Length > 0)
+                GameLoopVmConfig.Apply(FindGameLoopInstallPath(), settings.VmCpuCores, settings.VmRamGb, settings.MultiThreadEnabled);
         }
         catch (Exception ex)
         {
@@ -1733,6 +1867,9 @@ public partial class MainWindow : Window
                 _savedSettings.FollowScreenAspectRatio,
                 _savedSettings.HideFullscreenTopbar);
 
+            if (GameLoopVmConfig.FindAboxFiles(FindGameLoopInstallPath()).Length > 0)
+                GameLoopVmConfig.Apply(FindGameLoopInstallPath(), _savedSettings.VmCpuCores, _savedSettings.VmRamGb, _savedSettings.MultiThreadEnabled);
+
             _savedSettings.PendingGameLoopApply = false;
             _pendingApplyTimer.Stop();
             SaveLocalSettings();
@@ -1775,6 +1912,8 @@ public partial class MainWindow : Window
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
+        MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
+        SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
         _loadingSettings = false;
         UpdateSaveBar();
     }
@@ -1842,6 +1981,7 @@ public partial class MainWindow : Window
             return false;
         }
 
+        var (vmCores, vmRamGb) = GetSelectedVmResources();
         settings = new SettingsSnapshot
         {
             GameResolution = GameResolutionInput.SelectedItem as string ?? _savedSettings.GameResolution,
@@ -1854,6 +1994,9 @@ public partial class MainWindow : Window
             AutoFullscreen = AutoFullscreenToggle.IsChecked == true,
             FollowScreenAspectRatio = AspectRatioToggle.IsChecked == true,
             HideFullscreenTopbar = HideFullscreenTopbarToggle.IsChecked == true,
+            VmCpuCores = vmCores,
+            VmRamGb = vmRamGb,
+            MultiThreadEnabled = MultiThreadToggle.IsChecked == true,
             OverlayEnabled = _savedSettings.OverlayEnabled,
             OverlayPosition = _savedSettings.OverlayPosition,
             OverlayStyle = _savedSettings.OverlayStyle,
@@ -1862,6 +2005,7 @@ public partial class MainWindow : Window
             AutoCloseAppMarket = _savedSettings.AutoCloseAppMarket,
             RestartBrokenStart = _savedSettings.RestartBrokenStart,
             StreamerModeEnabled = _savedSettings.StreamerModeEnabled,
+            KeepRecordingWorking = _savedSettings.KeepRecordingWorking,
             SmartScaling = _savedSettings.SmartScaling,
             AntiAliasing = _savedSettings.AntiAliasing,
             Sharpness = _savedSettings.Sharpness,
@@ -1885,7 +2029,9 @@ public partial class MainWindow : Window
         left.EngineMode == right.EngineMode && left.FrameRate == right.FrameRate &&
         left.AutoFullscreen == right.AutoFullscreen && left.FollowScreenAspectRatio == right.FollowScreenAspectRatio &&
         left.HideFullscreenTopbar == right.HideFullscreenTopbar && left.OverlayEnabled == right.OverlayEnabled &&
-        left.OverlayPosition == right.OverlayPosition && left.OverlayStyle == right.OverlayStyle;
+        left.OverlayPosition == right.OverlayPosition && left.OverlayStyle == right.OverlayStyle &&
+        left.VmCpuCores == right.VmCpuCores && left.VmRamGb == right.VmRamGb &&
+        left.MultiThreadEnabled == right.MultiThreadEnabled;
 
     private const int GwlStyle = -16;
     private const long WsCaption = 0x00C00000L;
@@ -1947,6 +2093,10 @@ public partial class MainWindow : Window
         public bool AutoCloseAppMarket { get; set; }
         public bool RestartBrokenStart { get; set; } = true;
         public bool StreamerModeEnabled { get; set; }
+        public bool KeepRecordingWorking { get; set; }
+        public int VmCpuCores { get; set; } = 4;
+        public int VmRamGb { get; set; } = 8;
+        public bool MultiThreadEnabled { get; set; } = true;
         public string SmartScaling { get; set; } = "Off";
         public string AntiAliasing { get; set; } = "Off";
         public string Sharpness { get; set; } = "Off";
