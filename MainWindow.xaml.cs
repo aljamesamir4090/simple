@@ -18,10 +18,31 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple", "settings.json");
     private SettingsSnapshot _savedSettings = new();
     private bool _loadingSettings = true;
+    private string _selectedSettingsSection = "Game";
+    private static readonly (string Group, string Name, string Glyph)[] SettingsSections =
+    {
+        ("EMULATOR", "Game", "\uE7FC"),
+        ("EMULATOR", "Window", "\uE7F4"),
+        ("EMULATOR", "Device", "\uE8EA"),
+        ("EMULATOR", "Mouse & Keys", "\uE765"),
+        ("EMULATOR", "Pro Keymap", "\uE765"),
+        ("EMULATOR", "Performance", "\uE9D9"),
+        ("EMULATOR", "Game Boost", "\uE945"),
+        ("APP", "General", "\uE713"),
+        ("APP", "Appearance", "\uE790"),
+        ("APP", "Notifications", "\uE91C"),
+        ("APP", "Streaming", "\uE714"),
+        ("APP", "Storage & Recovery", "\uE8B7"),
+        ("APP", "Theme", "\uE771"),
+        ("PC & SUPPORT", "PC Check", "\uE9D9"),
+        ("PC & SUPPORT", "Health & Setup", "\uE95E"),
+        ("PC & SUPPORT", "About", "\uE946")
+    };
 
     public MainWindow()
     {
         InitializeComponent();
+        BuildSettingsNavigation();
         InitializeSettings();
         Activated += (_, _) => RefreshGameLoopPresence();
         RefreshGameLoopPresence();
@@ -130,29 +151,93 @@ public partial class MainWindow : Window
         DpiInput.Text = _savedSettings.Dpi;
         SelectRadio("GameResolution", _savedSettings.GameResolution);
         SelectRadio("RenderDetail", _savedSettings.RenderDetail);
-        SetSettingsCategory(showGame: true);
+        SetSettingsCategory("Game");
         _loadingSettings = false;
         UpdateSaveBar();
     }
 
-    private void SettingsGameButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory(showGame: true);
+    private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e) => BuildSettingsNavigation();
 
-    private void SettingsWindowButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory(showGame: false);
-
-    private void SetSettingsCategory(bool showGame)
+    private void BuildSettingsNavigation()
     {
-        GameSettingsPanel.Visibility = showGame ? Visibility.Visible : Visibility.Collapsed;
-        WindowSettingsPanel.Visibility = showGame ? Visibility.Collapsed : Visibility.Visible;
-        SettingsSectionTitle.Text = showGame ? "Game" : "Window";
-        SettingsSectionDescription.Text = showGame
-            ? "PUBG Mobile resolution and render detail."
-            : "GameLoop window dimensions and Android display density.";
-        SettingsGameButton.Background = new SolidColorBrush(showGame
-            ? System.Windows.Media.Color.FromRgb(48, 52, 58)
-            : System.Windows.Media.Color.FromRgb(25, 25, 25));
-        SettingsWindowButton.Background = new SolidColorBrush(showGame
-            ? System.Windows.Media.Color.FromRgb(25, 25, 25)
-            : System.Windows.Media.Color.FromRgb(48, 52, 58));
+        if (SettingsNavigationList is null) return;
+        SettingsNavigationList.Children.Clear();
+        var query = SettingsSearchInput.Text.Trim();
+        foreach (var group in SettingsSections.GroupBy(section => section.Group))
+        {
+            var matches = group.Where(section => string.IsNullOrWhiteSpace(query) ||
+                section.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                section.Group.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (matches.Length == 0) continue;
+
+            SettingsNavigationList.Children.Add(new TextBlock
+            {
+                Text = group.Key,
+                Margin = new Thickness(10, 10, 0, 6),
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(137, 145, 155)),
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold
+            });
+
+            foreach (var section in matches)
+            {
+                var icon = new TextBlock
+                {
+                    Text = section.Glyph,
+                    FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                    Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(190, 198, 207)),
+                    Margin = new Thickness(0, 0, 10, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var label = new TextBlock { Text = section.Name, VerticalAlignment = VerticalAlignment.Center };
+                var content = new StackPanel { Orientation = Orientation.Horizontal };
+                content.Children.Add(icon);
+                content.Children.Add(label);
+                var button = new Button
+                {
+                    Content = content,
+                    Tag = section.Name,
+                    Background = section.Name == _selectedSettingsSection
+                        ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 52, 58))
+                        : new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 25, 25)),
+                    Height = 38,
+                    Margin = new Thickness(0, 0, 0, 2),
+                    Padding = new Thickness(10, 0, 10, 0),
+                    Style = (Style)FindResource("SidebarNavigationButtonStyle"),
+                    HorizontalContentAlignment = HorizontalAlignment.Left
+                };
+                button.Click += SettingsNavigationButton_Click;
+                SettingsNavigationList.Children.Add(button);
+            }
+        }
+    }
+
+    private void SettingsNavigationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string section }) SetSettingsCategory(section);
+    }
+
+    private void SetSettingsCategory(string section)
+    {
+        _selectedSettingsSection = section;
+        var isGame = section == "Game";
+        var isWindow = section == "Window";
+        GameSettingsPanel.Visibility = isGame ? Visibility.Visible : Visibility.Collapsed;
+        WindowSettingsPanel.Visibility = isWindow ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPlaceholderPanel.Visibility = isGame || isWindow ? Visibility.Collapsed : Visibility.Visible;
+        SettingsSectionTitle.Text = section;
+        SettingsSectionDescription.Text = section switch
+        {
+            "Game" => "PUBG Mobile resolution and render detail.",
+            "Window" => "GameLoop window dimensions and Android display density.",
+            _ => $"{section} options for Simple and GameLoop."
+        };
+        if (!isGame && !isWindow)
+        {
+            SettingsPlaceholderTitle.Text = $"{section} settings";
+            SettingsPlaceholderDescription.Text = "This section is planned and will be added separately.";
+        }
+        BuildSettingsNavigation();
     }
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)

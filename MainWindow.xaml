@@ -360,20 +360,23 @@
 
             <Grid x:Name="SettingsPage" Visibility="Collapsed">
                 <Grid Margin="30,24,30,24">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
-                        <TextBlock Margin="8,0,0,18" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
-                        <TextBlock Margin="8,0,0,10" FontSize="10" FontWeight="SemiBold" Foreground="#888888" Text="CONFIGURATION" />
-                        <Button x:Name="SettingsGameButton" Click="SettingsGameButton_Click" Background="#30343A" Style="{StaticResource SidebarNavigationButtonStyle}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#C4D0DD" Text="&#xE7FC;"/><TextBlock FontWeight="SemiBold" Text="Game"/></StackPanel>
-                        </Button>
-                        <Button x:Name="SettingsWindowButton" Click="SettingsWindowButton_Click" Background="#191919" Style="{StaticResource SidebarNavigationButtonStyle}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#C4D0DD" Text="&#xE7F4;"/><TextBlock FontWeight="SemiBold" Text="Window"/></StackPanel>
-                        </Button>
-                    </StackPanel>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="0,0,18,0">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <TextBlock Margin="8,0,0,16" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
+                        <Border Grid.Row="1" Margin="0,0,0,14" Background="#191B1E" BorderBrush="#3A3D42" BorderThickness="1" CornerRadius="6" Padding="10,2">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Foreground="#AAB2BC" Text="&#xE721;" />
+                                <TextBox x:Name="SettingsSearchInput" Background="Transparent" BorderThickness="0" Foreground="#E5E7EB" FontSize="12" Padding="0,8" MinWidth="0" TextChanged="SettingsSearch_TextChanged" ToolTip="Search settings sections" />
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="SettingsNavigationList" />
+                        </ScrollViewer>
+                    </Grid>
                     <Border Grid.Column="1" Background="#3A3A3A" />
                     <ScrollViewer Grid.Column="2" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="SettingsContentStack" MaxWidth="1200" HorizontalAlignment="Stretch">
+                        <StackPanel x:Name="SettingsContentStack" MaxWidth="1400" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
                         <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution and render detail." />
 
@@ -452,6 +455,13 @@
                             </StackPanel>
                         </Border>
                         </StackPanel>
+
+                        <Border x:Name="SettingsPlaceholderPanel" Style="{StaticResource SettingsCardStyle}" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="SettingsPlaceholderTitle" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                <TextBlock x:Name="SettingsPlaceholderDescription" Margin="0,8,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
 
                         <Border x:Name="SaveSettingsBar" Background="#1B1B1B" BorderBrush="#343434" BorderThickness="1" CornerRadius="9" Padding="16" Visibility="Collapsed">
                             <DockPanel LastChildFill="False">
