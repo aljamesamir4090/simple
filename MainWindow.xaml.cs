@@ -23,19 +23,9 @@ public partial class MainWindow : Window
     {
         ("EMULATOR", "Game", "\uE7FC"),
         ("EMULATOR", "Window", "\uE7F4"),
-        ("EMULATOR", "Device", "\uE8EA"),
-        ("EMULATOR", "Mouse & Keys", "\uE765"),
-        ("EMULATOR", "Pro Keymap", "\uE765"),
-        ("EMULATOR", "Performance", "\uE9D9"),
-        ("EMULATOR", "Game Boost", "\uE945"),
         ("APP", "General", "\uE713"),
         ("APP", "Appearance", "\uE790"),
-        ("APP", "Notifications", "\uE91C"),
         ("APP", "Streaming", "\uE714"),
-        ("APP", "Storage & Recovery", "\uE8B7"),
-        ("APP", "Theme", "\uE771"),
-        ("PC & SUPPORT", "PC Check", "\uE9D9"),
-        ("PC & SUPPORT", "Health & Setup", "\uE95E"),
         ("PC & SUPPORT", "About", "\uE946")
     };
 
