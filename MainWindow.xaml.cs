@@ -106,7 +106,6 @@ public partial class MainWindow : Window
     private void InitializeSettings()
     {
         _loadingSettings = true;
-        DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
 
         try
         {
@@ -129,7 +128,6 @@ public partial class MainWindow : Window
         WindowWidthInput.Text = _savedSettings.WindowWidth;
         WindowHeightInput.Text = _savedSettings.WindowHeight;
         DpiInput.Text = _savedSettings.Dpi;
-        DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
         SelectRadio("GameResolution", _savedSettings.GameResolution);
         SelectRadio("RenderDetail", _savedSettings.RenderDetail);
         SetSettingsCategory(showGame: true);
@@ -150,11 +148,11 @@ public partial class MainWindow : Window
             ? "PUBG Mobile resolution and render detail."
             : "GameLoop window dimensions and Android display density.";
         SettingsGameButton.Background = new SolidColorBrush(showGame
-            ? System.Windows.Media.Color.FromRgb(52, 45, 24)
+            ? System.Windows.Media.Color.FromRgb(48, 52, 58)
             : System.Windows.Media.Color.FromRgb(25, 25, 25));
         SettingsWindowButton.Background = new SolidColorBrush(showGame
             ? System.Windows.Media.Color.FromRgb(25, 25, 25)
-            : System.Windows.Media.Color.FromRgb(52, 45, 24));
+            : System.Windows.Media.Color.FromRgb(48, 52, 58));
     }
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)
@@ -167,17 +165,7 @@ public partial class MainWindow : Window
         if (!_loadingSettings) UpdateSaveBar();
     }
 
-    private void Dpi_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_loadingSettings) UpdateSaveBar();
-    }
-
     private void Dpi_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (!_loadingSettings) UpdateSaveBar();
-    }
-
-    private void Dpi_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (!_loadingSettings) UpdateSaveBar();
     }

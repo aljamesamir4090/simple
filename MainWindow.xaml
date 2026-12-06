@@ -133,11 +133,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ChoiceSurface" Property="Background" Value="#342D18" />
-                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#FFC20E" />
+                                <Setter TargetName="ChoiceSurface" Property="Background" Value="#243244" />
+                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#559BE8" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#927516" />
+                                <Setter TargetName="ChoiceSurface" Property="BorderBrush" Value="#7AADE6" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -152,6 +152,20 @@
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="MinWidth" Value="180" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="InputSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="InputSurface" Property="BorderBrush" Value="#559BE8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="SettingsComboStyle" TargetType="ComboBox">
             <Setter Property="Foreground" Value="#F2F2F2" />
@@ -190,8 +204,8 @@
                 </Setter>
         </Style>
         <Style x:Key="SettingsActionButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-            <Setter Property="Foreground" Value="#171717" />
-            <Setter Property="Background" Value="#FFC20E" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="#3478D4" />
             <Setter Property="Padding" Value="20,10" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -203,10 +217,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ActionSurface" Property="Background" Value="#FFD34A" />
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#478CE8" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ActionSurface" Property="Background" Value="#D9A300" />
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#2864B4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -350,23 +364,23 @@
                     <StackPanel Grid.Column="0" Margin="0,0,18,0">
                         <TextBlock Margin="8,0,0,18" FontSize="22" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Settings" />
                         <TextBlock Margin="8,0,0,10" FontSize="10" FontWeight="SemiBold" Foreground="#888888" Text="CONFIGURATION" />
-                        <Button x:Name="SettingsGameButton" Click="SettingsGameButton_Click" Background="#342D18" Style="{StaticResource SidebarNavigationButtonStyle}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#FFC20E" Text="&#xE7FC;"/><TextBlock FontWeight="SemiBold" Text="Game"/></StackPanel>
+                        <Button x:Name="SettingsGameButton" Click="SettingsGameButton_Click" Background="#30343A" Style="{StaticResource SidebarNavigationButtonStyle}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#C4D0DD" Text="&#xE7FC;"/><TextBlock FontWeight="SemiBold" Text="Game"/></StackPanel>
                         </Button>
                         <Button x:Name="SettingsWindowButton" Click="SettingsWindowButton_Click" Background="#191919" Style="{StaticResource SidebarNavigationButtonStyle}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#BDBDBD" Text="&#xE7F4;"/><TextBlock FontWeight="SemiBold" Text="Window"/></StackPanel>
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,11,0" FontFamily="Segoe MDL2 Assets" Foreground="#C4D0DD" Text="&#xE7F4;"/><TextBlock FontWeight="SemiBold" Text="Window"/></StackPanel>
                         </Button>
                     </StackPanel>
                     <Border Grid.Column="1" Background="#3A3A3A" />
                     <ScrollViewer Grid.Column="2" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="SettingsContentStack" MaxWidth="1100" HorizontalAlignment="Left">
+                    <StackPanel x:Name="SettingsContentStack" MaxWidth="1200" HorizontalAlignment="Stretch">
                         <TextBlock x:Name="SettingsSectionTitle" Margin="0,0,0,5" FontSize="24" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game" />
                         <TextBlock x:Name="SettingsSectionDescription" Margin="0,0,0,22" Foreground="#A9A9A9" Text="PUBG Mobile resolution and render detail." />
 
                         <StackPanel x:Name="GameSettingsPanel">
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
-                                <TextBlock FontSize="11" Foreground="#C6A23B" Text="PUBG MOBILE · GAME RESOLUTION" />
+                                <TextBlock FontSize="11" Foreground="#9BA9B8" Text="PUBG MOBILE · GAME RESOLUTION" />
                                 <TextBlock Margin="0,7,0,4" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Game resolution" />
                                 <TextBlock Margin="0,0,0,14" Foreground="#A9A9A9" Text="PUBG's internal render size. Higher resolutions need more graphics power." />
                                 <WrapPanel>
@@ -388,7 +402,7 @@
 
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
-                                <TextBlock FontSize="11" Foreground="#C6A23B" Text="PUBG MOBILE · RENDER DETAIL" />
+                                <TextBlock FontSize="11" Foreground="#9BA9B8" Text="PUBG MOBILE · RENDER DETAIL" />
                                 <TextBlock Margin="0,7,0,4" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Render detail" />
                                 <TextBlock Margin="0,0,0,14" Foreground="#A9A9A9" Text="Choose how much scene detail the game draws." />
                                 <WrapPanel>
@@ -409,7 +423,7 @@
                         <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
-                                <TextBlock FontSize="11" Foreground="#C6A23B" Text="GAMELOOP · WINDOW SIZE" />
+                                <TextBlock FontSize="11" Foreground="#9BA9B8" Text="GAMELOOP · WINDOW SIZE" />
                                 <TextBlock Margin="0,7,0,4" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Emulator window resolution" />
                                 <TextBlock Margin="0,0,0,16" Foreground="#A9A9A9" Text="Set the desktop window size GameLoop should use." />
                                 <Grid>
@@ -430,10 +444,10 @@
 
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
-                                <TextBlock FontSize="11" Foreground="#C6A23B" Text="GAMELOOP · ANDROID DISPLAY" />
+                                <TextBlock FontSize="11" Foreground="#9BA9B8" Text="GAMELOOP · ANDROID DISPLAY" />
                                 <TextBlock Margin="0,7,0,4" FontSize="17" FontWeight="SemiBold" Foreground="#F2F2F2" Text="Screen density (DPI)" />
                                 <TextBlock Margin="0,0,0,14" Foreground="#A9A9A9" Text="Controls Android interface scale. Older GameLoop guides commonly use 160, 240 or 480 DPI." />
-                                <ComboBox x:Name="DpiInput" IsEditable="True" IsTextSearchEnabled="False" Style="{StaticResource SettingsComboStyle}" Width="220" HorizontalAlignment="Left" SelectionChanged="Dpi_SelectionChanged" LostKeyboardFocus="Dpi_LostKeyboardFocus" />
+                                <TextBox x:Name="DpiInput" Style="{StaticResource SettingsInputStyle}" Width="220" MaxLength="3" HorizontalAlignment="Left" TextChanged="Dpi_TextChanged" />
                                 <TextBlock Margin="0,8,0,0" Foreground="#888888" FontSize="11" Text="Common presets: 120 · 160 · 240 · 320 · 480 · 640. Enter a value from 120 to 640." />
                             </StackPanel>
                         </Border>
