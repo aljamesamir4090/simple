@@ -774,13 +774,14 @@ public partial class MainWindow : Window
             dynamic shellObject = shell;
             shortcut = shellObject.CreateShortcut(shortcutPath);
             dynamic shortcutObject = shortcut;
+            var iconPath = EnsurePubgShortcutIcon();
             shortcutObject.TargetPath = target;
             shortcutObject.Arguments = arguments;
             shortcutObject.WorkingDirectory = Path.GetDirectoryName(target) ?? AppContext.BaseDirectory;
-            shortcutObject.IconLocation = $"{Environment.ProcessPath},0";
+            shortcutObject.IconLocation = iconPath is not null ? $"{iconPath},0" : $"{Environment.ProcessPath},0";
             shortcutObject.Description = "Open PUBG MOBILE from Simple";
             shortcutObject.Save();
-            SetHomeActionStatus("Desktop shortcut created.", success: true);
+            SetHomeActionStatus("Desktop shortcut created with PUBG MOBILE icon.", success: true);
         }
         catch (Exception ex)
         {
@@ -790,6 +791,44 @@ public partial class MainWindow : Window
         {
             if (shortcut is not null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut);
             if (shell is not null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
+    private static string? EnsurePubgShortcutIcon()
+    {
+        try
+        {
+            var iconDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simple");
+            Directory.CreateDirectory(iconDir);
+            var iconPath = Path.Combine(iconDir, "PubgMobile.ico");
+
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/PubgMobile.png", UriKind.Absolute));
+            if (resource is null) return File.Exists(iconPath) ? iconPath : null;
+
+            using var ms = new MemoryStream();
+            resource.Stream.CopyTo(ms);
+            var pngBytes = ms.ToArray();
+
+            // Write standard single-entry PNG-compressed 256x256 Windows .ico file
+            using var fs = new FileStream(iconPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+            using var bw = new BinaryWriter(fs);
+            bw.Write((ushort)0);               // Reserved
+            bw.Write((ushort)1);               // Type: ICO
+            bw.Write((ushort)1);               // Image count: 1
+            bw.Write((byte)0);                 // Width: 0 = 256px
+            bw.Write((byte)0);                 // Height: 0 = 256px
+            bw.Write((byte)0);                 // Color palette
+            bw.Write((byte)0);                 // Reserved
+            bw.Write((ushort)1);               // Color planes
+            bw.Write((ushort)32);              // Bits per pixel
+            bw.Write((uint)pngBytes.Length);   // Image byte size
+            bw.Write((uint)22);                // Offset to PNG data (6 + 16 bytes)
+            bw.Write(pngBytes);
+            return iconPath;
+        }
+        catch
+        {
+            return null;
         }
     }
 
