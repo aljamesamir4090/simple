@@ -185,7 +185,7 @@
             <Setter Property="Background" Value="#111111" />
             <Setter Property="BorderBrush" Value="#3A3A3A" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Padding" Value="10,4" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Template">
@@ -487,25 +487,25 @@
                         </StackPanel>
 
                         <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
                                 <DockPanel>
-                                    <TextBox x:Name="WindowWidthInput" Width="166" MinWidth="0" AutomationProperties.Name="Width" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <TextBox x:Name="WindowWidthInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Width" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Width" FontWeight="SemiBold" Foreground="#F2F2F2" />
                                         <TextBlock Text="640–7680 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
                                 <DockPanel>
-                                    <TextBox x:Name="WindowHeightInput" Width="166" MinWidth="0" AutomationProperties.Name="Height" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <TextBox x:Name="WindowHeightInput" Width="166" Height="42" MinWidth="0" AutomationProperties.Name="Height" MaxLength="4" Style="{StaticResource SettingsInputStyle}" TextChanged="WindowSize_TextChanged" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Height" FontWeight="SemiBold" Foreground="#F2F2F2" />
                                         <TextBlock Text="480–4320 px" Margin="0,3,0,0" Foreground="#A9A9A9" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
-                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,10" Margin="0,0,0,6">
+                            <Border Style="{StaticResource SettingsCardStyle}" Padding="16,6" Margin="0,0,0,4">
                                 <DockPanel>
                                     <ComboBox x:Name="DpiInput" Width="166" AutomationProperties.Name="Screen density" Style="{StaticResource SettingsComboStyle}" SelectionChanged="SettingOption_Changed" IsEditable="True" IsTextSearchEnabled="False" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel VerticalAlignment="Center">
