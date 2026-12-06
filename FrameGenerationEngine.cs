@@ -47,7 +47,7 @@ public sealed class FrameGenerationEngine : IDisposable
     public event EventHandler<FrameGenerationStats>? StatsUpdated;
 
     private static readonly string[] TargetProcNames =
-        ["AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator"];
+        ["GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator"];
 
     // ──────────────────────────────────────────────────────────────────────────
     // The embedded shader is compressed to keep the app resources compact.
