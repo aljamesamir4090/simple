@@ -1,3 +1,4 @@
+// Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;

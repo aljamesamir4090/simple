@@ -1,3 +1,4 @@
+// Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -8,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -33,6 +35,7 @@ public partial class MainWindow : Window
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
     private bool _benchmarkRunning;
+    private bool _pageTransitionRunning;
     private int _benchmarkRemainingSeconds;
     private readonly List<int> _benchmarkFpsSamples = [];
     private readonly List<double> _benchmarkCpuSamples = [];
@@ -1846,6 +1849,7 @@ public partial class MainWindow : Window
 
     private void SetSettingsCategory(string section)
     {
+        var sectionChanged = !string.Equals(_selectedSettingsSection, section, StringComparison.Ordinal);
         _selectedSettingsSection = section;
         GameSettingsPanel.Visibility = section == "Game" ? Visibility.Visible : Visibility.Collapsed;
         PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
@@ -1882,6 +1886,31 @@ public partial class MainWindow : Window
         if (SettingsContentScrollViewer is not null)
             Dispatcher.InvokeAsync(() => UpdateLinaEdgeFades(SettingsContentScrollViewer), DispatcherPriority.Loaded);
         BuildSettingsNavigation();
+        if (sectionChanged) AnimateSettingsContent();
+    }
+
+    private void AnimateSettingsContent()
+    {
+        if (!IsLoaded || SettingsContentStack is null) return;
+
+        var offset = SettingsContentStack.RenderTransform as TranslateTransform;
+        if (offset is null)
+        {
+            offset = new TranslateTransform();
+            SettingsContentStack.RenderTransform = offset;
+        }
+
+        SettingsContentStack.BeginAnimation(UIElement.OpacityProperty, null);
+        offset.BeginAnimation(TranslateTransform.YProperty, null);
+        SettingsContentStack.Opacity = 0;
+        offset.Y = 7;
+
+        var duration = TimeSpan.FromMilliseconds(170);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        SettingsContentStack.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, duration) { EasingFunction = easing });
+        offset.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(7, 0, duration) { EasingFunction = easing });
     }
 
     private void SettingOption_Changed(object sender, RoutedEventArgs e)
@@ -2346,8 +2375,7 @@ public partial class MainWindow : Window
     {
         HomeToolbarButton.Background = new SolidColorBrush(Color.FromRgb(27, 30, 36));
         SettingsToolbarButton.Background = Brushes.Transparent;
-        HomePage.Visibility = Visibility.Visible;
-        SettingsPage.Visibility = Visibility.Collapsed;
+        TransitionPage(HomePage, SettingsPage);
     }
 
     private async void HomeSettingsCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -2426,10 +2454,48 @@ public partial class MainWindow : Window
     {
         SettingsToolbarButton.Background = new SolidColorBrush(Color.FromRgb(27, 30, 36));
         HomeToolbarButton.Background = Brushes.Transparent;
-        HomePage.Visibility = Visibility.Collapsed;
-        SettingsPage.Visibility = Visibility.Visible;
+        TransitionPage(SettingsPage, HomePage);
         if (SettingsContentScrollViewer is not null)
             Dispatcher.InvokeAsync(() => UpdateLinaEdgeFades(SettingsContentScrollViewer), DispatcherPriority.Loaded);
+    }
+
+    private void TransitionPage(Grid incoming, Grid outgoing)
+    {
+        if (_pageTransitionRunning || incoming.Visibility == Visibility.Visible) return;
+        _pageTransitionRunning = true;
+
+        incoming.Visibility = Visibility.Visible;
+        incoming.IsHitTestVisible = true;
+        outgoing.IsHitTestVisible = false;
+        incoming.Opacity = 0;
+        outgoing.Opacity = 1;
+
+        var incomingOffset = new TranslateTransform(10, 0);
+        var outgoingOffset = new TranslateTransform();
+        incoming.RenderTransform = incomingOffset;
+        outgoing.RenderTransform = outgoingOffset;
+
+        var duration = TimeSpan.FromMilliseconds(190);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var fadeIn = new DoubleAnimation(0, 1, duration) { EasingFunction = easing };
+        fadeIn.Completed += (_, _) =>
+        {
+            outgoing.Visibility = Visibility.Collapsed;
+            outgoing.IsHitTestVisible = true;
+            outgoing.Opacity = 1;
+            incoming.Opacity = 1;
+            incomingOffset.X = 0;
+            outgoingOffset.X = 0;
+            _pageTransitionRunning = false;
+        };
+
+        incoming.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        outgoing.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, duration) { EasingFunction = easing });
+        incomingOffset.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(10, 0, duration) { EasingFunction = easing });
+        outgoingOffset.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(0, -5, duration) { EasingFunction = easing });
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

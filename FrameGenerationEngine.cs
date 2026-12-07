@@ -1,3 +1,4 @@
+// Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;

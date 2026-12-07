@@ -1,3 +1,4 @@
+// Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using Microsoft.Data.Sqlite;
 using System.Diagnostics;
 using System.IO;

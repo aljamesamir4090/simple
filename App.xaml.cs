@@ -1,3 +1,4 @@
+// Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.Threading;
 using System.Windows;
 
