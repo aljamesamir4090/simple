@@ -425,16 +425,34 @@ public partial class MainWindow : Window
 
         await Task.Run(() =>
         {
-            var processNames = new[]
+            var uiProcessNames = new[]
             {
-                "GameLoop", "GameLoopLauncher", "GameLoopEmulator",
-                "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
-                "AndroidRenderer", "aow_exe", "AppMarket", "Tenstore",
+                "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
+                "GameLoop", "GameLoopLauncher", "AppMarket", "Tenstore"
+            };
+            var engineProcessNames = new[]
+            {
+                "AndroidRenderer", "aow_exe", "AndrowsFG", "GameLoopAssistant", "GameLoopDldSvr",
                 "GLABoxHeadless", "GLABoxSVC"
             };
 
-            // 1. Ask GUI windows to close gracefully so Android disk & Configs.db flush cleanly
-            foreach (var name in processNames)
+            // 1. Drop GameLoop / VM processes to BelowNormal BEFORE teardown so Windows audio (audiodg.exe) never crackles
+            foreach (var name in uiProcessNames.Concat(engineProcessNames))
+            {
+                foreach (var proc in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        if (!proc.HasExited)
+                            proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+                    }
+                    catch { }
+                    finally { proc.Dispose(); }
+                }
+            }
+
+            // 2. Ask GUI windows to close gracefully first so GameLoop cleanly powers off Android VM, audio streams & data.vhd
+            foreach (var name in uiProcessNames)
             {
                 foreach (var proc in Process.GetProcessesByName(name))
                 {
@@ -448,24 +466,35 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 2. Wait up to 4 seconds for graceful exit
-            var deadline = Environment.TickCount64 + 4000;
+            // 3. Wait up to 6 seconds for graceful exit (let GLABoxHeadless release WASAPI audio & VBoxDrv cleanly)
+            var deadline = Environment.TickCount64 + 6000;
             while (Environment.TickCount64 < deadline && GameLoopSettingsBridge.IsGameLoopRunning(out _))
-                Thread.Sleep(200);
+                Thread.Sleep(250);
 
-            // 3. Clean up any lingering background helper processes
-            foreach (var name in processNames)
+            // 4. Gently clean up any lingering processes one-by-one with a brief stagger (prevents DPC audio crackle)
+            foreach (var name in uiProcessNames.Concat(engineProcessNames))
             {
-                foreach (var proc in Process.GetProcessesByName(name))
+                var procs = Process.GetProcessesByName(name);
+                if (procs.Length == 0) continue;
+
+                bool killedAny = false;
+                foreach (var proc in procs)
                 {
                     try
                     {
                         if (!proc.HasExited)
-                            proc.Kill(entireProcessTree: true);
+                        {
+                            proc.Kill(entireProcessTree: false);
+                            proc.WaitForExit(1000);
+                            killedAny = true;
+                        }
                     }
                     catch { }
                     finally { proc.Dispose(); }
                 }
+
+                if (killedAny)
+                    Thread.Sleep(180);
             }
         });
 
