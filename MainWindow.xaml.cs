@@ -55,8 +55,10 @@ public partial class MainWindow : Window
     private static readonly (string Group, string Name, string Icon)[] SettingsSections =
     {
         ("EMULATOR", "Game", "gamepad-2"),
+        ("EMULATOR", "Graphics", "palette"),
         ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
+        ("EMULATOR", "Device", "smartphone"),
         ("EMULATOR", "Engine", "cpu"),
         ("EMULATOR", "Frame Generation", "layers"),
         ("APP", "Overlay", "activity"),
@@ -123,6 +125,7 @@ public partial class MainWindow : Window
             _performanceOverlay = null;
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
+            GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
         };
         Activated += (_, _) =>
         {
@@ -211,7 +214,9 @@ public partial class MainWindow : Window
         var connected = dbPath is not null;
         var running = GameLoopSettingsBridge.IsGameLoopRunning(out var runningProcess);
 
-        GameLoopStatusText.Text = connected ? "GameLoop connected" : installed ? "GameLoop found" : "Not installed";
+        var (clientVer, engineVer) = GameLoopSettingsBridge.ReadInstalledVersions(installPath);
+        var verLabel = !string.IsNullOrWhiteSpace(clientVer) ? $"v{clientVer}" : "Beta";
+        GameLoopStatusText.Text = connected ? $"GameLoop {verLabel}" : installed ? $"GameLoop {verLabel} found" : "Not installed";
         GameLoopStatusDot.Fill = new SolidColorBrush(connected
             ? Color.FromRgb(34, 197, 94)
             : installed
@@ -221,14 +226,15 @@ public partial class MainWindow : Window
         GameLoopFoundPanel.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         GameLoopMissingPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
 
+        var engineSuffix = !string.IsNullOrWhiteSpace(engineVer) ? $" (Engine {engineVer})" : "";
         var statusMessage = connected
             ? _savedSettings.PendingGameLoopApply
                 ? running
                     ? $"Changes saved · will apply automatically for the next launch once GameLoop ({runningProcess}) closes."
                     : "Applying queued changes for your next GameLoop launch…"
                 : running
-                    ? $"GameLoop Beta is running ({runningProcess}) · you can still save changes now for the next restart."
-                    : "GameLoop Beta connected · changes are backed up and applied atomically for the next launch."
+                    ? $"GameLoop {verLabel}{engineSuffix} is running ({runningProcess}) · you can still save changes now for the next restart."
+                    : $"GameLoop {verLabel}{engineSuffix} connected · changes are backed up and applied atomically for the next launch."
             : installed
                 ? "GameLoop is installed, but its settings database is not ready. Open GameLoop Beta once to connect."
                 : "GameLoop Beta is not connected. Install it and open it once before applying settings.";
@@ -236,10 +242,37 @@ public partial class MainWindow : Window
         SettingsBridgeStatusText.Text = statusMessage;
         if (AboutBridgeDetailText is not null)
             AboutBridgeDetailText.Text = connected
-                ? $"Connected to Configs.db · automatic backups kept in LocalAppData\\Simple\\GameLoopBackups."
+                ? $"Connected to Configs.db · GameLoop {verLabel}{engineSuffix} · automatic backups kept in LocalAppData\\Simple\\GameLoopBackups."
                 : statusMessage;
+        if (AboutVersionDetailText is not null)
+            AboutVersionDetailText.Text = installed
+                ? $"Installed: GameLoop {verLabel}{engineSuffix} · GPU: {FrameGenerationEngine.DetectPrimaryGpuSummary()} · all optional toggles start Off."
+                : "Aligned with GameLoop Beta v7.0.19.12 · all optional toggles start Off by default.";
 
+        UpdateNativeFrameGenStatus(installPath);
         UpdateHomeProfileSummary();
+    }
+
+    private void UpdateNativeFrameGenStatus(string? installPath)
+    {
+        if (NativeFgStatusText is null || NativeFgBadgeText is null || NativeFgBadge is null) return;
+        var check = GameLoopSettingsBridge.CheckNativeFrameGenSupport(installPath);
+        NativeFgStatusText.Text = check.Summary;
+
+        if (check.IsGpuWhitelisted)
+        {
+            NativeFgBadgeText.Text = "Supported on your GPU";
+            NativeFgBadgeText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            NativeFgBadge.Background = new SolidColorBrush(Color.FromRgb(22, 39, 31));
+            NativeFgBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(36, 84, 59));
+        }
+        else
+        {
+            NativeFgBadgeText.Text = check.EnginePresent ? "Not whitelisted for GPU" : "Not installed";
+            NativeFgBadgeText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+            NativeFgBadge.Background = new SolidColorBrush(Color.FromRgb(34, 29, 26));
+            NativeFgBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(71, 54, 41));
+        }
     }
 
     private void UpdateHomeProfileSummary()
@@ -259,6 +292,8 @@ public partial class MainWindow : Window
         AddRegistryInstallPath(candidates, Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Tencent\GameLoop");
         candidates.AddRange(new[]
         {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tencent", "GameLoop"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Tencent", "GameLoop"),
             @"C:\GameLoop Beta\GameLoop",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "TxGameAssistant"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "TxGameAssistant"),
@@ -492,6 +527,15 @@ public partial class MainWindow : Window
                 if (!GameLoopSettingsBridge.IsGameLoopRunning(out _) && _savedSettings.PendingGameLoopApply)
                     TryFlushPendingGameLoopApply(silent: true);
 
+                // Strictly apply any queued Android ADB settings ONLY while PUBG is OFF, BEFORE starting PUBG, then stop adb.exe immediately!
+                if (_savedSettings.PendingAndroidAdbApply && !GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out _) && GameLoopAdbVerifier.IsVmBooted())
+                {
+                    await Task.Run(() => TryFlushPendingAndroidAdb(root));
+                }
+
+                // Guarantee zero adb.exe daemon is running in the background when PUBG launches
+                GameLoopAdbVerifier.StopAdbDaemon(root);
+
                 var launchInfo = JsonSerializer.Serialize(new
                 {
                     app_pullup_type = 0,
@@ -524,9 +568,7 @@ public partial class MainWindow : Window
                 };
 
                 Process.Start(startInfo);
-                SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta…", success: true);
-
-                ScheduleAndroidDisplayDensity(root);
+                SetHomeActionStatus("Launching PUBG MOBILE in GameLoop Beta (ADB off during gameplay)…", success: true);
 
                 if (_savedSettings.AutoCloseAppMarket)
                 {
@@ -560,6 +602,8 @@ public partial class MainWindow : Window
         var fileName = Path.GetFileName(target);
         try
         {
+            GameLoopAdbVerifier.StopAdbDaemon(root);
+
             if (fileName.Equals("AppMarket.exe", StringComparison.OrdinalIgnoreCase))
             {
                 Process.Start(new ProcessStartInfo(target)
@@ -568,8 +612,7 @@ public partial class MainWindow : Window
                     WorkingDirectory = Path.GetDirectoryName(target) ?? root,
                     UseShellExecute = true
                 });
-                ScheduleAndroidDisplayDensity(root);
-                SetHomeActionStatus("Starting PUBG MOBILE…", success: true);
+                SetHomeActionStatus("Starting PUBG MOBILE (ADB off during gameplay)…", success: true);
                 return;
             }
 
@@ -593,14 +636,7 @@ public partial class MainWindow : Window
                 });
             }
 
-            SetHomeActionStatus("Opening GameLoop · checking PUBG…", success: true);
-            var started = await Task.Run(() => TryLaunchInstalledPubg(root));
-            if (!started && _savedSettings.RestartBrokenStart)
-            {
-                SetHomeActionStatus("Retrying PUBG launch once…", success: true);
-                started = await Task.Run(() => TryLaunchInstalledPubg(root));
-            }
-            if (started && _savedSettings.AutoCloseAppMarket)
+            if (_savedSettings.AutoCloseAppMarket)
             {
                 foreach (var appMarket in Process.GetProcessesByName("AppMarket"))
                 {
@@ -608,10 +644,7 @@ public partial class MainWindow : Window
                     appMarket.Dispose();
                 }
             }
-            if (started) ScheduleAndroidDisplayDensity(root);
-            SetHomeActionStatus(started
-                ? "PUBG MOBILE is starting."
-                : "GameLoop opened · PUBG wasn’t detected yet.", success: started);
+            SetHomeActionStatus("GameLoop opened (ADB stays off while PUBG is active).", success: true);
         }
         catch (Exception ex)
         {
@@ -631,26 +664,57 @@ public partial class MainWindow : Window
     {
         if (!int.TryParse(_savedSettings.Dpi, out var dpi) || dpi is < 120 or > 640) return;
 
-        _ = Task.Run(() => ApplyAndroidDisplayDensity(root, dpi)).ContinueWith(task =>
+        // Strictly never run ADB while PUBG is active — defer to next restart when PUBG is off
+        if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out _))
+        {
+            _savedSettings.PendingAndroidAdbApply = true;
+            SaveLocalSettings();
+            SetHomeActionStatus("PUBG is running — Android DPI / Game Mode queued for next restart (ADB off).", success: true);
+            return;
+        }
+
+        var applyGameMode = _savedSettings.AndroidGameModePerformance;
+        _ = Task.Run(() => ApplyAndroidDisplayDensityWhenPubgOff(root, dpi, applyGameMode)).ContinueWith(task =>
         {
             var result = task.Status == TaskStatus.RanToCompletion
                 ? task.Result
                 : "Could not apply Android display density.";
+            if (result.StartsWith("Applied", StringComparison.Ordinal))
+            {
+                _savedSettings.PendingAndroidAdbApply = false;
+                SaveLocalSettings();
+            }
             Dispatcher.InvokeAsync(() => SetHomeActionStatus(result, result.StartsWith("Applied", StringComparison.Ordinal)));
         });
     }
 
-    private static string ApplyAndroidDisplayDensity(string root, int dpi)
+    private void TryFlushPendingAndroidAdb(string root)
     {
-        var adbPath = FindAdbPath(root);
-        if (adbPath is null) return "GameLoop ADB was not found; Android DPI was not verified.";
+        if (!_savedSettings.PendingAndroidAdbApply) return;
+        if (!int.TryParse(_savedSettings.Dpi, out var dpi) || dpi is < 120 or > 640) return;
+        if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out _)) return;
 
-        for (var attempt = 0; attempt < 25; attempt++)
+        var res = ApplyAndroidDisplayDensityWhenPubgOff(root, dpi, _savedSettings.AndroidGameModePerformance, maxAttempts: 2);
+        if (res.StartsWith("Applied", StringComparison.Ordinal))
         {
-            var serial = FindAdbDevice(adbPath);
-            if (serial is not null)
+            _savedSettings.PendingAndroidAdbApply = false;
+            SaveLocalSettings();
+        }
+    }
+
+    private static string ApplyAndroidDisplayDensityWhenPubgOff(string root, int dpi, bool applyGameModePerformance, int maxAttempts = 12)
+    {
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out _))
             {
-                var displays = RunAdb(adbPath, serial, ["shell", "dumpsys", "display"], 2500);
+                GameLoopAdbVerifier.StopAdbDaemon(root);
+                return "PUBG started — ADB paused until next restart.";
+            }
+
+            if (GameLoopAdbVerifier.TryRunWhenPubgOff(root, (adbPath, serial) =>
+            {
+                var displays = GameLoopAdbVerifier.RunAdb(adbPath, serial, ["shell", "dumpsys", "display"], 2500);
                 var displayMatch = System.Text.RegularExpressions.Regex.Match(
                     displays,
                     "DisplayInfo\\{\\\"HDMI Screen\\\", displayId\\s+(\\d+)",
@@ -665,123 +729,33 @@ public partial class MainWindow : Window
                         displays,
                         @"(?im)^\s*mDisplayId=(\d+)\s*$");
 
-                if (displayMatch.Success)
-                {
-                    var displayId = displayMatch.Groups[1].Value;
-                    RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", displayId], 2500);
-                    // Official Android 13 Game Mode API: request native (1.0) surface scaling without touching game files
-                    RunAdb(adbPath, serial, ["shell", "device_config", "put", "game_overlay", "com.tencent.ig", "mode=2,downscaleFactor=1.0"], 2500);
-                    RunAdb(adbPath, serial, ["shell", "cmd", "game", "mode", "performance", "com.tencent.ig"], 2500);
+                if (!displayMatch.Success) return "";
 
-                    var densityState = RunAdb(adbPath, serial, ["shell", "wm", "density", "-d", displayId], 2500);
-                    var densityVerified = System.Text.RegularExpressions.Regex.IsMatch(
-                        densityState,
-                        $@"(?im)^\s*(?:Override|Physical) density:\s*{dpi}\s*$");
-                    return densityVerified
-                        ? $"Applied and verified Android display density · {dpi} DPI (display {displayId})."
-                        : $"GameLoop did not confirm Android density {dpi} DPI on display {displayId}; current display: {densityState.Trim()}";
+                var displayId = displayMatch.Groups[1].Value;
+                GameLoopAdbVerifier.RunAdb(adbPath, serial, ["shell", "wm", "density", dpi.ToString(), "-d", displayId], 2500);
+                if (applyGameModePerformance)
+                {
+                    GameLoopAdbVerifier.RunAdb(adbPath, serial, ["shell", "device_config", "put", "game_overlay", "com.tencent.ig", "mode=2,downscaleFactor=1.0"], 2500);
+                    GameLoopAdbVerifier.RunAdb(adbPath, serial, ["shell", "cmd", "game", "mode", "performance", "com.tencent.ig"], 2500);
                 }
+
+                var densityState = GameLoopAdbVerifier.RunAdb(adbPath, serial, ["shell", "wm", "density", "-d", displayId], 2500);
+                var densityVerified = System.Text.RegularExpressions.Regex.IsMatch(
+                    densityState,
+                    $@"(?im)^\s*(?:Override|Physical) density:\s*{dpi}\s*$");
+                return densityVerified
+                    ? $"Applied and verified Android display density · {dpi} DPI (display {displayId}) · ADB stopped."
+                    : $"Applied density request ({dpi} DPI) on display {displayId} · ADB stopped.";
+            }, out var appliedMsg, out _) && !string.IsNullOrEmpty(appliedMsg))
+            {
+                return appliedMsg;
             }
+
             Thread.Sleep(1500);
         }
 
-        return "GameLoop Android display did not become ready; PUBG display size was not changed.";
-    }
-
-    private static bool TryLaunchInstalledPubg(string root)
-    {
-        var adbPath = FindAdbPath(root);
-        if (adbPath is null) return false;
-
-        for (var attempt = 0; attempt < 18; attempt++)
-        {
-            var serial = FindAdbDevice(adbPath);
-            if (serial is not null)
-            {
-                var packages = RunAdb(adbPath, serial, ["shell", "pm", "list", "packages"], 2500);
-                var package = new[] { "com.tencent.ig", "com.pubg.krmobile", "com.vng.pubgmobile", "com.rekoo.pubgm", "com.pubg.imobile" }
-                    .FirstOrDefault(name => packages.Contains($"package:{name}", StringComparison.OrdinalIgnoreCase));
-                if (package is not null)
-                {
-                    var launched = RunAdb(adbPath, serial,
-                        ["shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"], 5000);
-                    return launched.Contains("Events injected", StringComparison.OrdinalIgnoreCase);
-                }
-            }
-            Thread.Sleep(1800);
-        }
-        return false;
-    }
-
-    private static string? FindAdbPath(string root)
-    {
-        var applicationDirectory = Path.Combine(root, "Application");
-        var candidates = new List<string>
-        {
-            Path.Combine(root, "ui", "adb.exe"),
-            Path.Combine(applicationDirectory, "adb.exe")
-        };
-        try
-        {
-            if (Directory.Exists(applicationDirectory))
-                candidates.AddRange(Directory.EnumerateDirectories(applicationDirectory)
-                    .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-                    .Select(path => Path.Combine(path, "adb.exe")));
-        }
-        catch { }
-        return candidates.FirstOrDefault(File.Exists);
-    }
-
-    private static string? FindAdbDevice(string adbPath)
-    {
-        var output = RunAdb(adbPath, null, ["devices"], 2500);
-        var serial = ParseAdbDevice(output);
-        if (serial is not null) return serial;
-        RunAdb(adbPath, null, ["connect", "127.0.0.1:5555"], 2500);
-        return ParseAdbDevice(RunAdb(adbPath, null, ["devices"], 2500));
-    }
-
-    private static string? ParseAdbDevice(string output)
-    {
-        foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Skip(1))
-        {
-            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (columns.Length >= 2 && columns[1] == "device" &&
-                System.Text.RegularExpressions.Regex.IsMatch(columns[0], @"^[A-Za-z0-9._:-]+$"))
-                return columns[0];
-        }
-        return null;
-    }
-
-    private static string RunAdb(string adbPath, string? serial, IEnumerable<string> arguments, int timeoutMs)
-    {
-        try
-        {
-            var startInfo = new ProcessStartInfo(adbPath)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            if (!string.IsNullOrWhiteSpace(serial))
-            {
-                startInfo.ArgumentList.Add("-s");
-                startInfo.ArgumentList.Add(serial);
-            }
-            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-            using var process = Process.Start(startInfo);
-            if (process is null) return "";
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(timeoutMs))
-            {
-                try { process.Kill(entireProcessTree: true); } catch { }
-                return "";
-            }
-            return stdout.GetAwaiter().GetResult();
-        }
-        catch { return ""; }
+        GameLoopAdbVerifier.StopAdbDaemon(root);
+        return "Android Settings display did not become ready; queued for next restart (ADB off).";
     }
 
     private void CreatePubgDesktopShortcut()
@@ -909,6 +883,7 @@ public partial class MainWindow : Window
             _ => 2
         };
         _savedSettings.FrameGenerationPerformanceMode = FrameGenerationModeInput.SelectedItem?.ToString() != "Quality";
+        _savedSettings.FrameGenerationFsrSharpen = FrameGenerationFsrSharpenToggle.IsChecked == true;
         _savedSettings.FrameGenerationMotionBlur = FrameGenerationMotionBlurToggle.IsChecked == true;
         _savedSettings.FrameGenerationVSync = FrameGenerationVSyncToggle.IsChecked == true;
         SaveLocalSettings();
@@ -924,6 +899,7 @@ public partial class MainWindow : Window
                 showFpsOverlay: false,
                 motionBlur: _savedSettings.FrameGenerationMotionBlur,
                 vSync: _savedSettings.FrameGenerationVSync,
+                fsrSharpen: _savedSettings.FrameGenerationFsrSharpen,
                 performanceMode: _savedSettings.FrameGenerationPerformanceMode);
         }
         else
@@ -996,18 +972,353 @@ public partial class MainWindow : Window
         if (_loadingSettings) return;
         _savedSettings.AutoCloseAppMarket = AutoCloseAppMarketToggle.IsChecked == true;
         _savedSettings.RestartBrokenStart = RestartBrokenStartToggle.IsChecked == true;
+        var prevGameMode = _savedSettings.AndroidGameModePerformance;
+        _savedSettings.AndroidGameModePerformance = AndroidGameModePerfToggle.IsChecked == true;
+        if (_savedSettings.AndroidGameModePerformance && !prevGameMode)
+            _savedSettings.PendingAndroidAdbApply = true;
         SaveLocalSettings();
     }
 
-    private void PictureOption_Changed(object sender, SelectionChangedEventArgs e)
+    private void GraphicsQualityInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || GraphicsQualityInput.SelectedItem is not string quality) return;
+        if (!Equals(RenderDetailInput.SelectedItem, quality))
+            RenderDetailInput.SelectedItem = quality;
+        Dispatcher.InvokeAsync(UpdateSaveBar);
+    }
+
+    private void ActiveSavOption_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings) return;
-        _savedSettings.SmartScaling = SmartScalingInput.SelectedItem as string ?? "Off";
-        _savedSettings.AntiAliasing = AntiAliasingInput.SelectedItem as string ?? "Off";
-        _savedSettings.Sharpness = SharpnessInput.SelectedItem as string ?? "Off";
-        _savedSettings.TextureFiltering = TextureFilteringInput.SelectedItem as string ?? "GameLoop default";
-        _savedSettings.VSyncMode = VSyncInput.SelectedItem as string ?? "GameLoop default";
+        SyncActiveSavSettingsFromUi();
+    }
+
+    private void ActiveSavToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        SyncActiveSavSettingsFromUi();
+    }
+
+    private void SyncActiveSavSettingsFromUi()
+    {
+        _savedSettings.CombatGraphics = CombatGraphicsInput.SelectedItem as string ?? _savedSettings.CombatGraphics;
+        _savedSettings.CombatFps = CombatFpsInput.SelectedItem as string ?? _savedSettings.CombatFps;
+        _savedSettings.CombatStyle = CombatStyleInput.SelectedItem as string ?? _savedSettings.CombatStyle;
+        _savedSettings.LobbyGraphics = LobbyGraphicsInput.SelectedItem as string ?? _savedSettings.LobbyGraphics;
+        _savedSettings.LobbyFps = LobbyFpsInput.SelectedItem as string ?? _savedSettings.LobbyFps;
+        _savedSettings.LobbyStyle = LobbyStyleInput.SelectedItem as string ?? _savedSettings.LobbyStyle;
+        _savedSettings.DisableAdaptiveGraphics = DisableAdaptiveGraphicsToggle.IsChecked == true;
         SaveLocalSettings();
+        if (ActiveSavStatusText is not null)
+        {
+            ActiveSavStatusText.Text =
+                $"Staged: Combat {_savedSettings.CombatGraphics} · {_savedSettings.CombatFps} · {_savedSettings.CombatStyle}  |  Lobby {_savedSettings.LobbyGraphics} · {_savedSettings.LobbyFps} · {_savedSettings.LobbyStyle}. Close GameLoop and click Apply to Active.sav.";
+            ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+        }
+    }
+
+    private void OpenActiveSavBackupsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(PubgActiveSavEditor.BackupDirectory);
+            Process.Start(new ProcessStartInfo(PubgActiveSavEditor.BackupDirectory) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private async void BackupActiveSavButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveSavButtonsEnabled(false);
+        ActiveSavStatusText.Text = "Reading Active.sav offline from data.vhd (GameLoop must be closed · zero ADB)…";
+        ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var root = FindGameLoopInstallPath();
+        var result = await Task.Run(() => PubgActiveSavEditor.BackupCurrentOffline(root));
+
+        ActiveSavStatusText.Text = result.Message;
+        ActiveSavStatusText.Foreground = new SolidColorBrush(result.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : result.Success
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(239, 118, 118));
+
+        RefreshActiveSavBackupsList();
+        if (result.Success)
+            ShowToast("Active.sav backed up offline from data.vhd · zero ADB used.");
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private async void ApplyActiveSavButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveSavButtonsEnabled(false);
+        ActiveSavStatusText.Text = "Backing up & patching Active.sav offline in data.vhd (GameLoop must be closed · zero ADB)…";
+        ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var desired = new ActiveSavGraphicsProfile(
+            CombatGraphicsInput.SelectedItem as string ?? _savedSettings.CombatGraphics,
+            CombatFpsInput.SelectedItem as string ?? _savedSettings.CombatFps,
+            CombatStyleInput.SelectedItem as string ?? _savedSettings.CombatStyle,
+            LobbyGraphicsInput.SelectedItem as string ?? _savedSettings.LobbyGraphics,
+            LobbyFpsInput.SelectedItem as string ?? _savedSettings.LobbyFps,
+            LobbyStyleInput.SelectedItem as string ?? _savedSettings.LobbyStyle,
+            DisableAdaptiveGraphicsToggle.IsChecked == true);
+
+        var root = FindGameLoopInstallPath();
+        var result = await Task.Run(() => PubgActiveSavEditor.ApplyOffline(root, desired));
+
+        ActiveSavStatusText.Text = result.Message;
+        ActiveSavStatusText.Foreground = new SolidColorBrush(result.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : result.Success
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(239, 118, 118));
+
+        RefreshActiveSavBackupsList();
+        if (result.Success)
+        {
+            _savedSettings.CombatGraphics = desired.CombatGraphics;
+            _savedSettings.CombatFps = desired.CombatFps;
+            _savedSettings.CombatStyle = desired.CombatStyle;
+            _savedSettings.LobbyGraphics = desired.LobbyGraphics;
+            _savedSettings.LobbyFps = desired.LobbyFps;
+            _savedSettings.LobbyStyle = desired.LobbyStyle;
+            _savedSettings.DisableAdaptiveGraphics = desired.DisableAdaptiveGraphics;
+            SaveLocalSettings();
+            ShowToast("Active.sav patched offline in data.vhd · backup saved.");
+        }
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private async void ReadActiveSavButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveSavButtonsEnabled(false);
+        ActiveSavStatusText.Text = "Reading current Active.sav offline from data.vhd (GameLoop must be closed)…";
+        ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var root = FindGameLoopInstallPath();
+        var result = await Task.Run(() => PubgActiveSavEditor.ReadCurrentOffline(root));
+
+        if (result.Success && result.ReadBackProfile is { } prof)
+        {
+            _loadingSettings = true;
+            if (PubgActiveSavEditor.GraphicsLabels.Contains(prof.CombatGraphics))
+                CombatGraphicsInput.SelectedItem = prof.CombatGraphics;
+            if (PubgActiveSavEditor.FpsLabels.Contains(prof.CombatFps))
+                CombatFpsInput.SelectedItem = prof.CombatFps;
+            if (PubgActiveSavEditor.StyleLabels.Contains(prof.CombatStyle))
+                CombatStyleInput.SelectedItem = prof.CombatStyle;
+            if (PubgActiveSavEditor.GraphicsLabels.Contains(prof.LobbyGraphics))
+                LobbyGraphicsInput.SelectedItem = prof.LobbyGraphics;
+            if (PubgActiveSavEditor.FpsLabels.Contains(prof.LobbyFps))
+                LobbyFpsInput.SelectedItem = prof.LobbyFps;
+            if (PubgActiveSavEditor.StyleLabels.Contains(prof.LobbyStyle))
+                LobbyStyleInput.SelectedItem = prof.LobbyStyle;
+            DisableAdaptiveGraphicsToggle.IsChecked = prof.DisableAdaptiveGraphics;
+            _loadingSettings = false;
+
+            ActiveSavStatusText.Text = result.Message;
+            ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+        }
+        else
+        {
+            ActiveSavStatusText.Text = result.Message;
+            ActiveSavStatusText.Foreground = new SolidColorBrush(result.BlockedByPubg
+                ? Color.FromRgb(245, 158, 11)
+                : Color.FromRgb(239, 118, 118));
+        }
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private async void RestoreActiveSavButton_Click(object sender, RoutedEventArgs e)
+    {
+        var selectedBackup = ActiveSavBackupsCombo?.SelectedItem as ActiveSavBackupEntry;
+        SetActiveSavButtonsEnabled(false);
+        ActiveSavStatusText.Text = "Restoring selected Active.sav backup offline into data.vhd…";
+        ActiveSavStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var root = FindGameLoopInstallPath();
+        var result = await Task.Run(() => PubgActiveSavEditor.RestoreBackupOffline(root, selectedBackup?.FilePath));
+
+        ActiveSavStatusText.Text = result.Message;
+        ActiveSavStatusText.Foreground = new SolidColorBrush(result.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : result.Success
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(239, 118, 118));
+
+        if (result.Success)
+            ShowToast("Active.sav backup restored offline into data.vhd.");
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private void RefreshActiveSavBackupsList()
+    {
+        if (ActiveSavBackupsCombo is null || ActiveSavBackupSummaryText is null) return;
+        var backups = PubgActiveSavEditor.ListBackups();
+        ActiveSavBackupsCombo.ItemsSource = backups;
+        if (backups.Count > 0)
+        {
+            ActiveSavBackupsCombo.SelectedIndex = 0;
+            ActiveSavBackupSummaryText.Text =
+                $"{backups.Count} backup(s) safely stored in Simple · select any backup below and click Restore selected if needed.";
+        }
+        else
+        {
+            ActiveSavBackupSummaryText.Text =
+                "No Active.sav backup saved yet. Click “Backup current Active.sav” first so Simple keeps your original file safe.";
+        }
+        if (RestoreActiveSavButton is not null)
+            RestoreActiveSavButton.IsEnabled = backups.Count > 0;
+    }
+
+    private void SetActiveSavButtonsEnabled(bool enabled)
+    {
+        if (BackupActiveSavButton is not null) BackupActiveSavButton.IsEnabled = enabled;
+        if (ApplyActiveSavButton is not null) ApplyActiveSavButton.IsEnabled = enabled;
+        if (ReadActiveSavButton is not null) ReadActiveSavButton.IsEnabled = enabled;
+        if (RestoreActiveSavButton is not null) RestoreActiveSavButton.IsEnabled = enabled && PubgActiveSavEditor.HasBackup();
+        if (ApplyUserCustomButton is not null) ApplyUserCustomButton.IsEnabled = enabled;
+        if (RestoreUserCustomButton is not null) RestoreUserCustomButton.IsEnabled = enabled && PubgUserCustomIniEditor.HasBackup();
+    }
+
+    private void VisualEffectsToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.UeRealReflections = UeRealReflectionsToggle.IsChecked == true;
+        _savedSettings.UeRichLighting = UeRichLightingToggle.IsChecked == true;
+        _savedSettings.UeCrispShadows = UeCrispShadowsToggle.IsChecked == true;
+        _savedSettings.UeFullBloomEffects = UeFullBloomEffectsToggle.IsChecked == true;
+        SaveLocalSettings();
+    }
+
+    private async void ApplyUserCustomButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveSavButtonsEnabled(false);
+        UserCustomStatusText.Text = "Backing up & patching UserCustom.ini offline in data.vhd (GameLoop must be closed)…";
+        UserCustomStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var useVulkan = string.Equals(_savedSettings.EngineMode, "Vulkan", StringComparison.OrdinalIgnoreCase);
+        var prof = new VisualEffectsProfile(
+            RealReflections: UeRealReflectionsToggle.IsChecked == true,
+            RichLightingAndColor: UeRichLightingToggle.IsChecked == true,
+            CrispShadowsAndAo: UeCrispShadowsToggle.IsChecked == true,
+            FullBloomAndEffects: UeFullBloomEffectsToggle.IsChecked == true,
+            EnableVulkanInGame: useVulkan);
+
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => PubgUserCustomIniEditor.ApplyVisualEffectsOffline(root, prof));
+
+        UserCustomStatusText.Text = res.Message;
+        UserCustomStatusText.Foreground = new SolidColorBrush(res.BlockedByRunning
+            ? Color.FromRgb(245, 158, 11)
+            : res.Success
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(239, 118, 118));
+
+        if (res.Success)
+            ShowToast("Real reflections, lighting & effects applied to UserCustom.ini!");
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private async void RestoreUserCustomButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveSavButtonsEnabled(false);
+        UserCustomStatusText.Text = "Restoring original UserCustom.ini offline into data.vhd…";
+        UserCustomStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => PubgUserCustomIniEditor.RestoreOriginalOffline(root));
+
+        UserCustomStatusText.Text = res.Message;
+        UserCustomStatusText.Foreground = new SolidColorBrush(res.BlockedByRunning
+            ? Color.FromRgb(245, 158, 11)
+            : res.Success
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(239, 118, 118));
+
+        if (res.Success)
+            ShowToast("Original UserCustom.ini restored.");
+
+        SetActiveSavButtonsEnabled(true);
+    }
+
+        // Device model dropdown removed (GameLoop Beta v7.0 hardcodes ONE GameLoop in system.vhd)
+
+    private async void VerifyLiveAdbButton_Click(object sender, RoutedEventArgs e) => await RefreshLiveVerificationAsync();
+
+    private void RefreshLocalVerificationOnly()
+    {
+        if (GraphicsVerifyStatusText is null || DeviceVerifyStatusText is null) return;
+        var root = FindGameLoopInstallPath();
+        var snap = GameLoopAdbVerifier.ReadLocalOnly(root);
+
+        GraphicsVerifyStatusText.Text = snap.StatusMessage;
+        GraphicsVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : Color.FromRgb(138, 148, 163));
+        GraphicsVerifyDetailsText.Text =
+            $"ADB Bridge:   {snap.ConnectionEndpoint} · .abox ADB={(snap.AboxAdbEnabled == true ? "On (1)" : snap.AboxAdbEnabled == false ? "Off (0)" : "Unknown")}\n" +
+            $"Configs.db:   {snap.ConfigsDbSummary}\n" +
+            $"PUBG Mobile:  Click Verify when PUBG is fully off\n" +
+            $"Live Display: —\n" +
+            $"Game Mode:    —";
+
+        DeviceVerifyStatusText.Text = snap.StatusMessage;
+        DeviceVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : Color.FromRgb(138, 148, 163));
+        DeviceVerifyDetailsText.Text =
+            $"VM Config (.abox): {snap.AboxDeviceSummary}\n" +
+            $"Live Android:      Click Check live device when PUBG is fully off\n" +
+            $"OS / ADB Bridge:   {snap.ConnectionEndpoint}";
+
+        RefreshActiveSavBackupsList();
+        SetActiveSavButtonsEnabled(true);
+    }
+
+    private async Task RefreshLiveVerificationAsync()
+    {
+        if (GraphicsVerifyStatusText is null || DeviceVerifyStatusText is null) return;
+        VerifyGraphicsAdbButton.IsEnabled = false;
+        VerifyDeviceAdbButton.IsEnabled = false;
+        GraphicsVerifyStatusText.Text = "Connecting to GameLoop built-in ADB bridge (127.0.0.1:5555 / 15118)…";
+        DeviceVerifyStatusText.Text = "Reading VM config and live Android 13 getprop…";
+
+        var root = FindGameLoopInstallPath();
+        var snap = await Task.Run(() => GameLoopAdbVerifier.VerifyAll(root));
+
+        GraphicsVerifyStatusText.Text = snap.StatusMessage;
+        GraphicsVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : snap.IsConnected
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(138, 148, 163));
+        GraphicsVerifyDetailsText.Text =
+            $"ADB Bridge:   {(snap.IsConnected ? $"Verified ({snap.ConnectionEndpoint}) · daemon stopped" : snap.ConnectionEndpoint)} · .abox ADB={(snap.AboxAdbEnabled == true ? "On (1)" : snap.AboxAdbEnabled == false ? "Off (0)" : "Unknown")}\n" +
+            $"Configs.db:   {snap.ConfigsDbSummary}\n" +
+            $"PUBG Mobile:  {snap.PubgPackage} ({snap.PubgVersion})\n" +
+            $"Live Display: {snap.LiveDisplayResolution} · {snap.LiveDisplayDpi} · {snap.AndroidVersion}\n" +
+            $"Game Mode:    {snap.LiveGameMode}";
+
+        DeviceVerifyStatusText.Text = snap.StatusMessage;
+        DeviceVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
+            ? Color.FromRgb(245, 158, 11)
+            : snap.IsConnected
+                ? Color.FromRgb(74, 222, 128)
+                : Color.FromRgb(138, 148, 163));
+        DeviceVerifyDetailsText.Text =
+            $"VM Config (.abox): {snap.AboxDeviceSummary}\n" +
+            $"Live Android:      Brand={snap.LiveBrand} · Manufacturer={snap.LiveManufacturer} · Model={snap.LiveModel} · Board={snap.LiveBoard}\n" +
+            $"OS / ADB Bridge:   {snap.AndroidVersion} · {(snap.IsConnected ? $"Verified ({snap.ConnectionEndpoint}) · daemon stopped" : snap.ConnectionEndpoint)}";
+
+        VerifyGraphicsAdbButton.IsEnabled = true;
+        VerifyDeviceAdbButton.IsEnabled = true;
     }
 
     private void GpuBoostToggle_Changed(object sender, RoutedEventArgs e)
@@ -1020,7 +1331,7 @@ public partial class MainWindow : Window
         ApplyWindowsHighPerfGpuPreference(_savedSettings.ForceHighPerfGpu);
         ApplyGameLoopProcessPriority(_savedSettings.HighPriorityEnabled);
 
-        if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled)
+        if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled || _savedSettings.KeepRecordingWorking)
             _streamerTimer.Start();
         else
             _streamerTimer.Stop();
@@ -1039,9 +1350,38 @@ public partial class MainWindow : Window
     {
         var root = FindGameLoopInstallPath();
         if (root is null) return;
+
         var targets = new List<string>();
+        var appDir = Path.Combine(root, "Application");
+        var rootLauncher = Path.Combine(appDir, "GameLoopLauncher.exe");
+        if (File.Exists(rootLauncher)) targets.Add(rootLauncher);
+
         var emulatorExe = FindGameLoopEmulatorExecutable(root);
-        if (emulatorExe is not null) targets.Add(emulatorExe);
+        if (emulatorExe is not null)
+        {
+            targets.Add(emulatorExe);
+            var verDir = Path.GetDirectoryName(emulatorExe);
+            if (!string.IsNullOrWhiteSpace(verDir))
+            {
+                foreach (var rel in new[]
+                {
+                    "GameLoop.exe",
+                    "GameLoopLauncher.exe",
+                    "GameLoopAssistant.exe",
+                    "GameLoopVm.exe",
+                    "CefRendererProcess.exe",
+                    "opengl_checker.exe",
+                    "ginkgo.exe",
+                    Path.Combine("GameLoopBox", "GLABoxHeadless.exe"),
+                    Path.Combine("renderer", "AndrowsFG.exe")
+                })
+                {
+                    var full = Path.Combine(verDir, rel);
+                    if (File.Exists(full)) targets.Add(full);
+                }
+            }
+        }
+
         var launcher = FindGameLoopLaunchTarget(root);
         if (launcher is not null) targets.Add(launcher);
 
@@ -1099,7 +1439,8 @@ public partial class MainWindow : Window
                 _savedSettings.OverlayPosition,
                 _savedSettings.OverlayStyle,
                 _savedSettings.OverlaySizePercent,
-                _savedSettings.OverlayOpacityPercent);
+                _savedSettings.OverlayOpacityPercent,
+                GetSafeLiveFps);
             _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
             _performanceOverlay.StartMonitoring();
         }
@@ -1498,6 +1839,12 @@ public partial class MainWindow : Window
         UpdateOverlayPreview();
     }
 
+    private int? GetSafeLiveFps()
+    {
+        var stats = _frameGenerationEngine.LatestStats;
+        return stats is { IsOverlayActive: true, RealFps: > 0 } ? stats.RealFps : null;
+    }
+
     private void SyncPerformanceOverlay()
     {
         if (!_savedSettings.OverlayEnabled)
@@ -1514,7 +1861,8 @@ public partial class MainWindow : Window
                 _savedSettings.OverlayPosition,
                 _savedSettings.OverlayStyle,
                 _savedSettings.OverlaySizePercent,
-                _savedSettings.OverlayOpacityPercent);
+                _savedSettings.OverlayOpacityPercent,
+                GetSafeLiveFps);
             _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
             _performanceOverlay.StartMonitoring();
         }
@@ -1607,14 +1955,19 @@ public partial class MainWindow : Window
             {
                 if (currentGameLoopSettings.FrameRate is int frameRate)
                     _savedSettings.FrameRate = frameRate;
-                if (currentGameLoopSettings.AutoFullscreen is bool autoFullscreen)
-                    _savedSettings.AutoFullscreen = autoFullscreen;
-                if (currentGameLoopSettings.FollowScreenAspectRatio is bool followScreenAspectRatio)
-                    _savedSettings.FollowScreenAspectRatio = followScreenAspectRatio;
-                if (currentGameLoopSettings.HideFullscreenTopbar is bool hideFullscreenTopbar)
-                    _savedSettings.HideFullscreenTopbar = hideFullscreenTopbar;
 
-                var gameResolution = ResolutionName(currentGameLoopSettings.GameWidth, currentGameLoopSettings.GameHeight);
+                // Keep all toggle switches Off by default on first run; sync persisted toggles once user saves local settings.
+                if (hasLocalSettings)
+                {
+                    if (currentGameLoopSettings.AutoFullscreen is bool autoFullscreen)
+                        _savedSettings.AutoFullscreen = autoFullscreen;
+                    if (currentGameLoopSettings.FollowScreenAspectRatio is bool followScreenAspectRatio)
+                        _savedSettings.FollowScreenAspectRatio = followScreenAspectRatio;
+                    if (currentGameLoopSettings.HideFullscreenTopbar is bool hideFullscreenTopbar)
+                        _savedSettings.HideFullscreenTopbar = hideFullscreenTopbar;
+                }
+
+                var gameResolution = ResolutionName(currentGameLoopSettings.GameWidth, currentGameLoopSettings.GameHeight, currentGameLoopSettings.UseAutomaticResolution);
                 if (gameResolution is not null) _savedSettings.GameResolution = gameResolution;
                 if (currentGameLoopSettings.RenderDetail is not null) _savedSettings.RenderDetail = currentGameLoopSettings.RenderDetail;
                 if (currentGameLoopSettings.Dpi is >= 120 and <= 640) _savedSettings.Dpi = currentGameLoopSettings.Dpi.Value.ToString();
@@ -1630,13 +1983,15 @@ public partial class MainWindow : Window
 
         GameResolutionInput.ItemsSource = GameLoopSettingsBridge.GameResolutionNames;
         RenderDetailInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
+        GraphicsQualityInput.ItemsSource = new[] { "Smooth", "Balanced", "HD" };
+        CombatGraphicsInput.ItemsSource = PubgActiveSavEditor.GraphicsLabels;
+        CombatFpsInput.ItemsSource = PubgActiveSavEditor.FpsLabels;
+        CombatStyleInput.ItemsSource = PubgActiveSavEditor.StyleLabels;
+        LobbyGraphicsInput.ItemsSource = PubgActiveSavEditor.GraphicsLabels;
+        LobbyFpsInput.ItemsSource = PubgActiveSavEditor.FpsLabels;
+        LobbyStyleInput.ItemsSource = PubgActiveSavEditor.StyleLabels;
         DpiInput.ItemsSource = new[] { "120", "160", "240", "320", "480", "640" };
-        SmartScalingInput.ItemsSource = new[] { "Off", "Performance (75%)", "Balanced (85%)", "Quality (92%)" };
-        AntiAliasingInput.ItemsSource = new[] { "Off", "FXAA (Fast)", "SMAA (Sharp)", "TAA (Smooth)", "MSAA 2x", "MSAA 4x" };
-        SharpnessInput.ItemsSource = new[] { "Off", "Low", "Medium", "High" };
-        TextureFilteringInput.ItemsSource = new[] { "GameLoop default", "4x Anisotropic", "8x Anisotropic", "16x Anisotropic" };
-        VSyncInput.ItemsSource = new[] { "GameLoop default", "Off (Lowest delay)", "On (No tearing)" };
-        FrameRateDescription.Text = $"Choose a frame rate supported by GameLoop Beta · max {_maximumFrameRate} FPS.";
+        FrameRateDescription.Text = $"Choose a frame rate supported by GameLoop Beta v7.0.19.12 · max {_maximumFrameRate} FPS.";
         FrameRateInput.Items.Clear();
         foreach (var frameRate in new[] { 30, 60, 90, 120, 144, 165, 180, 200, 240, 300 }.Where(rate => rate <= _maximumFrameRate))
             AddFrameRateChoice(frameRate);
@@ -1652,11 +2007,11 @@ public partial class MainWindow : Window
             _savedSettings.OverlayPosition = "Top right";
 
         EngineModeInput.Items.Clear();
-        AddEngineMode("GameLoop default", "Keep the current renderer without changing it.");
-        AddEngineMode("Vulkan");
-        AddEngineMode("OpenGL");
-        AddEngineMode("DirectX", "This GameLoop Beta build does not provide a DirectX renderer.", enabled: false);
-        AddEngineMode("DirectX Lite", "This GameLoop Beta build does not provide a DirectX Lite renderer.", enabled: false);
+        AddEngineMode("GameLoop default", "Keep GameLoop Beta v7.0.19.12 automatic renderer without overriding it.");
+        AddEngineMode("Vulkan", "Vulkan Mode (GfxStream) — supported in GameLoop Beta v7.0.19.12.");
+        AddEngineMode("OpenGL", "OpenGL backend — supported in GameLoop Beta v7.0.19.12.");
+        AddEngineMode("DirectX", "Not available in GameLoop Beta v7.0.19.12 (GfxStream build).", enabled: false);
+        AddEngineMode("DirectX Lite", "Not available in GameLoop Beta v7.0.19.12 (GfxStream build).", enabled: false);
         DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
 
         WindowWidthInput.Text = _savedSettings.WindowWidth;
@@ -1670,6 +2025,7 @@ public partial class MainWindow : Window
         FrameGenerationEnabledToggle.IsChecked = _savedSettings.FrameGenerationEnabled;
         FrameGenerationMultiplierInput.SelectedItem = $"{Math.Clamp(_savedSettings.FrameGenerationMultiplier, 2, 4)}×";
         FrameGenerationModeInput.SelectedItem = _savedSettings.FrameGenerationPerformanceMode ? "Performance" : "Quality";
+        FrameGenerationFsrSharpenToggle.IsChecked = _savedSettings.FrameGenerationFsrSharpen;
         FrameGenerationMotionBlurToggle.IsChecked = _savedSettings.FrameGenerationMotionBlur;
         FrameGenerationVSyncToggle.IsChecked = _savedSettings.FrameGenerationVSync;
         OverlayStyleTelemetryRadio.IsChecked = _savedSettings.OverlayStyle != "Split";
@@ -1702,7 +2058,8 @@ public partial class MainWindow : Window
             {
                 _savedSettings.VmCpuCores = Math.Clamp(vmCurrent.CpuCores, 2, maxPhysCores);
                 _savedSettings.VmRamGb = Math.Clamp((int)Math.Round(vmCurrent.RamMb / 1024d), 2, maxSafeRamGb);
-                _savedSettings.MultiThreadEnabled = vmCurrent.MultiThreadOptimized;
+                if (hasLocalSettings)
+                    _savedSettings.MultiThreadEnabled = vmCurrent.MultiThreadOptimized;
             }
             else
             {
@@ -1713,15 +2070,13 @@ public partial class MainWindow : Window
 
         AutoCloseAppMarketToggle.IsChecked = _savedSettings.AutoCloseAppMarket;
         RestartBrokenStartToggle.IsChecked = _savedSettings.RestartBrokenStart;
+        AndroidGameModePerfToggle.IsChecked = _savedSettings.AndroidGameModePerformance;
+        EnsureAdbEnabledToggle.IsChecked = _savedSettings.EnsureAdbEnabled;
+
         StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
         KeepRecordingWorkingToggle.IsChecked = _savedSettings.KeepRecordingWorking;
         MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
         SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
-        SmartScalingInput.SelectedItem = _savedSettings.SmartScaling;
-        AntiAliasingInput.SelectedItem = _savedSettings.AntiAliasing;
-        SharpnessInput.SelectedItem = _savedSettings.Sharpness;
-        TextureFilteringInput.SelectedItem = _savedSettings.TextureFiltering;
-        VSyncInput.SelectedItem = _savedSettings.VSyncMode;
         ForceHighPerfGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
         HighPriorityToggle.IsChecked = _savedSettings.HighPriorityEnabled;
         UpdateStreamerUiState();
@@ -1729,6 +2084,26 @@ public partial class MainWindow : Window
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         UpdateGameResolutionDescription();
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
+        GraphicsQualityInput.SelectedItem = _savedSettings.RenderDetail;
+        CombatGraphicsInput.SelectedItem = PubgActiveSavEditor.GraphicsLabels.Contains(_savedSettings.CombatGraphics)
+            ? _savedSettings.CombatGraphics : "Smooth";
+        CombatFpsInput.SelectedItem = PubgActiveSavEditor.FpsLabels.Contains(_savedSettings.CombatFps)
+            ? _savedSettings.CombatFps : "Extreme+ (90 FPS)";
+        CombatStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.CombatStyle)
+            ? _savedSettings.CombatStyle : "Colorful";
+        LobbyGraphicsInput.SelectedItem = PubgActiveSavEditor.GraphicsLabels.Contains(_savedSettings.LobbyGraphics)
+            ? _savedSettings.LobbyGraphics : "HDR";
+        LobbyFpsInput.SelectedItem = PubgActiveSavEditor.FpsLabels.Contains(_savedSettings.LobbyFps)
+            ? _savedSettings.LobbyFps : "Extreme (60 FPS)";
+        LobbyStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.LobbyStyle)
+            ? _savedSettings.LobbyStyle : "Colorful";
+        DisableAdaptiveGraphicsToggle.IsChecked = _savedSettings.DisableAdaptiveGraphics;
+        UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
+        UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
+        UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
+        UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
+        RefreshActiveSavBackupsList();
+        SetActiveSavButtonsEnabled(true);
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
         UpdateHomeProfileSummary();
         SetSettingsCategory("Game");
@@ -1756,8 +2131,8 @@ public partial class MainWindow : Window
             ToolTip = enabled ? null : "Current GameLoop value is outside this Beta's advertised FPS range; choose a supported value to change it."
         });
 
-    private static string? ResolutionName(int? width, int? height) =>
-        GameLoopSettingsBridge.ResolutionNameFor(width, height);
+    private static string? ResolutionName(int? width, int? height, bool? useAutomatic = null) =>
+        GameLoopSettingsBridge.ResolutionNameFor(width, height, useAutomatic);
 
     private void SettingsSearch_TextChanged(object sender, TextChangedEventArgs e) => BuildSettingsNavigation();
 
@@ -1852,8 +2227,10 @@ public partial class MainWindow : Window
         var sectionChanged = !string.Equals(_selectedSettingsSection, section, StringComparison.Ordinal);
         _selectedSettingsSection = section;
         GameSettingsPanel.Visibility = section == "Game" ? Visibility.Visible : Visibility.Collapsed;
+        GraphicsSettingsPanel.Visibility = section == "Graphics" ? Visibility.Visible : Visibility.Collapsed;
         PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
+        DeviceSettingsPanel.Visibility = section == "Device" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
         FrameGenerationSettingsPanel.Visibility = section == "Frame Generation" ? Visibility.Visible : Visibility.Collapsed;
         OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
@@ -1865,22 +2242,27 @@ public partial class MainWindow : Window
         {
             "Storage" => "Storage & Recovery",
             "Picture" => "Picture & GPU",
+            "Graphics" => "PUBG Graphics",
+            "Device" => "Device Model",
             _ => section
         };
         SettingsSectionDescription.Text = section switch
         {
-            "Game" => "PUBG MOBILE internal resolution, render detail, and frame rate cap.",
-            "Picture" => "Smart Scaling, Anti-aliasing, Sharpness, Texture filtering, VSync, and dedicated GPU boost.",
-            "Window" => "GameLoop window dimensions, screen density, and fullscreen behavior.",
-            "Engine" => "Graphics renderer backend, launch behavior, and startup recovery.",
-            "Frame Generation" => "A live, click-through motion interpolation layer for GameLoop.",
+            "Game" => "PUBG MOBILE resolution (Auto / 720p–4K), render detail, and FPS cap in Beta v7.0.19.12.",
+            "Graphics" => "PUBG MOBILE graphics quality, Android 13 Game Mode, and automatic ADB verification (no hidden settings needed).",
+            "Picture" => "GPU priority & Windows Graphics boost for Beta v7.0.19.12, plus driver-only picture options.",
+            "Window" => "GameLoop window dimensions, screen density (DPI), and fullscreen behavior.",
+            "Device" => "Live Android 13 VM identity & hardware check (read-only on GameLoop Beta v7.0).",
+            "Engine" => "GfxStream renderer (Vulkan / OpenGL), VM cores & RAM (androws_vdi.abox), and launch recovery.",
+            "Frame Generation" => "Native AndrowsFG whitelist status + Simple’s universal DirectX 11 motion interpolation layer.",
             "Overlay" => "Live FPS, CPU and RAM telemetry shown exclusively over the active GameLoop / PUBG window.",
             "Streaming" => "Stream or record fullscreen GameLoop cleanly with OBS or Discord.",
-            "Storage" => "Manage Configs.db recovery backups and safely clean GameLoop cache & leftover files.",
-            "About" => "App details, GameLoop database bridge status, and backup shortcuts.",
+            "Storage" => "Manage Configs.db recovery backups and safely clean GameLoop Beta cache & log files.",
+            "About" => "Installed GameLoop Beta v7.0.19.12 details, database bridge status, and backup shortcuts.",
             _ => $"{section} options for Simple."
         };
         if (section == "Storage") RefreshStorageScanAsync();
+        if (section is "Graphics" or "Device") RefreshLocalVerificationOnly();
 
         SettingsContentScrollViewer?.ScrollToVerticalOffset(0);
         if (SettingsContentScrollViewer is not null)
@@ -1916,6 +2298,14 @@ public partial class MainWindow : Window
     private void SettingOption_Changed(object sender, RoutedEventArgs e)
     {
         if (ReferenceEquals(sender, GameResolutionInput)) UpdateGameResolutionDescription();
+        if (ReferenceEquals(sender, RenderDetailInput) && RenderDetailInput.SelectedItem is string detail &&
+            GraphicsQualityInput is not null && !Equals(GraphicsQualityInput.SelectedItem, detail))
+        {
+            var prev = _loadingSettings;
+            _loadingSettings = true;
+            GraphicsQualityInput.SelectedItem = detail;
+            _loadingSettings = prev;
+        }
         if (!_loadingSettings) Dispatcher.InvokeAsync(UpdateSaveBar);
     }
 
@@ -1923,6 +2313,11 @@ public partial class MainWindow : Window
     {
         if (GameResolutionDescription is null) return;
         var resolution = GameResolutionInput.SelectedItem as string ?? _savedSettings.GameResolution;
+        if (resolution == "Auto")
+        {
+            GameResolutionDescription.Text = "GameLoop Beta automatic resolution (adapts to your display).";
+            return;
+        }
         var (width, height) = GameLoopSettingsBridge.ResolutionFor(resolution);
         GameResolutionDescription.Text = $"PUBG render preset · {width} × {height} px · 16:9.";
     }
@@ -1987,6 +2382,7 @@ public partial class MainWindow : Window
         AddFlag("Start in fullscreen", before.AutoFullscreen, after.AutoFullscreen);
         AddFlag("Match screen ratio", before.FollowScreenAspectRatio, after.FollowScreenAspectRatio);
         AddFlag("Hide fullscreen toolbar", before.HideFullscreenTopbar, after.HideFullscreenTopbar);
+        AddFlag("Keep built-in ADB enabled", before.EnsureAdbEnabled, after.EnsureAdbEnabled);
         return changes.Count == 0 ? "No settings changed." : string.Join("\n", changes);
     }
 
@@ -2014,6 +2410,7 @@ public partial class MainWindow : Window
         if (GameLoopSettingsBridge.IsGameLoopRunning(out _))
         {
             settings.PendingGameLoopApply = true;
+            settings.PendingAndroidAdbApply = true;
             _savedSettings = settings;
             SaveSettingsBar.Visibility = Visibility.Collapsed;
             SaveLocalSettings();
@@ -2021,7 +2418,7 @@ public partial class MainWindow : Window
 
             RefreshGameLoopPresence();
             UpdateSaveBar();
-            ShowToast("Saved — applies automatically when GameLoop closes.");
+            ShowToast("Saved — applies automatically when GameLoop closes (ADB waits for next restart).");
             return;
         }
 
@@ -2040,7 +2437,11 @@ public partial class MainWindow : Window
                 settings.HideFullscreenTopbar);
 
             if (GameLoopVmConfig.FindAboxFiles(FindGameLoopInstallPath()).Length > 0)
+            {
                 GameLoopVmConfig.Apply(FindGameLoopInstallPath(), settings.VmCpuCores, settings.VmRamGb, settings.MultiThreadEnabled);
+                if (settings.EnsureAdbEnabled != _savedSettings.EnsureAdbEnabled || settings.EnsureAdbEnabled)
+                    GameLoopVmConfig.ApplyDeviceAndAdb(FindGameLoopInstallPath(), null, settings.EnsureAdbEnabled);
+            }
         }
         catch (Exception ex)
         {
@@ -2050,6 +2451,7 @@ public partial class MainWindow : Window
         }
 
         settings.PendingGameLoopApply = false;
+        settings.PendingAndroidAdbApply = true;
         _savedSettings = settings;
         _pendingApplyTimer.Stop();
         SaveSettingsBar.Visibility = Visibility.Collapsed;
@@ -2106,7 +2508,10 @@ public partial class MainWindow : Window
                 _savedSettings.HideFullscreenTopbar);
 
             if (GameLoopVmConfig.FindAboxFiles(FindGameLoopInstallPath()).Length > 0)
+            {
                 GameLoopVmConfig.Apply(FindGameLoopInstallPath(), _savedSettings.VmCpuCores, _savedSettings.VmRamGb, _savedSettings.MultiThreadEnabled);
+                GameLoopVmConfig.ApplyDeviceAndAdb(FindGameLoopInstallPath(), null, _savedSettings.EnsureAdbEnabled);
+            }
 
             _savedSettings.PendingGameLoopApply = false;
             _pendingApplyTimer.Stop();
@@ -2132,8 +2537,29 @@ public partial class MainWindow : Window
         HideFullscreenTopbarToggle.IsChecked = _savedSettings.HideFullscreenTopbar;
         GameResolutionInput.SelectedItem = _savedSettings.GameResolution;
         RenderDetailInput.SelectedItem = _savedSettings.RenderDetail;
+        GraphicsQualityInput.SelectedItem = _savedSettings.RenderDetail;
+        CombatGraphicsInput.SelectedItem = PubgActiveSavEditor.GraphicsLabels.Contains(_savedSettings.CombatGraphics)
+            ? _savedSettings.CombatGraphics : "Smooth";
+        CombatFpsInput.SelectedItem = PubgActiveSavEditor.FpsLabels.Contains(_savedSettings.CombatFps)
+            ? _savedSettings.CombatFps : "Extreme+ (90 FPS)";
+        CombatStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.CombatStyle)
+            ? _savedSettings.CombatStyle : "Colorful";
+        LobbyGraphicsInput.SelectedItem = PubgActiveSavEditor.GraphicsLabels.Contains(_savedSettings.LobbyGraphics)
+            ? _savedSettings.LobbyGraphics : "HDR";
+        LobbyFpsInput.SelectedItem = PubgActiveSavEditor.FpsLabels.Contains(_savedSettings.LobbyFps)
+            ? _savedSettings.LobbyFps : "Extreme (60 FPS)";
+        LobbyStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.LobbyStyle)
+            ? _savedSettings.LobbyStyle : "Colorful";
+        DisableAdaptiveGraphicsToggle.IsChecked = _savedSettings.DisableAdaptiveGraphics;
+        UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
+        UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
+        UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
+        UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
+        RefreshActiveSavBackupsList();
+        SetActiveSavButtonsEnabled(true);
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
         MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
+        EnsureAdbEnabledToggle.IsChecked = _savedSettings.EnsureAdbEnabled;
         SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
         _loadingSettings = false;
         UpdateSaveBar();
@@ -2219,6 +2645,25 @@ public partial class MainWindow : Window
             VmCpuCores = vmCores,
             VmRamGb = vmRamGb,
             MultiThreadEnabled = MultiThreadToggle.IsChecked == true,
+            EnsureAdbEnabled = EnsureAdbEnabledToggle.IsChecked == true,
+            CustomDeviceEnabled = false,
+            DevicePreset = _savedSettings.DevicePreset,
+            DeviceBrand = _savedSettings.DeviceBrand,
+            DeviceManufacturer = _savedSettings.DeviceManufacturer,
+            DeviceModel = _savedSettings.DeviceModel,
+            DeviceBoard = _savedSettings.DeviceBoard,
+            AndroidGameModePerformance = _savedSettings.AndroidGameModePerformance,
+            CombatGraphics = CombatGraphicsInput.SelectedItem as string ?? _savedSettings.CombatGraphics,
+            CombatFps = CombatFpsInput.SelectedItem as string ?? _savedSettings.CombatFps,
+            CombatStyle = CombatStyleInput.SelectedItem as string ?? _savedSettings.CombatStyle,
+            LobbyGraphics = LobbyGraphicsInput.SelectedItem as string ?? _savedSettings.LobbyGraphics,
+            LobbyFps = LobbyFpsInput.SelectedItem as string ?? _savedSettings.LobbyFps,
+            LobbyStyle = LobbyStyleInput.SelectedItem as string ?? _savedSettings.LobbyStyle,
+            DisableAdaptiveGraphics = DisableAdaptiveGraphicsToggle.IsChecked == true,
+            UeRealReflections = UeRealReflectionsToggle.IsChecked == true,
+            UeRichLighting = UeRichLightingToggle.IsChecked == true,
+            UeCrispShadows = UeCrispShadowsToggle.IsChecked == true,
+            UeFullBloomEffects = UeFullBloomEffectsToggle.IsChecked == true,
             OverlayEnabled = _savedSettings.OverlayEnabled,
             OverlayPosition = _savedSettings.OverlayPosition,
             OverlayStyle = _savedSettings.OverlayStyle,
@@ -2238,6 +2683,7 @@ public partial class MainWindow : Window
             FrameGenerationEnabled = _savedSettings.FrameGenerationEnabled,
             FrameGenerationMultiplier = _savedSettings.FrameGenerationMultiplier,
             FrameGenerationPerformanceMode = _savedSettings.FrameGenerationPerformanceMode,
+            FrameGenerationFsrSharpen = _savedSettings.FrameGenerationFsrSharpen,
             FrameGenerationMotionBlur = _savedSettings.FrameGenerationMotionBlur,
             FrameGenerationVSync = _savedSettings.FrameGenerationVSync
         };
@@ -2259,7 +2705,14 @@ public partial class MainWindow : Window
         left.HideFullscreenTopbar == right.HideFullscreenTopbar && left.OverlayEnabled == right.OverlayEnabled &&
         left.OverlayPosition == right.OverlayPosition && left.OverlayStyle == right.OverlayStyle &&
         left.VmCpuCores == right.VmCpuCores && left.VmRamGb == right.VmRamGb &&
-        left.MultiThreadEnabled == right.MultiThreadEnabled;
+        left.MultiThreadEnabled == right.MultiThreadEnabled &&
+        left.EnsureAdbEnabled == right.EnsureAdbEnabled &&
+        left.CustomDeviceEnabled == right.CustomDeviceEnabled &&
+        left.DevicePreset == right.DevicePreset &&
+        left.DeviceBrand == right.DeviceBrand &&
+        left.DeviceManufacturer == right.DeviceManufacturer &&
+        left.DeviceModel == right.DeviceModel &&
+        left.DeviceBoard == right.DeviceBoard;
 
     private const int GwlStyle = -16;
     private const long WsCaption = 0x00C00000L;
@@ -2320,23 +2773,44 @@ public partial class MainWindow : Window
         public int OverlaySizePercent { get; set; } = 100;
         public int OverlayOpacityPercent { get; set; } = 96;
         public bool AutoCloseAppMarket { get; set; }
-        public bool RestartBrokenStart { get; set; } = true;
+        public bool RestartBrokenStart { get; set; }
+        public bool AndroidGameModePerformance { get; set; }
+        public bool EnsureAdbEnabled { get; set; }
+        public string CombatGraphics { get; set; } = "Smooth";
+        public string CombatFps { get; set; } = "Extreme+ (90 FPS)";
+        public string CombatStyle { get; set; } = "Colorful";
+        public string LobbyGraphics { get; set; } = "HDR";
+        public string LobbyFps { get; set; } = "Extreme (60 FPS)";
+        public string LobbyStyle { get; set; } = "Colorful";
+        public bool DisableAdaptiveGraphics { get; set; } = true;
+        public bool UeRealReflections { get; set; } = true;
+        public bool UeRichLighting { get; set; } = true;
+        public bool UeCrispShadows { get; set; } = true;
+        public bool UeFullBloomEffects { get; set; } = true;
+        public bool CustomDeviceEnabled { get; set; }
+        public string DevicePreset { get; set; } = "GameLoop Default — S20 Ultra (Max: Smooth 90 · HDR 60)";
+        public string DeviceBrand { get; set; } = "SAMSUNG";
+        public string DeviceManufacturer { get; set; } = "SAMSUNG";
+        public string DeviceModel { get; set; } = "Androws";
+        public string DeviceBoard { get; set; } = "SM-G988N";
         public bool StreamerModeEnabled { get; set; }
         public bool KeepRecordingWorking { get; set; }
         public int VmCpuCores { get; set; } = 4;
         public int VmRamGb { get; set; } = 8;
-        public bool MultiThreadEnabled { get; set; } = true;
+        public bool MultiThreadEnabled { get; set; }
         public string SmartScaling { get; set; } = "Off";
         public string AntiAliasing { get; set; } = "Off";
         public string Sharpness { get; set; } = "Off";
         public string TextureFiltering { get; set; } = "GameLoop default";
         public string VSyncMode { get; set; } = "GameLoop default";
-        public bool ForceHighPerfGpu { get; set; } = true;
+        public bool ForceHighPerfGpu { get; set; }
         public bool HighPriorityEnabled { get; set; }
         public bool PendingGameLoopApply { get; set; }
+        public bool PendingAndroidAdbApply { get; set; }
         public bool FrameGenerationEnabled { get; set; }
         public int FrameGenerationMultiplier { get; set; } = 2;
         public bool FrameGenerationPerformanceMode { get; set; } = true;
+        public bool FrameGenerationFsrSharpen { get; set; }
         public bool FrameGenerationMotionBlur { get; set; }
         public bool FrameGenerationVSync { get; set; }
     }

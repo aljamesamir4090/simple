@@ -86,6 +86,8 @@ public sealed class FrameGenerationEngine : IDisposable
     {
         public string Vendor { get; init; } = "GPU"; // AMD | NVIDIA | Intel | GPU
         public string GpuName { get; init; } = "DirectX GPU";
+        public uint VendorId { get; init; }
+        public uint DeviceId { get; init; }
         public string RecommendedUpscalerTag { get; init; } = "FSR"; // FSR | NIS | CAS
         public string RecommendedBadge { get; init; } = "FSR 1 Recommended";
         public string UpscalerCardTitle { get; init; } = "Smart GPU Upscaler";
@@ -112,7 +114,7 @@ public sealed class FrameGenerationEngine : IDisposable
                     {
                         output.Dispose();
                         string cleanName = CleanGpuName(desc.Description);
-                        _cachedVendorInfo = BuildVendorInfo(desc.VendorId, cleanName);
+                        _cachedVendorInfo = BuildVendorInfo(desc.VendorId, desc.DeviceId, cleanName);
                         return _cachedVendorInfo;
                     }
                 }
@@ -124,7 +126,7 @@ public sealed class FrameGenerationEngine : IDisposable
         return _cachedVendorInfo;
     }
 
-    private static GpuVendorInfo BuildVendorInfo(uint vendorId, string cleanName)
+    private static GpuVendorInfo BuildVendorInfo(uint vendorId, uint deviceId, string cleanName)
     {
         return vendorId switch
         {
@@ -132,6 +134,8 @@ public sealed class FrameGenerationEngine : IDisposable
             {
                 Vendor = "AMD",
                 GpuName = cleanName,
+                VendorId = vendorId,
+                DeviceId = deviceId,
                 RecommendedUpscalerTag = "FSR",
                 RecommendedBadge = "AMD • FSR 1 Recommended",
                 UpscalerCardTitle = "AMD FSR 1 Upscaler",
@@ -141,6 +145,8 @@ public sealed class FrameGenerationEngine : IDisposable
             {
                 Vendor = "NVIDIA",
                 GpuName = cleanName,
+                VendorId = vendorId,
+                DeviceId = deviceId,
                 RecommendedUpscalerTag = "NIS",
                 RecommendedBadge = "NVIDIA • NIS Recommended",
                 UpscalerCardTitle = "NVIDIA Image Scaling (NIS)",
@@ -150,6 +156,8 @@ public sealed class FrameGenerationEngine : IDisposable
             {
                 Vendor = "Intel",
                 GpuName = cleanName,
+                VendorId = vendorId,
+                DeviceId = deviceId,
                 RecommendedUpscalerTag = "FSR",
                 RecommendedBadge = "Intel • FSR 1 / CAS Recommended",
                 UpscalerCardTitle = "Smart GPU Upscaler (FSR / CAS)",
@@ -159,6 +167,8 @@ public sealed class FrameGenerationEngine : IDisposable
             {
                 Vendor = "GPU",
                 GpuName = cleanName,
+                VendorId = vendorId,
+                DeviceId = deviceId,
                 RecommendedUpscalerTag = "FSR",
                 RecommendedBadge = "FSR 1 Recommended",
                 UpscalerCardTitle = "Smart GPU Upscaler",

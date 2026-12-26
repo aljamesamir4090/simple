@@ -27,9 +27,23 @@ internal static class GameLoopMaintenance
         var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tencent", "GameLoop");
         var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tencent", "GameLoop");
 
-        var logPaths = ExistingDirectories(
+        var versionedAppDirs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(gameLoopInstallRoot))
+        {
+            var appDir = Path.Combine(gameLoopInstallRoot, "Application");
+            try
+            {
+                if (Directory.Exists(appDir))
+                    versionedAppDirs.AddRange(Directory.EnumerateDirectories(appDir));
+            }
+            catch { }
+        }
+
+        var logCandidates = new List<string?>
+        {
             Path.Combine(appData, "log"),
             Path.Combine(appData, "logs"),
+            Path.Combine(appData, "ams_cache", "log"),
             Path.Combine(appData, "crash"),
             Path.Combine(appData, "crashpad"),
             Path.Combine(localAppData, "log"),
@@ -37,7 +51,12 @@ internal static class GameLoopMaintenance
             Path.Combine(localAppData, "crash"),
             gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "logs"),
             gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "log"),
-            gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "crash"));
+            gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "crash")
+        };
+        foreach (var verDir in versionedAppDirs)
+            logCandidates.Add(Path.Combine(verDir, "logs"));
+
+        var logPaths = ExistingDirectories(logCandidates.ToArray());
 
         var webCachePaths = ExistingDirectories(
             Path.Combine(appData, "Cache"),
@@ -45,17 +64,31 @@ internal static class GameLoopMaintenance
             Path.Combine(appData, "GPUCache"),
             Path.Combine(appData, "WebCache"),
             Path.Combine(appData, "Service Worker", "CacheStorage"),
+            Path.Combine(appData, "cef", "CEF_GameLoop", "Cache"),
+            Path.Combine(appData, "cef", "CEF_GameLoop", "Code Cache"),
+            Path.Combine(appData, "cef", "CEF_GameLoop", "GPUCache"),
+            Path.Combine(appData, "cef", "CEF_GameLoop", "GrShaderCache"),
+            Path.Combine(appData, "cef", "CEF_GameLoop", "ShaderCache"),
+            Path.Combine(appData, "cef", "CEF_GameLoopEmulator", "Cache"),
+            Path.Combine(appData, "cef", "CEF_GameLoopEmulator", "Code Cache"),
+            Path.Combine(appData, "cef", "CEF_GameLoopEmulator", "GPUCache"),
             Path.Combine(localAppData, "Cache"),
             Path.Combine(localAppData, "Code Cache"),
             Path.Combine(localAppData, "GPUCache"),
             Path.Combine(localAppData, "WebCache"));
 
-        var tempPaths = ExistingDirectories(
+        var tempCandidates = new List<string?>
+        {
             Path.Combine(appData, "temp"),
             Path.Combine(appData, "tmp"),
             Path.Combine(localAppData, "temp"),
             Path.Combine(localAppData, "tmp"),
-            gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "temp"));
+            gameLoopInstallRoot is null ? null : Path.Combine(gameLoopInstallRoot, "temp")
+        };
+        foreach (var verDir in versionedAppDirs)
+            tempCandidates.Add(Path.Combine(verDir, "ano_tmp"));
+
+        var tempPaths = ExistingDirectories(tempCandidates.ToArray());
 
         var logsBytes = logPaths.Sum(ComputeDirectoryBytes);
         var cacheBytes = webCachePaths.Sum(ComputeDirectoryBytes);

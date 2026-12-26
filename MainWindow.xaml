@@ -436,6 +436,27 @@
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
 
+        <!-- Recommended Pill Badge (shown beside optional settings recommended to turn on) -->
+        <Style x:Key="RecommendedBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="#16271F" />
+            <Setter Property="BorderBrush" Value="#24543B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="UnavailableBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="#221D1A" />
+            <Setter Property="BorderBrush" Value="#473629" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <!-- Animated Toggle Switch (replaces clunky Off/On dropdowns) -->
         <Style x:Key="SettingsToggleStyle" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand" />
@@ -1180,100 +1201,341 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- PICTURE QUALITY & GPU BOOST -->
-                                <StackPanel x:Name="PictureSettingsPanel" Visibility="Collapsed">
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">
+                                <!-- PUBG MOBILE GRAPHICS SETTINGS -->
+                                <StackPanel x:Name="GraphicsSettingsPanel" Visibility="Collapsed">
+                                    <TextBlock Text="ACTIVE.SAV BACKUP &amp; RECOVERY (BACKUP FIRST BEFORE ANY EDIT)" Margin="2,2,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <!-- Top Active.sav Backup Vault Card -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,14">
-                                                <TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="#7A8494" VerticalAlignment="Center"
-                                                           Text="Anti-cheat safe · no DLL injection" />
-                                                <TextBlock Text="PICTURE QUALITY" FontSize="10.5" FontWeight="SemiBold" Foreground="#7A8494" VerticalAlignment="Center" />
-                                            </DockPanel>
-
-                                            <!-- SMART SCALING -->
-                                            <TextBlock Text="SMART SCALING" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,2,0,6" />
-                                            <DockPanel Margin="0,0,0,14">
-                                                <ComboBox x:Name="SmartScalingInput" Width="184"
-                                                          AutomationProperties.Name="Smart Scaling"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="PictureOption_Changed"
-                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Smart Scaling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Pairs a lower internal render scale with your window size for higher FPS."
-                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
-
-                                            <!-- ANTI-ALIASING & SHARPNESS -->
-                                            <TextBlock Text="ANTI-ALIASING &amp; SHARPNESS" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
                                             <DockPanel Margin="0,0,0,12">
-                                                <ComboBox x:Name="AntiAliasingInput" Width="184"
-                                                          AutomationProperties.Name="Anti-aliasing"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="PictureOption_Changed"
-                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                    <Button x:Name="OpenActiveSavBackupsButton" Content="Open folder" Margin="0,0,8,0"
+                                                            Click="OpenActiveSavBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="BackupActiveSavButton" Content="Backup current Active.sav"
+                                                            Click="BackupActiveSavButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                </StackPanel>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Anti-aliasing" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Smooths jagged edges on roofs, poles and wires while keeping foliage crisp."
-                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Backup current Active.sav" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Protected Vault" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="ActiveSavBackupSummaryText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Simple safely stores your ORIGINAL Active.sav before edits so you can restore anytime from here." />
                                                 </StackPanel>
                                             </DockPanel>
 
-                                            <Border Height="1" Background="#1D2128" Margin="0,0,0,12" />
+                                            <Border Height="1" Background="#252931" Margin="0,0,0,12" />
 
-                                            <DockPanel Margin="0,0,0,14">
-                                                <ComboBox x:Name="SharpnessInput" Width="184"
-                                                          AutomationProperties.Name="Sharpness"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="PictureOption_Changed"
-                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Sharpness" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Crisper edges and distant target clarity without harsh ringing halos."
-                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
-
-                                            <!-- TEXTURES -->
-                                            <TextBlock Text="TEXTURES" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
-                                            <DockPanel Margin="0,0,0,14">
-                                                <ComboBox x:Name="TextureFilteringInput" Width="184"
-                                                          AutomationProperties.Name="Texture filtering"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="PictureOption_Changed"
-                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Texture filtering" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Keeps ground, roads and walls sharp at a distance and steep angles."
-                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Border Height="1" Background="#22262E" Margin="0,0,0,14" />
-
-                                            <!-- DISPLAY -->
-                                            <TextBlock Text="DISPLAY" FontSize="10" FontWeight="SemiBold" Foreground="#6D7684" Margin="0,0,0,6" />
                                             <DockPanel>
-                                                <ComboBox x:Name="VSyncInput" Width="184"
-                                                          AutomationProperties.Name="VSync"
+                                                <Button x:Name="RestoreActiveSavButton" DockPanel.Dock="Right" Margin="10,0,0,0"
+                                                        Content="Restore selected"
+                                                        Click="RestoreActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                <ComboBox x:Name="ActiveSavBackupsCombo"
+                                                          AutomationProperties.Name="Saved Active.sav backups"
                                                           Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="PictureOption_Changed"
-                                                          DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                          DisplayMemberPath="DisplayLabel" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="PUBG MOBILE IN-GAME GRAPHICS (OFFLINE DATA.VHD · CLOSE GAMELOOP FIRST · ZERO ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <!-- Combat Graphics | Combat FPS -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <Border DockPanel.Dock="Right" Background="#1D2B42" BorderBrush="#2E4A78" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#7CB0FF" Text="COMBAT" />
+                                                </Border>
+                                                <StackPanel>
+                                                    <TextBlock Text="Combat Graphics &amp; FPS" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="In-match render quality &amp; frame rate written to Active.sav (BattleRenderQuality / BattleFPS / FPSLevel)."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Combat Graphics" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="CombatGraphicsInput"
+                                                              AutomationProperties.Name="Combat Graphics"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Combat FPS" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="CombatFpsInput"
+                                                              AutomationProperties.Name="Combat FPS"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Combat Style" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="CombatStyleInput"
+                                                              AutomationProperties.Name="Combat Style"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Lobby Graphics | Lobby FPS -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <Border DockPanel.Dock="Right" Background="#1A222E" BorderBrush="#2E3847" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#B4C0CE" Text="LOBBY" />
+                                                </Border>
+                                                <StackPanel>
+                                                    <TextBlock Text="Lobby Graphics &amp; FPS" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Menu &amp; lobby render quality and frame rate written to Active.sav (LobbyRenderQuality / LobbyFPS)."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Lobby Graphics" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="LobbyGraphicsInput"
+                                                              AutomationProperties.Name="Lobby Graphics"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Lobby FPS" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="LobbyFpsInput"
+                                                              AutomationProperties.Name="Lobby FPS"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Lobby Style" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
+                                                    <ComboBox x:Name="LobbyStyleInput"
+                                                              AutomationProperties.Name="Lobby Style"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Border Height="1" Background="#252931" Margin="0,14,0,12" />
+
+                                            <DockPanel>
+                                                <CheckBox x:Name="DisableAdaptiveGraphicsToggle"
+                                                          DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          AutomationProperties.Name="Disable Adaptive Graphics in Active.sav"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="ActiveSavToggle_Changed" Unchecked="ActiveSavToggle_Changed" />
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="VSync" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Off gives the lowest input delay. On stops screen tearing at slight extra delay."
-                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Lock off Adaptive Graphics (DeviceAutoAdaptEX = 0)" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="Stops PUBG from automatically downgrading shadows, lighting &amp; reflections; also syncs FPSLevel &amp; Hub/WOW FPS."
+                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </DockPanel>
                                         </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="GPU &amp; PERFORMANCE BOOST" Margin="2,12,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+                                    <!-- Active.sav One-Shot Apply / Read Card -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,15">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                    <Button x:Name="ReadActiveSavButton" Content="Read current" Margin="0,0,8,0"
+                                                            Click="ReadActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="ApplyActiveSavButton" Content="Apply to Active.sav"
+                                                            Click="ApplyActiveSavButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Apply Combat &amp; Lobby profile to Active.sav" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="ActiveSavStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Reads &amp; patches Active.sav directly inside GameLoop’s data.vhd while GameLoop is closed — ZERO ADB, ZERO Android Settings boot, instant auto-backup before writing." />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="REAL REFLECTIONS, LIGHTING &amp; EFFECTS (USERCUSTOM.INI · OFFLINE DATA.VHD)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox x:Name="UeRealReflectionsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Real Planar Reflections &amp; Glossy Materials" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Enables r.Mobile.EnablePPR=1.0, MaterialQualitySuperHigh=1.0, RefractionQuality=2 &amp; Anisotropy=8."
+                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#252931" Margin="0,12" />
+
+                                            <DockPanel>
+                                                <CheckBox x:Name="UeRichLightingToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Rich ACES Color, Sky Atmosphere &amp; Light Shafts" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Fixes washed-out lighting: enables ACESStyle=1.0, SkyAtmosphere=1.0, LightShaftQuality=1.0 &amp; 4 Dynamic Lights."
+                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#252931" Margin="0,12" />
+
+                                            <DockPanel>
+                                                <CheckBox x:Name="UeCrispShadowsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Ultra Crisp Shadows &amp; Ambient Occlusion (GTAO)" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Upgrades ShadowQuality=3, 2048 shadow maps, full shadow distance (1.0) &amp; GTAO=1 depth shadows."
+                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#252931" Margin="0,12" />
+
+                                            <DockPanel>
+                                                <CheckBox x:Name="UeFullBloomEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Full Gun Glow (Bloom 3.0), High-Res Particles &amp; Anti-Aliasing" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Enables BloomQuality=3.0, ParticleLODBias=0, MSAA/AA &amp; 800MB texture streaming pool."
+                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#252931" Margin="0,12" />
+
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                    <Button x:Name="RestoreUserCustomButton" Content="Restore original" Margin="0,0,8,0"
+                                                            Click="RestoreUserCustomButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="ApplyUserCustomButton" Content="Apply Effects &amp; Lighting"
+                                                            Click="ApplyUserCustomButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="UserCustomStatusText" VerticalAlignment="Center" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Close GameLoop first, then apply. Auto-saves an [ORIGINAL] UserCustom.ini backup before patching." />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="GAMELOOP BASE GRAPHICS &amp; ANDROID 13 (CONFIGS.DB / .ABOX)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <ComboBox x:Name="GraphicsQualityInput" Width="176"
+                                                      AutomationProperties.Name="PUBG graphics quality"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="GraphicsQualityInput_SelectionChanged"
+                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="GameLoop clarity profile (Configs.db)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Base clarity written to GameLoop’s Configs.db (Smooth, Balanced, or HD)."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="AndroidGameModePerfToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Android 13 Game Mode Performance"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Android 13 Game Mode (Performance + 1.0× scale)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="Applies Android 13’s official cmd game mode performance ONLY before PUBG starts (never during gameplay)."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                        <DockPanel>
+                                            <CheckBox x:Name="EnsureAdbEnabledToggle"
+                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                      AutomationProperties.Name="Enable built-in ADB bridge when PUBG is off"
+                                                      Style="{StaticResource SettingsToggleStyle}"
+                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Enable built-in VM ADB bridge (sys_tencent_adb)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                <TextBlock Text="Off by default for maximum safety. Turn on only when you need one-shot Active.sav apply or Verify while PUBG is completely off; turn off before playing."
+                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <TextBlock Text="MANUAL VERIFICATION (NEVER AUTO-RUNS · ZERO BACKGROUND ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <Button x:Name="VerifyGraphicsAdbButton" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                        Content="Verify now"
+                                                        Click="VerifyLiveAdbButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Verify GameLoop &amp; PUBG settings live" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="GraphicsVerifyStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Never starts ADB automatically. Only runs one-shot ADB when you click Verify while PUBG is fully closed, then kills adb.exe immediately." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="14,11">
+                                                <TextBlock x:Name="GraphicsVerifyDetailsText"
+                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
+                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
+                                                           Text="ADB Bridge:  Idle (Zero background ADB)&#x0a;Configs.db:  —&#x0a;PUBG Mobile: —&#x0a;Live Display: —&#x0a;Game Mode:   —" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
+                                        <StackPanel>
+                                            <TextBlock Text="Strict playing-time safety policy" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                            <TextBlock Margin="0,5,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="Simple NEVER runs ADB or touches Active.sav while PUBG MOBILE is open (double-checked on both Windows and Android). For native HDR / Ultra HDR + 90 FPS without touching Active.sav, choose a flagship device preset in the Device tab." />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- PICTURE QUALITY & GPU BOOST -->
+                                <StackPanel x:Name="PictureSettingsPanel" Visibility="Collapsed">
+                                    <TextBlock Text="AVAILABLE ON GAMELOOP BETA v7.0.19.12" Margin="2,2,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
 
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
@@ -1283,9 +1545,14 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Force High-Performance GPU" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Force High-Performance GPU" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock x:Name="DetectedGpuText"
-                                                           Text="Locks GameLoopEmulator to your dedicated GPU in Windows Graphics preferences."
+                                                           Text="Locks all GameLoop Beta v7.0.19.12 emulator &amp; renderer EXEs to your dedicated GPU in Windows Graphics."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
@@ -1299,8 +1566,13 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="High CPU priority for GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Raises GameLoopEmulator’s Windows scheduling priority while running for steadier 1% low FPS."
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="High CPU priority for GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="Raises GameLoopEmulator &amp; GLABoxHeadless scheduling priority while running for steadier 1% low FPS."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
@@ -1313,11 +1585,40 @@
                                                     Click="OpenWindowsGraphicsButton_Click"
                                                     Style="{StaticResource SecondaryButtonStyle}" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Driver-level sharpening &amp; filtering" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                                <TextBlock Text="Windows Graphics &amp; GPU driver settings" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
                                                 <TextBlock Margin="0,4,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                           Text="Simple saves your Picture Quality profile without injecting DLLs into PUBG. Pair with AMD Adrenalin (Radeon Image Sharpening / Anisotropic Filtering) or Windows Graphics for driver-level post-processing." />
+                                                           Text="Simple never injects DLLs into GameLoop or PUBG. For driver sharpening or filtering, use AMD Adrenalin (Radeon Image Sharpening / Anisotropic Filtering) or NVIDIA Control Panel." />
                                             </StackPanel>
                                         </DockPanel>
+                                    </Border>
+
+                                    <TextBlock Text="NOT EXPOSED IN GAMELOOP BETA v7.0.19.12" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,15">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource UnavailableBadgeStyle}" Margin="0">
+                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Not in Configs.db" />
+                                                </Border>
+                                                <TextBlock Text="Legacy / driver-only picture options" FontSize="13.5" FontWeight="SemiBold" Foreground="#DCE1E8" VerticalAlignment="Center" />
+                                            </DockPanel>
+
+                                            <TextBlock Margin="0,0,0,10" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="GameLoop Beta v7.0.19.12 (GfxStream) does not expose these settings in Configs.db. Rather than showing fake toggles, Simple lists where to control them cleanly:" />
+
+                                            <StackPanel Margin="2,0,0,0">
+                                                <TextBlock FontSize="12" LineHeight="21" Foreground="#B4BCC7" TextWrapping="Wrap"
+                                                           Text="•  Smart Scaling — Not in Beta v7.0.19.12 · adjust Game resolution (720p / 1080p) in Game tab." />
+                                                <TextBlock FontSize="12" LineHeight="21" Foreground="#B4BCC7" TextWrapping="Wrap"
+                                                           Text="•  Anti-aliasing — Not in Beta v7.0.19.12 · configure in PUBG in-game graphics or GPU driver." />
+                                                <TextBlock FontSize="12" LineHeight="21" Foreground="#B4BCC7" TextWrapping="Wrap"
+                                                           Text="•  Sharpness — Not in Beta v7.0.19.12 · use AMD Radeon Image Sharpening or Frame Gen CAS Sharpness." />
+                                                <TextBlock FontSize="12" LineHeight="21" Foreground="#B4BCC7" TextWrapping="Wrap"
+                                                           Text="•  Texture filtering — Not in Beta v7.0.19.12 · set Anisotropic Filtering in AMD Adrenalin / NVIDIA." />
+                                                <TextBlock FontSize="12" LineHeight="21" Foreground="#B4BCC7" TextWrapping="Wrap"
+                                                           Text="•  VSync — Not in Beta v7.0.19.12 · set in GPU driver or Frame Gen overlay sync." />
+                                            </StackPanel>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
@@ -1398,7 +1699,12 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Match screen aspect ratio" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Match screen aspect ratio" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="Fits GameLoop’s render canvas to your monitor’s aspect ratio." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
@@ -1412,10 +1718,56 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Hide toolbar in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Hide toolbar in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="Keeps GameLoop’s top bar hidden while playing in fullscreen." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- DEVICE / VM IDENTITY (READ-ONLY — BETA v7.0 HARDCODES ONE GAMELOOP) -->
+                                <StackPanel x:Name="DeviceSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource UnavailableBadgeStyle}" Margin="0">
+                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Locked in system.vhd" />
+                                                </Border>
+                                                <TextBlock Text="Device model spoofing is not supported on GameLoop Beta v7.0" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <TextBlock FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="GameLoop Beta v7.0’s read-only Android 13 system image (system.vhd) hardcodes Brand=SAMSUNG · Manufacturer=Tencent · Model=ONE GameLoop · Board=SM-G988N and ignores .abox model overrides. Rather than showing a fake dropdown that does nothing, Simple displays your real detected VM identity below." />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="LIVE DEVICE CHECK (MANUAL ONLY · ZERO BACKGROUND ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <Button x:Name="VerifyDeviceAdbButton" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                        Content="Check live device"
+                                                        Click="VerifyLiveAdbButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Verify VM config vs live Android identity" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="DeviceVerifyStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="One-shot check when PUBG is off — blocked while PUBG runs, and stops adb.exe immediately afterward." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="14,11">
+                                                <TextBlock x:Name="DeviceVerifyDetailsText"
+                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
+                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
+                                                           Text="VM Config (.abox):  Not checked yet&#x0a;Live Android:       —&#x0a;Built-in ADB:       —" />
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
@@ -1438,9 +1790,9 @@
 
                                     <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
                                         <StackPanel>
-                                            <TextBlock Text="Supported backends in this Beta" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                            <TextBlock Text="Supported backends in Beta v7.0.19.12 (GfxStream)" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
                                             <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="Vulkan and OpenGL are supported. DirectX and DirectX Lite are disabled because GameLoop Beta does not ship those renderer binaries." />
+                                                       Text="Auto (GameLoop default), Vulkan Mode, and OpenGL are supported in v7.0.19.12. Legacy DirectX and DirectX Lite are disabled because this Beta build uses GfxStream and does not ship those renderer binaries." />
                                             <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="#6D7684" TextWrapping="Wrap"
                                                        Text="Close GameLoop before applying a renderer change so the next launch picks it up cleanly." />
                                         </StackPanel>
@@ -1553,9 +1905,14 @@
                                                       Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="MULTI-THREAD" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,3" />
-                                                <TextBlock Text="Dedicated multi-thread VM &amp; renderer scheduling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Dedicated multi-thread VM &amp; renderer scheduling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                           Text="On: enables VM VPID + Large Pages and keeps GameLoop’s drawing work off the game’s main thread while capping game vCPUs to your physical cores. Used from GameLoop’s next start." />
+                                                           Text="Enables VM VPID + Large Pages in both androws.abox and androws_vdi.abox while capping game vCPUs to your physical cores. Used from GameLoop’s next start." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1570,7 +1927,12 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Close AppMarket when PUBG starts" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Close AppMarket when PUBG starts" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="Automatically closes GameLoop’s store window once PUBG is running so exiting PUBG closes everything cleanly."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
@@ -1585,7 +1947,12 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Auto-retry a broken start" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Auto-retry a broken start" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="If Android ADB fails to respond or PUBG doesn’t launch on the first attempt, Simple retries once automatically."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
@@ -1595,6 +1962,19 @@
 
                                 <!-- FRAME GENERATION SETTINGS -->
                                 <StackPanel x:Name="FrameGenerationSettingsPanel" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,15">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Border x:Name="NativeFgBadge" DockPanel.Dock="Right" Style="{StaticResource UnavailableBadgeStyle}" Margin="10,0,0,0">
+                                                    <TextBlock x:Name="NativeFgBadgeText" FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Checking GPU..." />
+                                                </Border>
+                                                <TextBlock Text="GameLoop Beta v7.0.19.12 Native Frame Gen (AndrowsFG)" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <TextBlock x:Name="NativeFgStatusText" Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="Checking GameLoop’s fg_gpu_whitelist.json against your GPU..." />
+                                        </StackPanel>
+                                    </Border>
+
                                     <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
                                         <DockPanel>
                                             <CheckBox x:Name="FrameGenerationEnabledToggle" DockPanel.Dock="Right" Margin="18,0,0,0"
@@ -1602,8 +1982,8 @@
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="FrameGenerationToggle_Changed" Unchecked="FrameGenerationToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Frame generation" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Creates interpolated frames in a click-through layer while GameLoop is active."
+                                                <TextBlock Text="Simple DX11 Frame Generation" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Universal DirectX 11 motion interpolation layer (works on AMD, NVIDIA &amp; Intel GPUs while GameLoop is focused)."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
@@ -1649,6 +2029,19 @@
 
                                     <Border Style="{StaticResource SettingsCardStyle}" Padding="18,14">
                                         <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox x:Name="FrameGenerationFsrSharpenToggle" DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                          AutomationProperties.Name="Frame generation CAS sharpness"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="FrameGenerationOption_Changed" Unchecked="FrameGenerationOption_Changed" />
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="CAS / FSR sharpness boost" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended if FG is on" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#292D34" Margin="0,12" />
                                             <DockPanel>
                                                 <CheckBox x:Name="FrameGenerationMotionBlurToggle" DockPanel.Dock="Right" Margin="18,0,0,0"
                                                           AutomationProperties.Name="Frame generation motion blur"
@@ -1971,9 +2364,9 @@
 
                                     <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
                                         <StackPanel>
-                                            <TextBlock Text="How metrics are read" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                            <TextBlock Text="How metrics are read (zero background ADB)" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
                                             <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="CPU and RAM come directly from Windows. FPS is read from GameLoop’s Android SurfaceFlinger frame timings while PUBG is rendering. No DLL injection or kernel driver is used, and the overlay stays hidden outside GameLoop." />
+                                                       Text="CPU and RAM come directly from Windows. No ADB daemon or DLL injection runs while PUBG is active — live FPS is displayed automatically when Simple’s DX11 Frame Generation layer is active." />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -1990,7 +2383,12 @@
                                                       Unchecked="StreamerModeToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="STREAMER MODE" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,4" />
-                                                <TextBlock Text="Fix black capture of fullscreen GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Fix black capture of fullscreen GameLoop" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended for OBS / Discord" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
                                                            Text="At custom resolutions, OBS and Discord can show a black screen in exclusive fullscreen. Streamer Mode converts the active GameLoop window to clean borderless fullscreen while keeping the taskbar hidden." />
                                             </StackPanel>
@@ -2007,9 +2405,14 @@
                                                       Unchecked="KeepRecordingWorkingToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="RECORDING &amp; INSTANT REPLAY" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,4" />
-                                                <TextBlock Text="Keep Instant Replay, recording and screenshots working" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Keep Instant Replay, recording and screenshots working" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended for recording" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                           Text="GameLoop’s Frame Generation (AndrowsFG) can break AMD ReLive, NVIDIA Instant Replay, or cause black frames in recordings. Turn this on to disable Frame Generation when launching from Simple." />
+                                                           Text="GameLoop’s Frame Generation (AndrowsFG) can break AMD ReLive, NVIDIA Instant Replay, or cause black frames in recordings. Turn this on to keep AndrowsFG stopped while launching from Simple." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -2097,13 +2500,18 @@
                                             <TextBlock x:Name="CleanerLogsSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                        Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
                                                        FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanLogsToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                            <CheckBox x:Name="CleanLogsToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="GameLoop logs &amp; crash reports" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="GameLoop logs &amp; crash reports" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Old diagnostic logs and crash dumps rebuilt fresh on next start." />
+                                                           Text="Old diagnostic logs (including Application\7.0.x\logs &amp; ams_cache) rebuilt fresh on next start." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -2113,13 +2521,18 @@
                                             <TextBlock x:Name="CleanerCacheSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                        Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
                                                        FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanCacheToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                            <CheckBox x:Name="CleanCacheToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="GameLoop web &amp; store cache" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="GameLoop web &amp; CEF store cache" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Cached images and pages from GameLoop’s built-in store browser." />
+                                                           Text="Cached images, shader cache, and pages from GameLoop’s CEF store browser." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -2129,13 +2542,18 @@
                                             <TextBlock x:Name="CleanerTempSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                        Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
                                                        FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanTempToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="True"
+                                            <CheckBox x:Name="CleanTempToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
                                                       Style="{StaticResource SettingsToggleStyle}"
                                                       Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="GameLoop temporary files" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="GameLoop temporary files" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Installer and update leftovers inside GameLoop’s temp directories." />
+                                                           Text="Installer, update, and ano_tmp leftovers inside GameLoop’s temp directories." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -2157,12 +2575,12 @@
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
                                             <Border DockPanel.Dock="Right" Background="#1D222B" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
-                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.2" />
+                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.3 · Beta 7.0.19.12" />
                                             </Border>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Simple for GameLoop Beta" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Lightweight companion for PUBG MOBILE launch, safe SQLite config edits, and live telemetry." />
+                                                <TextBlock x:Name="AboutVersionDetailText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
+                                                           Text="Aligned with GameLoop Beta v7.0.19.12 · all optional app toggles start Off by default." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

@@ -15,15 +15,6 @@ namespace Simple;
 
 public partial class PerformanceOverlayWindow : Window
 {
-    private static readonly string[] PubgPackages =
-    [
-        "com.tencent.ig",
-        "com.pubg.krmobile",
-        "com.vng.pubgmobile",
-        "com.rekoo.pubgm",
-        "com.pubg.imobile"
-    ];
-
     // Strictly GameLoop emulator / game render host processes (excludes store/launcher apps & all other windows)
     private static readonly HashSet<string> GameLoopGameProcesses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,7 +38,7 @@ public partial class PerformanceOverlayWindow : Window
     private static readonly Brush BarMinBrush = Freeze(new SolidColorBrush(Color.FromRgb(123, 97, 255)));
     private static readonly Brush BarLatestBrush = Freeze(new SolidColorBrush(Color.FromRgb(24, 212, 107)));
 
-    private readonly string? _gameLoopRoot;
+    private readonly Func<int?>? _safeFpsProvider;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly Border[] _bars = new Border[BarCount];
     private readonly Queue<int> _fpsHistory = new(BarCount);
@@ -63,16 +54,15 @@ public partial class PerformanceOverlayWindow : Window
     private long _previousKernel;
     private long _previousUser;
     private bool _hasPreviousCpuSample;
-    private bool _fpsReadInProgress;
-    private int _fpsPollCount;
     private bool _isAttachedToGame;
 
     public event Action<int?, double?, double?>? MetricsSampled;
 
-    public PerformanceOverlayWindow(string? gameLoopRoot, string? position, string? style = "Telemetry", int sizePercent = 100, int opacityPercent = 96)
+    public PerformanceOverlayWindow(string? gameLoopRoot, string? position, string? style = "Telemetry", int sizePercent = 100, int opacityPercent = 96, Func<int?>? safeFpsProvider = null)
     {
         InitializeComponent();
-        _gameLoopRoot = gameLoopRoot;
+        _ = gameLoopRoot;
+        _safeFpsProvider = safeFpsProvider;
         _position = position;
 
         TelemetryIconHost.Content = LucideIcons.Create("activity", 15, Color.FromRgb(136, 146, 160));
@@ -175,16 +165,11 @@ public partial class PerformanceOverlayWindow : Window
 
         if (++_metricTick % 20 != 0) return;
         ReadHostMetrics();
-        if (_fpsReadInProgress || ++_fpsPollCount % 2 != 0) return;
 
-        _fpsReadInProgress = true;
-        _ = Task.Run(ReadGameFrameRate).ContinueWith(task => Dispatcher.InvokeAsync(() =>
-        {
-            _fpsReadInProgress = false;
-            var reading = task.Status == TaskStatus.RanToCompletion ? task.Result : null;
-            UpdateFpsDisplay(reading);
-            MetricsSampled?.Invoke(reading, _lastCpuPercent, _lastRamGb);
-        }));
+        // Strictly zero-ADB during active PUBG/game sessions: read FPS only from safe in-process DXGI stats (when Frame Gen is active).
+        var reading = _safeFpsProvider?.Invoke();
+        UpdateFpsDisplay(reading);
+        MetricsSampled?.Invoke(reading, _lastCpuPercent, _lastRamGb);
     }
 
     private void UpdateFpsDisplay(int? reading)
@@ -192,7 +177,7 @@ public partial class PerformanceOverlayWindow : Window
         var fpsLabel = reading is { } fps ? fps.ToString(CultureInfo.InvariantCulture) : "—";
         TelemetryFpsText.Text = fpsLabel;
         SplitFpsText.Text = fpsLabel;
-        SplitStatusLabel.Text = reading is null ? "Waiting for PUBG" : "Frame rate";
+        SplitStatusLabel.Text = reading is null ? "Safe mode (no ADB)" : "Frame rate";
 
         if (reading is { } value)
         {
@@ -418,132 +403,6 @@ public partial class PerformanceOverlayWindow : Window
             TelemetryRamText.Text = $"{usedGb:0.0}G";
             SplitRamText.Text = $"{usedGb:0.0} GB";
         }
-    }
-
-    private int? ReadGameFrameRate()
-    {
-        var adbPath = FindAdbPath(_gameLoopRoot);
-        if (adbPath is null) return null;
-
-        var serial = FindConnectedDevice(adbPath);
-        if (serial is null) return null;
-
-        var layers = RunAdb(adbPath, serial, ["shell", "dumpsys", "SurfaceFlinger", "--list"], 3000);
-        var matchingLayers = layers.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(layer => PubgPackages.Any(packageName => layer.Contains(packageName, StringComparison.OrdinalIgnoreCase)))
-            .Where(IsSafeLayerName)
-            .OrderByDescending(layer => layer.Contains("(BLAST)", StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(layer => layer.Contains("SurfaceView", StringComparison.OrdinalIgnoreCase))
-            .ThenBy(layer => layer.Length)
-            .Take(6)
-            .ToArray();
-
-        foreach (var layer in matchingLayers)
-        {
-            // Single-quote layer name so Android /system/bin/sh doesn't choke on (BLAST) or [...]
-            var quotedCommand = $"dumpsys SurfaceFlinger --latency '{layer.Replace("'", "")}'";
-            var output = RunAdb(adbPath, serial, ["shell", quotedCommand], 3000);
-            var timestamps = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Skip(1)
-                .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-                .Where(parts => parts.Length >= 3 && long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-                .Select(parts => long.Parse(parts[2], CultureInfo.InvariantCulture))
-                .Where(value => value > 0 && value < long.MaxValue - 1)
-                .Distinct()
-                .OrderBy(value => value)
-                .TakeLast(45)
-                .ToArray();
-
-            if (timestamps.Length < 5) continue;
-            var elapsedNs = timestamps[^1] - timestamps[0];
-            if (elapsedNs <= 0) continue;
-            var fps = (timestamps.Length - 1) * 1_000_000_000d / elapsedNs;
-            if (fps is >= 1 and <= 300) return (int)Math.Round(fps);
-        }
-
-        return null;
-    }
-
-    private static string? FindConnectedDevice(string adbPath)
-    {
-        var output = RunAdb(adbPath, null, ["devices"], 3000);
-        var serial = ParseConnectedDevice(output);
-        if (serial is not null) return serial;
-
-        RunAdb(adbPath, null, ["connect", "127.0.0.1:5555"], 3000);
-        output = RunAdb(adbPath, null, ["devices"], 3000);
-        return ParseConnectedDevice(output);
-    }
-
-    private static string? ParseConnectedDevice(string output)
-    {
-        foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Skip(1))
-        {
-            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (columns.Length >= 2 && columns[1] == "device" &&
-                Regex.IsMatch(columns[0], @"^[A-Za-z0-9._:-]+$"))
-                return columns[0];
-        }
-        return null;
-    }
-
-    private static bool IsSafeLayerName(string value) =>
-        Regex.IsMatch(value, @"^[A-Za-z0-9._/:#\[\]()+ -]{1,300}$");
-
-    private static string RunAdb(string executable, string? serial, IEnumerable<string> arguments, int timeoutMs)
-    {
-        try
-        {
-            var startInfo = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            if (!string.IsNullOrWhiteSpace(serial))
-            {
-                startInfo.ArgumentList.Add("-s");
-                startInfo.ArgumentList.Add(serial);
-            }
-            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-
-            using var process = Process.Start(startInfo);
-            if (process is null) return "";
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(timeoutMs))
-            {
-                try { process.Kill(entireProcessTree: true); } catch { }
-                return "";
-            }
-            return stdout.GetAwaiter().GetResult();
-        }
-        catch
-        {
-            return "";
-        }
-    }
-
-    private static string? FindAdbPath(string? root)
-    {
-        if (string.IsNullOrWhiteSpace(root)) return null;
-        var candidates = new List<string>
-        {
-            Path.Combine(root, "ui", "adb.exe"),
-            Path.Combine(root, "Application", "adb.exe")
-        };
-        var applicationDirectory = Path.Combine(root, "Application");
-        try
-        {
-            if (Directory.Exists(applicationDirectory))
-                candidates.AddRange(Directory.EnumerateDirectories(applicationDirectory)
-                    .OrderByDescending(path => path, StringComparer.OrdinalIgnoreCase)
-                    .Select(path => Path.Combine(path, "adb.exe")));
-        }
-        catch { }
-
-        return candidates.FirstOrDefault(File.Exists);
     }
 
     private static long ToInt64(FILETIME fileTime) => ((long)(uint)fileTime.dwHighDateTime << 32) | (uint)fileTime.dwLowDateTime;
