@@ -1001,15 +1001,30 @@
                     ToolTip="Library"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
-            <TextBlock Grid.Column="0"
-                       Grid.ColumnSpan="7"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       IsHitTestVisible="False"
-                       Foreground="#F2F4F7"
-                       FontSize="13.5"
-                       FontWeight="SemiBold"
-                       Text="Simple" />
+            <StackPanel Grid.Column="0"
+                        Grid.ColumnSpan="7"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                <TextBlock x:Name="AppTitleBarText"
+                           VerticalAlignment="Center"
+                           Foreground="#F2F4F7"
+                           FontSize="13.5"
+                           FontWeight="SemiBold"
+                           Text="Simple" />
+                <Border x:Name="AppTitleBarBetaBadge"
+                        Visibility="Collapsed"
+                        Margin="7,0,0,0"
+                        Padding="6,1.5"
+                        CornerRadius="5"
+                        Background="#2E1418"
+                        BorderBrush="#7F1D28"
+                        BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="BETA" FontSize="9.5" FontWeight="Bold" Foreground="#FB7185" />
+                </Border>
+            </StackPanel>
 
             <Button x:Name="PowerToolbarButton"
                     Grid.Column="2"
@@ -2469,19 +2484,12 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="STATUS" Style="{StaticResource GroupedSectionHeaderStyle}" />
-                                    <Border Style="{StaticResource GroupedSectionStyle}">
-                                        <Border Style="{StaticResource GroupedRowStyle}">
-                                            <StackPanel>
-                                                <DockPanel>
-                                                    <TextBlock x:Name="FrameGenerationGpuText" DockPanel.Dock="Right" FontSize="11.5" Foreground="#828C9C" VerticalAlignment="Center" Text="Detecting GPU…" />
-                                                    <TextBlock Text="Live status" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
-                                                </DockPanel>
-                                                <TextBlock x:Name="FrameGenerationStatusText" Text="Off" Margin="0,5,0,0" FontSize="11.5" Foreground="#828C9C" />
-                                                <TextBlock x:Name="FrameGenerationFpsText" Text="Source —  ·  Output —" Margin="0,2,0,0" FontSize="11.5" Foreground="#C5CBD4" />
-                                            </StackPanel>
-                                        </Border>
-                                    </Border>
+                                    <!-- Hidden live status controls (kept collapsed for clean UI) -->
+                                    <StackPanel Visibility="Collapsed">
+                                        <TextBlock x:Name="FrameGenerationGpuText" />
+                                        <TextBlock x:Name="FrameGenerationStatusText" />
+                                        <TextBlock x:Name="FrameGenerationFpsText" />
+                                    </StackPanel>
                                 </StackPanel>
 
                                 <!-- OVERLAY SETTINGS -->
@@ -2688,96 +2696,75 @@
                                         </RadioButton>
                                     </Grid>
 
-                                    <!-- Corner Position -->
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="OverlayPositionInput" Width="176"
-                                                      AutomationProperties.Name="Overlay position"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="OverlayPositionInput_SelectionChanged"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Screen corner" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Pins the overlay inside that corner of the GameLoop game window." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <!-- Size Slider -->
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
-                                                <Slider x:Name="OverlaySizeSlider" Width="154" Minimum="70" Maximum="140" Value="100"
-                                                        TickFrequency="5" IsSnapToTickEnabled="True"
-                                                        Style="{StaticResource SettingsSliderStyle}"
-                                                        ValueChanged="OverlaySizeSlider_ValueChanged" />
-                                                <TextBlock x:Name="OverlaySizeValueText" Width="44" TextAlignment="Right"
-                                                           VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"
-                                                           Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="100%" />
-                                            </StackPanel>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Size" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Scale the overlay card smaller or larger to fit your display." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <!-- Transparency / Opacity Slider -->
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
-                                                <Slider x:Name="OverlayOpacitySlider" Width="154" Minimum="35" Maximum="100" Value="96"
-                                                        TickFrequency="5" IsSnapToTickEnabled="True"
-                                                        Style="{StaticResource SettingsSliderStyle}"
-                                                        ValueChanged="OverlayOpacitySlider_ValueChanged" />
-                                                <TextBlock x:Name="OverlayOpacityValueText" Width="44" TextAlignment="Right"
-                                                           VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"
-                                                           Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="96%" />
-                                            </StackPanel>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Opacity" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3"
-                                                           Text="Adjust how transparent the overlay appears over PUBG." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <!-- 60-Second Benchmark -->
-                                    <TextBlock Text="BENCHMARK" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                    <!-- Position, Size & Opacity (Apple Grouped List) -->
+                                    <TextBlock Text="APPEARANCE &amp; POSITION" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,8,0,7" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
-                                            <DockPanel>
-                                                <Button x:Name="BenchmarkToggleButton"
-                                                        DockPanel.Dock="Right"
-                                                        Margin="18,0,0,0"
-                                                        MinWidth="124"
-                                                        Content="Run benchmark"
-                                                        Click="BenchmarkToggleButton_Click"
-                                                        Style="{StaticResource SecondaryButtonStyle}" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="60-second benchmark" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock x:Name="BenchmarkStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Start it, then play PUBG for a minute: records average FPS, 1% low, CPU and RAM." />
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <Border x:Name="BenchmarkResultCard" Margin="0,12,0,0" Padding="14,10"
-                                                    Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9"
-                                                    Visibility="Collapsed">
-                                                <TextBlock x:Name="BenchmarkResultText" FontFamily="Consolas" FontSize="11.5"
-                                                           Foreground="#DCE4EE" TextWrapping="Wrap" />
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="OverlayPositionInput" Width="176"
+                                                              AutomationProperties.Name="Overlay position"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="OverlayPositionInput_SelectionChanged"
+                                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Screen corner" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Pins the overlay inside that corner of GameLoop." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                                                        <Slider x:Name="OverlaySizeSlider" Width="154" Minimum="70" Maximum="140" Value="100"
+                                                                TickFrequency="5" IsSnapToTickEnabled="True"
+                                                                Style="{StaticResource SettingsSliderStyle}"
+                                                                ValueChanged="OverlaySizeSlider_ValueChanged" />
+                                                        <TextBlock x:Name="OverlaySizeValueText" Width="44" TextAlignment="Right"
+                                                                   VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="100%" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Size" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Scale the overlay card smaller or larger." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                                                        <Slider x:Name="OverlayOpacitySlider" Width="154" Minimum="35" Maximum="100" Value="96"
+                                                                TickFrequency="5" IsSnapToTickEnabled="True"
+                                                                Style="{StaticResource SettingsSliderStyle}"
+                                                                ValueChanged="OverlayOpacitySlider_ValueChanged" />
+                                                        <TextBlock x:Name="OverlayOpacityValueText" Width="44" TextAlignment="Right"
+                                                                   VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="#4F8EF7" Typography.NumeralAlignment="Tabular" Text="96%" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Opacity" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Adjust overlay transparency over PUBG." />
+                                                    </StackPanel>
+                                                </DockPanel>
                                             </Border>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
-                                        <StackPanel>
-                                            <TextBlock Text="How metrics are read (zero background ADB)" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
-                                            <TextBlock Margin="0,6,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="CPU and RAM come directly from Windows. No ADB daemon or DLL injection runs while PUBG is active — live FPS is displayed automatically when Simple’s DX11 Frame Generation layer is active." />
-                                        </StackPanel>
-                                    </Border>
+                                    <!-- Hidden legacy benchmark controls (removed from UI) -->
+                                    <StackPanel Visibility="Collapsed">
+                                        <Button x:Name="BenchmarkToggleButton" Click="BenchmarkToggleButton_Click" />
+                                        <TextBlock x:Name="BenchmarkStatusText" />
+                                        <Border x:Name="BenchmarkResultCard"><TextBlock x:Name="BenchmarkResultText" /></Border>
+                                    </StackPanel>
                                 </StackPanel>
 
                                 <!-- STREAMING SETTINGS (Apple Grouped Lists) -->
@@ -2801,22 +2788,24 @@
                                                 </DockPanel>
                                             </Border>
 
-                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+                                            <StackPanel x:Name="DiscordRpcFpsRowContainer" Visibility="Collapsed">
+                                                <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <Border Style="{StaticResource GroupedRowStyle}">
-                                                <DockPanel>
-                                                    <CheckBox x:Name="DiscordRpcShowFpsToggle"
-                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                              Style="{StaticResource SettingsToggleStyle}"
-                                                              Checked="DiscordRpcOption_Changed"
-                                                              Unchecked="DiscordRpcOption_Changed" />
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Show live FPS on Discord" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
-                                                        <TextBlock x:Name="DiscordRpcStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" TextWrapping="Wrap"
-                                                                   Text="Connects automatically when Discord is open." />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </Border>
+                                                <Border Style="{StaticResource GroupedRowStyle}">
+                                                    <DockPanel>
+                                                        <CheckBox x:Name="DiscordRpcShowFpsToggle"
+                                                                  DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                                  Style="{StaticResource SettingsToggleStyle}"
+                                                                  Checked="DiscordRpcOption_Changed"
+                                                                  Unchecked="DiscordRpcOption_Changed" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="Show live FPS on Discord" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                            <TextBlock x:Name="DiscordRpcStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" TextWrapping="Wrap"
+                                                                       Text="Connects automatically when Discord is open." />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
 
@@ -2982,26 +2971,53 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- ABOUT & DIAGNOSTICS (Apple Grouped List) -->
-                                <StackPanel x:Name="AboutSettingsPanel" Visibility="Collapsed">
-                                    <TextBlock Text="APPLICATION" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                <!-- SIMPLE BETA PROGRAM (ABOVE ABOUT) -->
+                                <StackPanel x:Name="BetaSettingsPanel" Visibility="Collapsed">
+                                    <!-- Beta Hero Card -->
+                                    <Border Style="{StaticResource GroupedSectionStyle}" Padding="20,18">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="14"
+                                                    Background="#1E1114" BorderBrush="#4C1D24" BorderThickness="1"
+                                                    Margin="0,0,16,0" VerticalAlignment="Center" ClipToBounds="True">
+                                                <Image Source="Assets/SimpleBetaLogo.png"
+                                                       Width="56" Height="56"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+                                            <Button x:Name="BetaProgramSwitchButton"
+                                                    DockPanel.Dock="Right"
+                                                    Margin="16,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Content="Join Beta"
+                                                    Click="BetaProgramSwitchButton_Click"
+                                                    Style="{StaticResource SettingsActionButtonStyle}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Simple Beta Program" FontSize="15.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Margin="9,0,0,0" Padding="7,2" CornerRadius="6"
+                                                            Background="#2B1418" BorderBrush="#6B212C" BorderThickness="1" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="BetaProgramStateBadgeText" Text="Invite-Only" FontSize="10" FontWeight="SemiBold" Foreground="#FB7185" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock x:Name="BetaChannelStatusText"
+                                                           Margin="0,4,0,0" FontSize="12" Foreground="#8892A2" TextWrapping="Wrap"
+                                                           Text="Switch Simple to the Beta channel for early features, Beta branding, and Beta Discord presence." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <TextBlock Text="BETA ACCESS &amp; ACCOUNT" Style="{StaticResource GroupedSectionHeaderStyle}" />
                                     <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
                                             <Border Style="{StaticResource GroupedRowStyle}">
                                                 <DockPanel>
-                                                    <Image DockPanel.Dock="Left"
-                                                           Source="Assets/SimpleLogo.png"
-                                                           Width="36" Height="36"
-                                                           Margin="0,0,14,0"
-                                                           VerticalAlignment="Center"
-                                                           RenderOptions.BitmapScalingMode="HighQuality" />
-                                                    <Border DockPanel.Dock="Right" Background="#1D222B" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
-                                                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.4 · Beta 7.0.19.12" />
+                                                    <Border DockPanel.Dock="Right" Padding="9,3" CornerRadius="6"
+                                                            Background="#1B1F28" BorderBrush="#2C3340" BorderThickness="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="Coming soon" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" />
                                                     </Border>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Simple for GameLoop Beta" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock x:Name="AboutVersionDetailText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
-                                                                   Text="GameLoop Beta v7.0.19.12 companion app." />
+                                                        <TextBlock Text="Simple Account &amp; Invite Pass" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Sign in to unlock invite-only Beta builds and upcoming Pro features." />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
@@ -3010,14 +3026,128 @@
 
                                             <Border Style="{StaticResource GroupedRowStyle}">
                                                 <DockPanel>
+                                                    <TextBlock x:Name="BetaDiscordAppIdText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                               FontFamily="Consolas" FontSize="11.5" Foreground="#8E98A8" Text="Stable · 1586807532108914821" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Discord Beta Presence" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Automatically switches your Discord status to Simple Beta when enabled." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="BetaBrandingStatusText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                               FontSize="11.5" FontWeight="Medium" Foreground="#8E98A8" Text="Stable Logo" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="App Icon &amp; Shortcut Branding" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Switches app window icon, title, and shortcuts to Simple Beta." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- ABOUT & UPDATES (Premium Apple Grouped List) -->
+                                <StackPanel x:Name="AboutSettingsPanel" Visibility="Collapsed">
+                                    <!-- Premium Branding Hero -->
+                                    <Border Style="{StaticResource GroupedSectionStyle}" Padding="24,22">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="64" Height="64" CornerRadius="16"
+                                                    Background="#11141A" BorderBrush="#28303E" BorderThickness="1"
+                                                    Margin="0,0,18,0" VerticalAlignment="Center" ClipToBounds="True">
+                                                <Image x:Name="AboutAppLogoImage"
+                                                       Source="Assets/SimpleLogo.png"
+                                                       Width="64" Height="64"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                <Border x:Name="AboutChannelBadge" Background="#17241D" BorderBrush="#27523A" BorderThickness="1" CornerRadius="7" Padding="9,4" Margin="0,0,8,0">
+                                                    <TextBlock x:Name="AboutChannelBadgeText" FontSize="11" FontWeight="SemiBold" Foreground="#4ADE80" Text="Stable" />
+                                                </Border>
+                                                <Border Background="#1B202A" BorderBrush="#2D3442" BorderThickness="1" CornerRadius="7" Padding="10,4">
+                                                    <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.4.0" />
+                                                </Border>
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock x:Name="AboutAppNameText" Text="Simple" FontSize="18" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock x:Name="AboutVersionDetailText" Margin="0,4,0,0" FontSize="12" Foreground="#8892A2" TextWrapping="Wrap"
+                                                           Text="Clean, lightweight companion for GameLoop Beta." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <TextBlock Text="UPDATES &amp; CHANNEL" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button x:Name="CheckUpdatesButton"
+                                                            DockPanel.Dock="Right"
+                                                            Margin="14,0,0,0"
+                                                            Content="Check for Updates"
+                                                            Click="CheckUpdatesButton_Click"
+                                                            Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Software Update" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="AboutUpdateStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
+                                                                   Text="Version 0.4.0 · Click to check GitHub for newer builds." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                            Content="Manage"
+                                                            Click="OpenBetaProgramButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Release Channel" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="AboutReleaseChannelText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Stable channel · Switch to Beta Program for early access." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="DIAGNOSTICS &amp; CREDITS" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                                                         <Button Content="Refresh" Click="RefreshStatusButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
-                                                        <Button Content="Open backups" Click="OpenBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <Button Content="Open Backups" Click="OpenBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
                                                     </StackPanel>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="GameLoop bridge &amp; backups" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="GameLoop Bridge &amp; Backups" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
                                                         <TextBlock x:Name="AboutBridgeDetailText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
                                                                    Text="Checking GameLoop Beta configuration..." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                            Content="GitHub"
+                                                            Click="OpenGitHubRepoButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="AL JAME SAMIR" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Simple for GameLoop Beta · github.com/aljamesamir4090/simple" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>

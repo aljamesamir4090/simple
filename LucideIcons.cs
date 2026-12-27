@@ -211,6 +211,12 @@ internal static class LucideIcons
                 yield return Stroke("M12,19 V22 M8,22 H16");
                 break;
 
+            case "sparkles":
+                yield return Stroke("M12,3 L14.1,8.9 L20,11 L14.1,13.1 L12,19 L9.9,13.1 L4,11 L9.9,8.9 Z");
+                yield return Stroke("M19,3 V6 M17.5,4.5 H20.5");
+                yield return Stroke("M5,17 V19.5 M3.75,18.25 H6.25");
+                break;
+
             default:
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M12,16 V12 M12,8 H12.01");

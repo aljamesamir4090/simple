@@ -193,7 +193,10 @@ internal static class PubgActiveSavEditor
         if (!GameLoopVhdExt4Bridge.TryReadActiveSav(gameLoopRoot, out var loc, out var err) || loc is null)
             return new ActiveSavOperationResult(false, err.Contains("running", StringComparison.OrdinalIgnoreCase), err);
 
-        var backupPath = SaveProtectedBackup(loc.FileBytes, loc.PackageName);
+        // Only auto-create the protected [ORIGINAL] backup once — never spam duplicate backups on every Apply.
+        Directory.CreateDirectory(BackupDirectory);
+        var existingOriginal = Directory.EnumerateFiles(BackupDirectory, "ORIGINAL-*-Active.sav").FirstOrDefault();
+        var backupPath = existingOriginal ?? SaveProtectedBackup(loc.FileBytes, loc.PackageName);
 
         var patched = (byte[])loc.FileBytes.Clone();
         var combatGfx = GraphicsLabelToValue(desired.CombatGraphics);

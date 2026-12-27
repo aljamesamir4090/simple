@@ -15,9 +15,14 @@ namespace Simple;
 public sealed class DiscordRichPresenceClient : IDisposable
 {
     /// <summary>
-    /// Official public Discord Application ID for Simple (safe to embed; not a secret).
+    /// Official public Discord Application ID for Simple Stable (safe to embed; not a secret).
     /// </summary>
     public const string OfficialSimpleClientId = "1586807532108914821";
+
+    /// <summary>
+    /// Official public Discord Application ID for Simple Beta Program (safe to embed; not a secret).
+    /// </summary>
+    public const string OfficialBetaClientId = "1586835488096915588";
 
     private const int OpHandshake = 0;
     private const int OpFrame = 1;

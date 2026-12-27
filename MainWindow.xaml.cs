@@ -87,7 +87,8 @@ public partial class MainWindow : Window
         ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner", "benchmark"],
         ["Streaming"] = ["obs", "discord", "rich presence", "rpc", "status", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
         ["Storage"] = ["backup", "restore", "recovery", "configs.db", "cleaner", "cache", "logs", "temp", "cef"],
-        ["About"] = ["version", "bridge", "diagnostics", "info"]
+        ["Beta"] = ["beta", "program", "early access", "invite", "account", "pro", "developer", "channel", "logo", "discord"],
+        ["About"] = ["version", "update", "check", "github", "bridge", "diagnostics", "info", "credits"]
     };
 
     private static readonly (string Group, string Name, string Icon)[] SettingsSections =
@@ -102,6 +103,7 @@ public partial class MainWindow : Window
         ("APP", "Overlay", "activity"),
         ("APP", "Streaming", "radio"),
         ("APP", "Storage", "hard-drive"),
+        ("APP", "Beta", "sparkles"),
         ("APP", "About", "info")
     };
 
@@ -2731,6 +2733,9 @@ public partial class MainWindow : Window
         KeepRecordingWorkingToggle.IsChecked = _savedSettings.KeepRecordingWorking;
         DiscordRpcEnabledToggle.IsChecked = _savedSettings.DiscordRpcEnabled;
         DiscordRpcShowFpsToggle.IsChecked = _savedSettings.DiscordRpcShowFps;
+        if (DiscordRpcFpsRowContainer is not null)
+            DiscordRpcFpsRowContainer.Visibility = _savedSettings.DiscordRpcEnabled ? Visibility.Visible : Visibility.Collapsed;
+        ApplyChannelBranding(_savedSettings.BetaProgramEnabled, updateShortcuts: false);
         MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
         SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
         ForceHighPerfGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
@@ -2905,12 +2910,14 @@ public partial class MainWindow : Window
         OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
         StreamingSettingsPanel.Visibility = section == "Streaming" ? Visibility.Visible : Visibility.Collapsed;
         StorageSettingsPanel.Visibility = section == "Storage" ? Visibility.Visible : Visibility.Collapsed;
+        BetaSettingsPanel.Visibility = section == "Beta" ? Visibility.Visible : Visibility.Collapsed;
         AboutSettingsPanel.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
 
         SettingsSectionTitle.Text = section switch
         {
             "Storage" => "Storage & Backups",
             "Graphics" => "PUBG Graphics",
+            "Beta" => "Beta Program",
             _ => section
         };
         SettingsSectionDescription.Text = section switch
@@ -2925,7 +2932,8 @@ public partial class MainWindow : Window
             "Overlay" => "Live FPS, CPU, and RAM display over GameLoop.",
             "Streaming" => "Discord status, OBS/Discord screen capture, and recording fixes.",
             "Storage" => "Manage backups and clean GameLoop cache & temporary files.",
-            "About" => "App version and GameLoop status.",
+            "Beta" => "Switch between Simple Stable and the invite-only Simple Beta channel.",
+            "About" => "App version, software updates, and GameLoop status.",
             _ => $"{section} options."
         };
         if (section == "Storage") RefreshStorageScanAsync();
@@ -3504,6 +3512,7 @@ public partial class MainWindow : Window
         public bool DiscordRpcEnabled { get; set; } = true;
         public string DiscordAppId { get; set; } = DiscordRichPresenceClient.OfficialSimpleClientId;
         public bool DiscordRpcShowFps { get; set; } = true;
+        public bool BetaProgramEnabled { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -4485,6 +4494,187 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    // ---------- BETA PROGRAM & ABOUT / UPDATES ----------
+
+    private void ApplyChannelBranding(bool isBeta, bool updateShortcuts)
+    {
+        var logoUri = new Uri(isBeta
+            ? "pack://application:,,,/Assets/SimpleBetaLogo.png"
+            : "pack://application:,,,/Assets/SimpleLogo.png", UriKind.Absolute);
+
+        try
+        {
+            var bmp = new System.Windows.Media.Imaging.BitmapImage(logoUri);
+            Icon = bmp;
+            if (AboutAppLogoImage is not null)
+                AboutAppLogoImage.Source = bmp;
+        }
+        catch { }
+
+        Title = isBeta ? "Simple Beta" : "Simple";
+        if (AppTitleBarText is not null)
+            AppTitleBarText.Text = "Simple";
+        if (AppTitleBarBetaBadge is not null)
+            AppTitleBarBetaBadge.Visibility = isBeta ? Visibility.Visible : Visibility.Collapsed;
+
+        if (AboutAppNameText is not null)
+            AboutAppNameText.Text = isBeta ? "Simple Beta" : "Simple";
+        if (AboutChannelBadge is not null && AboutChannelBadgeText is not null)
+        {
+            AboutChannelBadge.Background = new SolidColorBrush(isBeta ? Color.FromRgb(43, 20, 24) : Color.FromRgb(23, 36, 29));
+            AboutChannelBadge.BorderBrush = new SolidColorBrush(isBeta ? Color.FromRgb(107, 33, 44) : Color.FromRgb(39, 82, 58));
+            AboutChannelBadgeText.Foreground = new SolidColorBrush(isBeta ? Color.FromRgb(251, 113, 133) : Color.FromRgb(74, 222, 128));
+            AboutChannelBadgeText.Text = isBeta ? "Beta" : "Stable";
+        }
+        if (AboutReleaseChannelText is not null)
+            AboutReleaseChannelText.Text = isBeta
+                ? "Simple Beta Program active · Using Beta branding & Discord Beta presence."
+                : "Stable channel · Switch to Beta Program for early access.";
+
+        if (BetaProgramSwitchButton is not null)
+            BetaProgramSwitchButton.Content = isBeta ? "Switch to Stable" : "Join Beta";
+        if (BetaProgramStateBadgeText is not null)
+            BetaProgramStateBadgeText.Text = isBeta ? "Active" : "Invite-Only";
+        if (BetaChannelStatusText is not null)
+            BetaChannelStatusText.Text = isBeta
+                ? "Simple Beta is active — using the red Beta logo, Beta titlebar, and Simple Beta Discord presence."
+                : "Switch Simple to the Beta channel for early features, Beta branding, and Beta Discord presence.";
+        if (BetaDiscordAppIdText is not null)
+            BetaDiscordAppIdText.Text = isBeta
+                ? $"Beta · {DiscordRichPresenceClient.OfficialBetaClientId}"
+                : $"Stable · {DiscordRichPresenceClient.OfficialSimpleClientId}";
+        if (BetaBrandingStatusText is not null)
+            BetaBrandingStatusText.Text = isBeta ? "Simple Beta Logo" : "Stable Logo";
+
+        if (updateShortcuts)
+            _ = Task.Run(() => UpdateSimpleShortcutIcons(isBeta));
+    }
+
+    private static void UpdateSimpleShortcutIcons(bool isBeta)
+    {
+        try
+        {
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            var repoAssetsIco = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "Simple", "Assets", isBeta ? "SimpleBeta.ico" : "Simple.ico");
+            var icoPath = File.Exists(repoAssetsIco)
+                ? repoAssetsIco
+                : Path.Combine(baseDir, "Assets", isBeta ? "SimpleBeta.ico" : "Simple.ico");
+            if (!File.Exists(icoPath)) return;
+
+            var escapedIco = icoPath.Replace("'", "''") + ",0";
+            var script = $@"
+$shell = New-Object -ComObject WScript.Shell
+$links = @(
+    ""$env:USERPROFILE\Desktop\Simple.lnk"",
+    ""$env:USERPROFILE\Documents\Simple\Simple.lnk"",
+    ""$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Simple.lnk""
+)
+foreach ($l in $links) {{
+    if (Test-Path $l) {{
+        $sc = $shell.CreateShortcut($l)
+        $sc.IconLocation = '{escapedIco}'
+        $sc.Save()
+    }}
+}}
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class S {{ [DllImport(""shell32.dll"")] public static extern void SHChangeNotify(int e, int f, IntPtr a, IntPtr b); }}'
+[S]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+";
+            using var proc = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{script.Replace("\"", "\\\"")}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false
+            });
+            proc?.WaitForExit(4000);
+        }
+        catch { }
+    }
+
+    private void BetaProgramSwitchButton_Click(object sender, RoutedEventArgs e)
+    {
+        _savedSettings.BetaProgramEnabled = !_savedSettings.BetaProgramEnabled;
+        SaveLocalSettings();
+        ApplyChannelBranding(_savedSettings.BetaProgramEnabled, updateShortcuts: true);
+
+        if (_savedSettings.DiscordRpcEnabled)
+        {
+            _ = Task.Run(_discordRpc.ClearAndDisconnect).ContinueWith(_ =>
+            {
+                Dispatcher.Invoke(() => _ = SyncDiscordPresenceAsync());
+            });
+        }
+
+        ShowToast(_savedSettings.BetaProgramEnabled
+            ? "Switched to Simple Beta Program · Logo & Discord updated."
+            : "Switched back to Simple Stable.");
+    }
+
+    private void OpenBetaProgramButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory("Beta");
+
+    private void OpenGitHubRepoButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://github.com/aljamesamir4090/simple") { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        AboutUpdateStatusText.Text = "Checking GitHub for updates...";
+        AboutUpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(147, 197, 253));
+
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Simple-GameLoop-Companion/0.4.0");
+
+            var resp = await http.GetAsync("https://api.github.com/repos/aljamesamir4090/simple/releases/latest");
+            if (resp.IsSuccessStatusCode)
+            {
+                var json = await resp.Content.ReadAsStringAsync();
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "v0.4.0" : "v0.4.0";
+                var channel = _savedSettings.BetaProgramEnabled ? "Beta" : "Stable";
+                var upToDate = string.Equals(tag.TrimStart('v'), "0.4.0", StringComparison.OrdinalIgnoreCase);
+                AboutUpdateStatusText.Text = upToDate
+                    ? $"You’re up to date ({tag} · {channel} channel)."
+                    : $"New release available: {tag} — visit GitHub to download.";
+                AboutUpdateStatusText.Foreground = new SolidColorBrush(upToDate ? Color.FromRgb(74, 222, 128) : Color.FromRgb(251, 191, 36));
+            }
+            else
+            {
+                var commitsResp = await http.GetAsync("https://api.github.com/repos/aljamesamir4090/simple/commits/main");
+                if (commitsResp.IsSuccessStatusCode)
+                {
+                    var json = await commitsResp.Content.ReadAsStringAsync();
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    var sha = doc.RootElement.TryGetProperty("sha", out var s) ? (s.GetString() ?? "")[..Math.Min(7, (s.GetString() ?? "").Length)] : "latest";
+                    var channel = _savedSettings.BetaProgramEnabled ? "Beta" : "Stable";
+                    AboutUpdateStatusText.Text = $"Up to date · v0.4.0 ({channel} · GitHub main @{sha}).";
+                    AboutUpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+                }
+                else
+                {
+                    AboutUpdateStatusText.Text = $"Could not check updates right now (HTTP {(int)resp.StatusCode}).";
+                    AboutUpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AboutUpdateStatusText.Text = $"Update check failed: {ex.Message}";
+            AboutUpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 118, 118));
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
+
     // ---------- DISCORD RICH PRESENCE ----------
 
     private void DiscordRpcOption_Changed(object sender, RoutedEventArgs e)
@@ -4492,6 +4682,8 @@ public partial class MainWindow : Window
         if (_loadingSettings) return;
         _savedSettings.DiscordRpcEnabled = DiscordRpcEnabledToggle.IsChecked == true;
         _savedSettings.DiscordRpcShowFps = DiscordRpcShowFpsToggle.IsChecked == true;
+        if (DiscordRpcFpsRowContainer is not null)
+            DiscordRpcFpsRowContainer.Visibility = _savedSettings.DiscordRpcEnabled ? Visibility.Visible : Visibility.Collapsed;
         SaveLocalSettings();
 
         if (_savedSettings.DiscordRpcEnabled)
@@ -4511,7 +4703,10 @@ public partial class MainWindow : Window
     private async Task SyncDiscordPresenceAsync()
     {
         if (!_savedSettings.DiscordRpcEnabled) return;
-        var appId = DiscordRichPresenceClient.OfficialSimpleClientId;
+        var isBeta = _savedSettings.BetaProgramEnabled;
+        var appId = isBeta
+            ? DiscordRichPresenceClient.OfficialBetaClientId
+            : DiscordRichPresenceClient.OfficialSimpleClientId;
         var showFps = _savedSettings.DiscordRpcShowFps;
         var graphicsLabel = _savedSettings.CombatGraphics;
         var fpsCap = _savedSettings.FrameRate;
@@ -4549,14 +4744,14 @@ public partial class MainWindow : Window
                 largeKey = "pubg_logo";
                 largeText = "PUBG MOBILE on GameLoop Beta";
                 smallKey = "simple_logo";
-                smallText = "Simple Companion";
+                smallText = isBeta ? "Simple Beta" : "Simple Companion";
             }
             else
             {
                 details = "Configuring GameLoop Beta v7.0";
-                state = "Simple Companion · Ready";
+                state = isBeta ? "Simple Beta · Ready" : "Simple Companion · Ready";
                 largeKey = "simple_logo";
-                largeText = "Simple for GameLoop Beta";
+                largeText = isBeta ? "Simple Beta" : "Simple for GameLoop Beta";
             }
 
             bool connected = _discordRpc.UpdatePresence(

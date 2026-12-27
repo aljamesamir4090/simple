@@ -18,5 +18,7 @@
     <Resource Include="Assets\PubgMobile.png" />
     <None Remove="Assets\SimpleLogo.png" />
     <Resource Include="Assets\SimpleLogo.png" />
+    <None Remove="Assets\SimpleBetaLogo.png" />
+    <Resource Include="Assets\SimpleBetaLogo.png" />
   </ItemGroup>
 </Project>
