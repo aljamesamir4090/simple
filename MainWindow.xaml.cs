@@ -201,6 +201,8 @@ public partial class MainWindow : Window
             if (_savedSettings.ForceHighPerfGpu) ApplyWindowsHighPerfGpuPreference(enable: true);
             if (_savedSettings.AudioHighPriorityEnabled) GameLoopAudioRouter.SetAudioDgPriorityBoost(true, out _);
             _audioWatchTimer.Start();
+            if (!_savedSettings.HasCompletedOnboarding)
+                Dispatcher.InvokeAsync(ShowOnboardingWizard, DispatcherPriority.ApplicationIdle);
             _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
             if (_savedSettings.DiscordRpcEnabled)
             {
@@ -3513,6 +3515,7 @@ public partial class MainWindow : Window
         public string DiscordAppId { get; set; } = DiscordRichPresenceClient.OfficialSimpleClientId;
         public bool DiscordRpcShowFps { get; set; } = true;
         public bool BetaProgramEnabled { get; set; }
+        public bool HasCompletedOnboarding { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -4492,6 +4495,168 @@ public partial class MainWindow : Window
     {
         try { Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); }
         catch { }
+    }
+
+    // ---------- 1-CLICK SMART PRESETS & FIRST-RUN WIZARD ----------
+
+    private void QuickPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string preset }) return;
+        ApplySmartPreset(preset, showSaveToast: true);
+    }
+
+    private void ApplySmartPreset(string presetKey, bool showSaveToast)
+    {
+        string res, detail, combatGfx, combatFps, combatStyle, lobbyGfx, lobbyFps, lobbyStyle, label;
+        int fps;
+        bool highPriority;
+
+        switch (presetKey)
+        {
+            case "Competitive":
+                label = "Competitive";
+                res = "1080p"; detail = "Smooth"; fps = Math.Min(120, _maximumFrameRate);
+                combatGfx = "Smooth"; combatFps = "Ultra Extreme (120 FPS)"; combatStyle = "Colorful";
+                lobbyGfx = "HD"; lobbyFps = "Extreme+ (90 FPS)"; lobbyStyle = "Colorful";
+                highPriority = true;
+                break;
+            case "Cinematic":
+                label = "Cinematic";
+                res = "1080p"; detail = "HD"; fps = Math.Min(90, _maximumFrameRate);
+                combatGfx = "HDR"; combatFps = "Extreme+ (90 FPS)"; combatStyle = "Colorful";
+                lobbyGfx = "Ultra HDR"; lobbyFps = "Extreme+ (90 FPS)"; lobbyStyle = "Colorful";
+                highPriority = true;
+                break;
+            case "LowEnd":
+                label = "Low-End PC";
+                res = "720p"; detail = "Smooth"; fps = Math.Min(60, _maximumFrameRate);
+                combatGfx = "Super Smooth"; combatFps = "Extreme (60 FPS)"; combatStyle = "Classic";
+                lobbyGfx = "Smooth"; lobbyFps = "Extreme (60 FPS)"; lobbyStyle = "Classic";
+                highPriority = false;
+                break;
+            default:
+                label = "Balanced";
+                res = "1080p"; detail = "HD"; fps = Math.Min(90, _maximumFrameRate);
+                combatGfx = "HD"; combatFps = "Extreme+ (90 FPS)"; combatStyle = "Colorful";
+                lobbyGfx = "HD"; lobbyFps = "Extreme+ (90 FPS)"; lobbyStyle = "Colorful";
+                highPriority = false;
+                break;
+        }
+
+        _loadingSettings = true;
+        GameResolutionInput.SelectedItem = res;
+        RenderDetailInput.SelectedItem = detail;
+        FrameRateInput.SelectedValue = fps;
+        CombatGraphicsInput.SelectedItem = combatGfx;
+        CombatFpsInput.SelectedItem = combatFps;
+        CombatStyleInput.SelectedItem = combatStyle;
+        LobbyGraphicsInput.SelectedItem = lobbyGfx;
+        LobbyFpsInput.SelectedItem = lobbyFps;
+        LobbyStyleInput.SelectedItem = lobbyStyle;
+        ForceHighPerfGpuToggle.IsChecked = true;
+        HighPriorityToggle.IsChecked = highPriority;
+        _loadingSettings = false;
+
+        _savedSettings.CombatGraphics = combatGfx;
+        _savedSettings.CombatFps = combatFps;
+        _savedSettings.CombatStyle = combatStyle;
+        _savedSettings.LobbyGraphics = lobbyGfx;
+        _savedSettings.LobbyFps = lobbyFps;
+        _savedSettings.LobbyStyle = lobbyStyle;
+        _savedSettings.ForceHighPerfGpu = true;
+        _savedSettings.HighPriorityEnabled = highPriority;
+        ApplyWindowsHighPerfGpuPreference(true);
+        ApplyGameLoopProcessPriority(highPriority);
+        SaveLocalSettings();
+        UpdateSaveBar();
+
+        if (showSaveToast)
+            ShowToast($"{label} preset loaded — click Save to apply to GameLoop.");
+    }
+
+    private void OpenOnboardingWizardButton_Click(object sender, RoutedEventArgs e) => ShowOnboardingWizard();
+
+    private void ShowOnboardingWizard()
+    {
+        var hw = GameLoopVmConfig.GetHostHardware();
+        var physCores = hw.PhysicalCores;
+        var logicalThreads = Environment.ProcessorCount;
+        var totalRamGb = hw.TotalRamGb;
+        var gpu = FrameGenerationEngine.DetectPrimaryGpuSummary();
+        var glFound = FindGameLoopInstallPath() is not null;
+
+        OnboardingHardwareText.Text =
+            $"CPU: {physCores} cores / {logicalThreads} threads  ·  RAM: {totalRamGb} GB\n" +
+            $"GPU: {gpu}  ·  GameLoop Beta: {(glFound ? "Connected ✓" : "Not detected")}";
+
+        if (OnboardingLogoImage is not null && AboutAppLogoImage?.Source is not null)
+            OnboardingLogoImage.Source = AboutAppLogoImage.Source;
+
+        // Auto-select best preset for the user's hardware
+        if (physCores <= 2 || totalRamGb <= 8)
+            OnboardingPresetLowEndRadio.IsChecked = true;
+        else if (physCores >= 6 && totalRamGb >= 16)
+            OnboardingPresetCompRadio.IsChecked = true;
+        else
+            OnboardingPresetBalancedRadio.IsChecked = true;
+
+        OnboardingOverlayLayer.Visibility = Visibility.Visible;
+        OnboardingOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        var scaleIn = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        OnboardingCardScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleIn);
+        OnboardingCardScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleIn);
+    }
+
+    private void CloseOnboardingWizard()
+    {
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) => OnboardingOverlayLayer.Visibility = Visibility.Collapsed;
+        OnboardingOverlayLayer.BeginAnimation(OpacityProperty, fadeOut);
+    }
+
+    private void OnboardingSkipButton_Click(object sender, RoutedEventArgs e)
+    {
+        _savedSettings.HasCompletedOnboarding = true;
+        SaveLocalSettings();
+        CloseOnboardingWizard();
+    }
+
+    private void OnboardingApplyButton_Click(object sender, RoutedEventArgs e)
+    {
+        var key = OnboardingPresetCompRadio.IsChecked == true ? "Competitive"
+            : OnboardingPresetCinematicRadio.IsChecked == true ? "Cinematic"
+            : OnboardingPresetLowEndRadio.IsChecked == true ? "LowEnd"
+            : "Balanced";
+
+        ApplySmartPreset(key, showSaveToast: false);
+        _savedSettings.HasCompletedOnboarding = true;
+        SaveLocalSettings();
+        CloseOnboardingWizard();
+
+        // Silently ensure [ORIGINAL] Active.sav backup exists if GameLoop is closed
+        var root = FindGameLoopInstallPath();
+        if (root is not null && !GameLoopSettingsBridge.IsGameLoopRunning(out _))
+        {
+            _ = Task.Run(() =>
+            {
+                if (!Directory.Exists(PubgActiveSavEditor.BackupDirectory) ||
+                    !Directory.EnumerateFiles(PubgActiveSavEditor.BackupDirectory, "ORIGINAL-*-Active.sav").Any())
+                {
+                    PubgActiveSavEditor.BackupCurrentOffline(root);
+                }
+            });
+        }
+
+        ShowToast($"{key} preset ready — click Save in Settings to apply to GameLoop.");
     }
 
     // ---------- BETA PROGRAM & ABOUT / UPDATES ----------

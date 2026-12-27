@@ -1355,8 +1355,51 @@
                                            Foreground="#828C9C"
                                            Text="Resolution, render quality, and FPS limit." />
 
-                                <!-- GAME SETTINGS (Apple Grouped List) -->
+                                <!-- GAME SETTINGS (Apple Grouped List + 1-Click Smart Presets) -->
                                 <StackPanel x:Name="GameSettingsPanel">
+                                    <TextBlock Text="QUICK PRESETS" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <UniformGrid Columns="4" Margin="0,0,0,16">
+                                        <Button x:Name="PresetCompetitiveButton" Margin="0,0,8,0" Padding="14,12"
+                                                Click="QuickPresetButton_Click" Tag="Competitive"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Competitive" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="1080p · Smooth · 120 FPS" Margin="0,3,0,0" FontSize="11" Foreground="#7CB0FF" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button x:Name="PresetBalancedButton" Margin="0,0,8,0" Padding="14,12"
+                                                Click="QuickPresetButton_Click" Tag="Balanced"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Balanced" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="1080p · HD · 90 FPS" Margin="0,3,0,0" FontSize="11" Foreground="#4ADE80" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button x:Name="PresetCinematicButton" Margin="0,0,8,0" Padding="14,12"
+                                                Click="QuickPresetButton_Click" Tag="Cinematic"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Cinematic" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="1080p · HDR · 90 FPS" Margin="0,3,0,0" FontSize="11" Foreground="#C084FC" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button x:Name="PresetLowEndButton" Margin="0" Padding="14,12"
+                                                Click="QuickPresetButton_Click" Tag="LowEnd"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Low-End PC" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="720p · Smooth · 60 FPS" Margin="0,3,0,0" FontSize="11" Foreground="#FBBF24" />
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
                                     <TextBlock Text="DISPLAY &amp; PERFORMANCE" Style="{StaticResource GroupedSectionHeaderStyle}" />
                                     <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
@@ -3141,6 +3184,22 @@
                                             <Border Style="{StaticResource GroupedRowStyle}">
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                            Content="Run Wizard"
+                                                            Click="OpenOnboardingWizardButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="First-Run Auto-Setup" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Detect this PC’s hardware and apply a recommended preset." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Margin="14,0,0,0"
                                                             Content="GitHub"
                                                             Click="OpenGitHubRepoButton_Click"
                                                             Style="{StaticResource SecondaryButtonStyle}" />
@@ -3159,45 +3218,135 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Floating Bottom Save Changes Pill (matches Home floating pill) -->
+                        <!-- Wide Floating Bottom Save Changes Pill (Discord-style left text, right actions) -->
                         <Border x:Name="SaveSettingsBar"
                                 Grid.Row="0"
-                                HorizontalAlignment="Center"
+                                HorizontalAlignment="Stretch"
                                 VerticalAlignment="Bottom"
-                                Margin="0,0,18,14"
+                                MinWidth="480"
+                                MaxWidth="760"
+                                Margin="20,0,36,16"
                                 Background="#14171E"
                                 BorderBrush="#2A3140"
                                 BorderThickness="1"
                                 CornerRadius="22"
-                                Padding="18,7,9,7"
+                                Padding="20,8,10,8"
                                 Visibility="Collapsed"
                                 Effect="{StaticResource DialogShadow}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="7" Height="7" Fill="#4F8EF7" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                <TextBlock x:Name="SettingsValidationText"
-                                           VerticalAlignment="Center"
-                                           FontSize="12.5"
-                                           FontWeight="Medium"
-                                           Foreground="#E2E8F0"
-                                           Margin="0,0,18,0"
-                                           Text="Save changes?" />
-                                <Button Content="Cancel"
-                                        Click="DiscardSettings_Click"
-                                        Padding="14,6"
-                                        FontSize="12"
-                                        Style="{StaticResource SecondaryButtonStyle}" />
-                                <Button x:Name="SaveChangesButton"
-                                        Margin="8,0,0,0"
-                                        Content="Save"
-                                        Padding="16,6"
-                                        FontSize="12"
-                                        Click="SaveSettings_Click"
-                                        Style="{StaticResource SettingsActionButtonStyle}" />
-                            </StackPanel>
+                            <DockPanel LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Content="Cancel"
+                                            Click="DiscardSettings_Click"
+                                            Padding="15,6"
+                                            FontSize="12"
+                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                    <Button x:Name="SaveChangesButton"
+                                            Margin="8,0,0,0"
+                                            Content="Save"
+                                            Padding="18,6"
+                                            FontSize="12"
+                                            Click="SaveSettings_Click"
+                                            Style="{StaticResource SettingsActionButtonStyle}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="#4F8EF7" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="SettingsValidationText"
+                                               VerticalAlignment="Center"
+                                               FontSize="12.5"
+                                               FontWeight="Medium"
+                                               Foreground="#E2E8F0"
+                                               TextTrimming="CharacterEllipsis"
+                                               Text="Save changes?" />
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                     </Grid>
                 </Grid>
             </Grid>
+        </Grid>
+
+        <!-- First-Run Auto-Setup Wizard Modal -->
+        <Grid x:Name="OnboardingOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="108" Background="#C4000000" Visibility="Collapsed" Opacity="0">
+            <Border x:Name="OnboardingCard"
+                    Width="448" MaxWidth="480" Margin="24" Padding="24,22"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#15181F" BorderBrush="#29303E" BorderThickness="1" CornerRadius="16"
+                    RenderTransformOrigin="0.5,0.5"
+                    Effect="{StaticResource DialogShadow}">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="OnboardingCardScale" ScaleX="0.94" ScaleY="0.94" />
+                </Border.RenderTransform>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <Border Width="42" Height="42" CornerRadius="11" Background="#101319" BorderBrush="#28303E" BorderThickness="1" Margin="0,0,13,0" ClipToBounds="True">
+                            <Image x:Name="OnboardingLogoImage" Source="Assets/SimpleLogo.png" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Welcome to Simple" FontSize="17" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                            <TextBlock Text="Quick 1-click setup tailored to your PC." Margin="0,2,0,0" FontSize="12" Foreground="#8892A2" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Background="#101318" BorderBrush="#222732" BorderThickness="1" CornerRadius="10" Padding="13,10" Margin="0,0,14,14">
+                        <TextBlock x:Name="OnboardingHardwareText" FontSize="11.5" LineHeight="18" Foreground="#CBD3DF" TextWrapping="Wrap"
+                                   Text="Detecting CPU, RAM, GPU, and GameLoop Beta..." />
+                    </Border>
+
+                    <TextBlock Text="CHOOSE YOUR PRESET" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="2,0,0,8" />
+                    <StackPanel Margin="0,0,0,14">
+                        <RadioButton x:Name="OnboardingPresetCompRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
+                                     Style="{StaticResource OverlayStyleChoiceCard}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="1080p · 120 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#7CB0FF" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Competitive" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Smooth graphics for max FPS &amp; lowest input lag." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                                </StackPanel>
+                            </DockPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="OnboardingPresetBalancedRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
+                                     Style="{StaticResource OverlayStyleChoiceCard}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="1080p · 90 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#4ADE80" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Balanced" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Sharp HD visuals with smooth 90 FPS." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                                </StackPanel>
+                            </DockPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="OnboardingPresetCinematicRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
+                                     Style="{StaticResource OverlayStyleChoiceCard}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="HDR · 90 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#C084FC" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Cinematic" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Rich HDR / Ultra HDR colors and reflections." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                                </StackPanel>
+                            </DockPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="OnboardingPresetLowEndRadio" GroupName="OnboardingPresetGroup"
+                                     Style="{StaticResource OverlayStyleChoiceCard}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="720p · 60 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Low-End PC" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                    <TextBlock Text="Lightest preset for older CPUs &amp; integrated GPUs." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                                </StackPanel>
+                            </DockPanel>
+                        </RadioButton>
+                    </StackPanel>
+
+                    <DockPanel Margin="0,4,0,0">
+                        <Button DockPanel.Dock="Left" Content="Skip" Click="OnboardingSkipButton_Click"
+                                Style="{StaticResource SecondaryButtonStyle}" Padding="14,7" />
+                        <Button DockPanel.Dock="Right" Content="Apply &amp; Start" Click="OnboardingApplyButton_Click"
+                                Style="{StaticResource SettingsActionButtonStyle}" Padding="18,7" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- In-App Live Close TAC Progress Modal -->
