@@ -3038,7 +3038,27 @@ public partial class MainWindow : Window
         return false;
     }
 
-    // ── OLD GAMELOOP -> GAMELOOP BETA KEYMAPPING CONVERTER ────────────────────────────────────
+    // ── OLD GAMELOOP + GAMELOOP BETA HYBRID KEYMAPPING CONVERTER & LIBRARY ────────────────────
+
+    private KeymapMergeMode GetSelectedKeymapMergeMode()
+    {
+        if (KeymapMergeModeInput?.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var val))
+            return (KeymapMergeMode)val;
+        return KeymapMergeMode.HybridOldCombatBetaVehicles;
+    }
+
+    private void UpdateDefaultKeymapPresetName()
+    {
+        if (KeymapPresetNameInput is null) return;
+        if (KeymapOldModeInput?.SelectedItem is not ComboBoxItem { Tag: OldKeymapModeInfo mode }) return;
+        var mergeMode = GetSelectedKeymapMergeMode();
+        KeymapPresetNameInput.Text = mergeMode switch
+        {
+            KeymapMergeMode.HybridOldCombatBetaVehicles => $"Hybrid ({mode.Name} + Beta Drive)",
+            KeymapMergeMode.BetaBaseOldOverride => $"Beta + Old Combat ({mode.Name})",
+            _ => $"Old GameLoop ({mode.Name})"
+        };
+    }
 
     private void RefreshKeymapStatus()
     {
@@ -3069,6 +3089,25 @@ public partial class MainWindow : Window
         {
             KeymapImportButton.IsEnabled = false;
         }
+
+        // Populate Beta Vehicle & Smart Source templates (prefers Beta Official 1080P #80534 first)
+        KeymapBetaTemplateInput.Items.Clear();
+        foreach (var tpl in summary.BetaTemplates)
+            KeymapBetaTemplateInput.Items.Add(new ComboBoxItem { Content = tpl.Label, Tag = tpl });
+        if (summary.BetaTemplates.Count > 0)
+            KeymapBetaTemplateInput.SelectedIndex = 0;
+
+        // Populate Saved Keymap Library dropdown
+        KeymapLibraryInput.Items.Clear();
+        foreach (var entry in summary.LibraryEntries)
+            KeymapLibraryInput.Items.Add(new ComboBoxItem { Content = entry.DisplayLabel, Tag = entry });
+        bool hasLib = summary.LibraryEntries.Count > 0;
+        if (hasLib) KeymapLibraryInput.SelectedIndex = 0;
+        KeymapLibraryApplyButton.IsEnabled = hasLib && summary.BetaDbFound;
+        KeymapLibraryExportFileButton.IsEnabled = hasLib;
+        KeymapLibraryDeleteButton.IsEnabled = hasLib;
+
+        UpdateDefaultKeymapPresetName();
 
         KeymapRestoreButton.IsEnabled = summary.HasOriginalBackup;
         KeymapBackupSummaryText.Text = summary.HasOriginalBackup
@@ -3124,11 +3163,15 @@ public partial class MainWindow : Window
 
     private void KeymapOldModeInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (KeymapOldModeInput.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo mode } &&
-            KeymapPresetNameInput is not null)
-        {
-            KeymapPresetNameInput.Text = $"Old GameLoop ({mode.Name})";
-        }
+        UpdateDefaultKeymapPresetName();
+    }
+
+    private void KeymapMergeOption_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        var isPureOld = GetSelectedKeymapMergeMode() == KeymapMergeMode.PureOldExact;
+        if (KeymapBetaTemplateInput is not null) KeymapBetaTemplateInput.IsEnabled = !isPureOld;
+        if (KeymapIncludeUtilitiesToggle is not null) KeymapIncludeUtilitiesToggle.IsEnabled = GetSelectedKeymapMergeMode() == KeymapMergeMode.HybridOldCombatBetaVehicles;
+        UpdateDefaultKeymapPresetName();
     }
 
     private async void KeymapImportButton_Click(object sender, RoutedEventArgs e)
@@ -3140,19 +3183,101 @@ public partial class MainWindow : Window
             return;
         }
 
+        var betaTpl = KeymapBetaTemplateInput.SelectedItem is ComboBoxItem { Tag: BetaKeymapTemplateInfo t } ? t : null;
+        var mergeMode = GetSelectedKeymapMergeMode();
+        var includeUtils = KeymapIncludeUtilitiesToggle.IsChecked == true;
         var presetName = KeymapPresetNameInput.Text;
         var activateNow = KeymapActivateImmediatelyToggle.IsChecked == true;
+
         KeymapImportButton.IsEnabled = false;
-        KeymapActionStatusText.Text = $"Converting {mode.Name} and writing into GameLoop Beta Configs.db…";
+        KeymapActionStatusText.Text = $"Building {GameLoopKeymapConverter.GetMergeModeLabel(mergeMode)} & saving to Beta + Library…";
         KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
 
-        var result = await Task.Run(() => GameLoopKeymapConverter.ImportOldModeToBeta(mode, presetName, activateNow));
+        var result = await Task.Run(() => GameLoopKeymapConverter.ImportMergedToBeta(
+            mode, betaTpl, mergeMode, includeUtils, presetName, activateNow, alsoSaveToLibrary: true));
 
         RefreshKeymapStatus();
         KeymapActionStatusText.Text = result.Message;
         KeymapActionStatusText.Foreground = new SolidColorBrush(
             result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
         if (result.Success) ShowToast(result.Message);
+    }
+
+    private async void KeymapLibraryApplyButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (KeymapLibraryInput.SelectedItem is not ComboBoxItem { Tag: KeymapLibraryEntry entry }) return;
+        var activateNow = KeymapActivateImmediatelyToggle.IsChecked == true;
+        KeymapLibraryApplyButton.IsEnabled = false;
+        KeymapActionStatusText.Text = $"Applying Library profile \"{entry.Name}\" to GameLoop Beta…";
+        KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var result = await Task.Run(() => GameLoopKeymapConverter.WriteSolutionXmlToBeta(
+            entry.Name, entry.BetaSolutionXml, entry.ControlCount, $"Library ({entry.MergeModeName})", activateNow));
+
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+        if (result.Success) ShowToast(result.Message);
+    }
+
+    private void KeymapLibraryImportFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Import Simple Keymap Library Profile",
+            Filter = "Simple Keymap Profile (*.simplekeymap.json)|*.simplekeymap.json|JSON (*.json)|*.json",
+            CheckFileExists = true
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var result = GameLoopKeymapConverter.ImportExternalLibraryFile(dlg.FileName);
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+        if (result.Success) ShowToast(result.Message);
+    }
+
+    private void KeymapLibraryExportFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (KeymapLibraryInput.SelectedItem is not ComboBoxItem { Tag: KeymapLibraryEntry entry }) return;
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Simple Keymap Library Profile",
+            Filter = "Simple Keymap Profile (*.simplekeymap.json)|*.simplekeymap.json",
+            FileName = Path.GetFileName(entry.FilePath)
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            File.Copy(entry.FilePath, dlg.FileName, overwrite: true);
+            KeymapActionStatusText.Text = $"Exported \"{entry.Name}\" to {Path.GetFileName(dlg.FileName)}!";
+            KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            ShowToast($"Exported {entry.Name}");
+        }
+        catch (Exception ex)
+        {
+            KeymapActionStatusText.Text = $"Export failed: {ex.Message}";
+            KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+        }
+    }
+
+    private void KeymapLibraryDeleteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (KeymapLibraryInput.SelectedItem is not ComboBoxItem { Tag: KeymapLibraryEntry entry }) return;
+        var result = GameLoopKeymapConverter.DeleteLibraryEntry(entry);
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+    }
+
+    private void KeymapLibraryOpenFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(GameLoopKeymapConverter.LibraryDirectory);
+        Process.Start(new ProcessStartInfo(GameLoopKeymapConverter.LibraryDirectory) { UseShellExecute = true });
     }
 
     private async void KeymapBackupButton_Click(object sender, RoutedEventArgs e)

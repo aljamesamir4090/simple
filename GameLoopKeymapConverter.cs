@@ -9,6 +9,13 @@ using Microsoft.Data.Sqlite;
 
 namespace Simple;
 
+public enum KeymapMergeMode
+{
+    HybridOldCombatBetaVehicles = 0,
+    PureOldExact = 1,
+    BetaBaseOldOverride = 2
+}
+
 public sealed record OldKeymapModeInfo(
     string ModeId,
     string Name,
@@ -22,11 +29,31 @@ public sealed record OldKeymapModeInfo(
         : $"{Name}  (Mode {ModeId} · {SimpleKeyCount + ExtendedKeyCount} keys)";
 }
 
+public sealed record BetaKeymapTemplateInfo(
+    string DbKey,
+    string Label,
+    bool IsOfficialTemplate,
+    int ControlCount,
+    string RawXml);
+
 public sealed record BetaKeymapPresetInfo(
     string SolutionId,
     string Name,
     bool IsActive,
     int ControlCount);
+
+public sealed record KeymapLibraryEntry(
+    string Id,
+    string Name,
+    string MergeModeName,
+    string SourceSummary,
+    int ControlCount,
+    string CreatedUtc,
+    string BetaSolutionXml,
+    string FilePath)
+{
+    public string DisplayLabel => $"{Name}  ({ControlCount} controls · {MergeModeName})";
+}
 
 public sealed record KeymapStatusSummary(
     bool OldXmlFound,
@@ -36,19 +63,39 @@ public sealed record KeymapStatusSummary(
     string BetaAccount,
     string BetaModeId,
     IReadOnlyList<BetaKeymapPresetInfo> BetaPresets,
+    IReadOnlyList<BetaKeymapTemplateInfo> BetaTemplates,
+    IReadOnlyList<KeymapLibraryEntry> LibraryEntries,
     bool HasOriginalBackup,
     string StatusMessage);
 
 public sealed record KeymapOperationResult(bool Success, string Message, string? SolutionId = null);
 
 /// <summary>
-/// Converts Old GameLoop (AndroidTbox / TVM_100.xml) keymapping profiles into native
-/// GameLoop Beta v7.0 KeyMapSolution entries inside Configs.db (key_map_configs_cache_official).
-/// 100% offline Windows-side database bridge — zero ADB, zero Android file modification.
+/// Hybrid Old GameLoop (TVM_100.xml) + GameLoop Beta v7.0 (Configs.db) Keymapping Engine &amp; Profile Library.
+/// Supports context-aware Smart Switch merging:
+///   - On-foot Combat, Movement (WASD), Aim (RClick), Fire (LClick), &amp; custom hotkeys from Old GameLoop
+///   - Fixed Vehicle Driving (Drive), Nitro/Boost (Shift), Brake (Space), Seat Switch (C),
+///     Moto/Bike tilt (Q/E), Horn (LClick), &amp; Smart WASD handoff (DisableSwitch="DriveMode1|DriveMode1Press") from Beta v7.0
+///   - Portable .simplekeymap.json Profile Library so any user can save, switch, export, or share custom hybrid setups.
+/// 100% offline Windows-side Configs.db bridge — zero ADB, zero PUBG file modification.
 /// </summary>
 public static class GameLoopKeymapConverter
 {
     public const string DefaultPackageName = "com.tencent.ig";
+
+    private static readonly string[] VehicleSwitchTokens =
+    [
+        "DriveMode1", "DriveMode1Press", "DriveSpeed", "DriveSpeedPress",
+        "Whistle", "Whistle1", "Moto", "Moto2", "Bicycle", "Bicycle1",
+        "GetOutCar", "OutCarShoot", "OutCarShoot2", "Fly1",
+        "SwimUp", "SwimmingUp", "SwimDown", "SwimmingDown"
+    ];
+
+    // Keys where on-foot combat and vehicle controls share the same physical key
+    private static readonly HashSet<string> SharedVehicleAsciiCodes = ["16", "32", "67", "69", "81", "-2"];
+
+    private const string VehicleActiveDisableSwitch =
+        "XBtn|MapOpenFlag|InSetUp|DriveMode1|DriveMode1Press|Whistle|Whistle1|Moto|Moto2|Bicycle|Bicycle1|GetOutCar|SwimUp|SwimmingUp|SwimDown|SwimmingDown";
 
     public static string DefaultOldKeymapPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -66,6 +113,11 @@ public static class GameLoopKeymapConverter
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Simple",
         "KeymapBackups");
+
+    public static string LibraryDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Simple",
+        "KeymapLibrary");
 
     public static string OriginalBackupPath => Path.Combine(BackupDirectory, "ORIGINAL_keymap_backup.json");
 
@@ -92,13 +144,14 @@ public static class GameLoopKeymapConverter
         string betaAccount = "unlogin";
         string betaModeId = "44484";
         var betaPresets = new List<BetaKeymapPresetInfo>();
+        var betaTemplates = new List<BetaKeymapTemplateInfo>();
         string? betaErr = null;
 
         if (betaFound)
         {
             try
             {
-                ReadBetaPresets(DefaultPackageName, out betaAccount, out betaModeId, betaPresets);
+                ReadBetaPresetsAndTemplates(DefaultPackageName, out betaAccount, out betaModeId, betaPresets, betaTemplates);
             }
             catch (Exception ex)
             {
@@ -106,13 +159,15 @@ public static class GameLoopKeymapConverter
             }
         }
 
+        var libraryEntries = ListLibraryEntries();
+
         string status;
         if (!string.IsNullOrEmpty(oldErr)) status = oldErr;
         else if (!string.IsNullOrEmpty(betaErr)) status = betaErr;
-        else if (!oldFound) status = "Old GameLoop TVM_100.xml not found automatically — click Browse to pick any TVM_*.xml file.";
+        else if (!oldFound) status = "Old GameLoop TVM_100.xml not found automatically — click Browse XML to pick any TVM_*.xml file.";
         else if (oldModes.Count == 0) status = $"Found {Path.GetFileName(oldPath)}, but no PUBG MOBILE (com.tencent.ig) keymap modes were inside.";
         else if (!betaFound) status = "GameLoop Beta Configs.db not found. Launch GameLoop Beta once first.";
-        else status = $"Detected {oldModes.Count} Old GameLoop PUBG mode(s) and {betaPresets.Count} Beta preset(s) (Mode {betaModeId}).";
+        else status = $"Ready: {oldModes.Count} Old mode(s), {betaTemplates.Count} Beta vehicle template(s), {libraryEntries.Count} saved Library profile(s).";
 
         return new KeymapStatusSummary(
             oldFound,
@@ -122,6 +177,8 @@ public static class GameLoopKeymapConverter
             betaAccount,
             betaModeId,
             betaPresets,
+            betaTemplates,
+            libraryEntries,
             File.Exists(OriginalBackupPath),
             status);
     }
@@ -129,17 +186,10 @@ public static class GameLoopKeymapConverter
     public static List<OldKeymapModeInfo> ParseOldGameLoopModes(string xmlPath, string packageName = DefaultPackageName)
     {
         var raw = File.ReadAllText(xmlPath, Encoding.UTF8);
-        // TVM_100.xml contains multiple root-level <Item> elements without a single root wrapper.
         var wrapped = raw.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
-        XDocument doc;
-        if (wrapped.StartsWith("<Item", StringComparison.OrdinalIgnoreCase))
-        {
-            doc = XDocument.Parse("<Root>\n" + wrapped + "\n</Root>", LoadOptions.PreserveWhitespace);
-        }
-        else
-        {
-            doc = XDocument.Parse(wrapped, LoadOptions.PreserveWhitespace);
-        }
+        XDocument doc = wrapped.StartsWith("<Item", StringComparison.OrdinalIgnoreCase)
+            ? XDocument.Parse("<Root>\n" + wrapped + "\n</Root>", LoadOptions.PreserveWhitespace)
+            : XDocument.Parse(wrapped, LoadOptions.PreserveWhitespace);
 
         var item = doc.Descendants("Item")
             .FirstOrDefault(e => string.Equals((string?)e.Attribute("ApkName"), packageName, StringComparison.OrdinalIgnoreCase));
@@ -170,19 +220,49 @@ public static class GameLoopKeymapConverter
     }
 
     /// <summary>
-    /// Converts an Old GameLoop &lt;KeyMapMode&gt; XML snippet into GameLoop Beta v7.0's
-    /// &lt;KeyMapSolution&gt; XML format, preserving every button coordinate, hotkey, sensitivity,
-    /// and smart SwitchOperation while normalizing Beta-required metadata attributes.
+    /// Builds a GameLoop Beta v7.0 &lt;KeyMapSolution&gt; XML using the chosen Merge Mode:
+    ///   - HybridOldCombatBetaVehicles: Keeps Old GameLoop combat/movement/aim/custom keys, injects Beta's fixed
+    ///     Drive + Vehicle SwitchOperations + WASD DriveMode1 handoff so BOTH Old Combat &amp; Beta Vehicles work seamlessly.
+    ///   - PureOldExact: 1:1 Old GameLoop conversion only.
+    ///   - BetaBaseOldOverride: Starts from Beta's full template and overrides only keys present in Old GameLoop.
     /// </summary>
-    public static string ConvertModeToBetaSolutionXml(
+    public static string BuildMergedBetaSolutionXml(
         OldKeymapModeInfo oldMode,
+        BetaKeymapTemplateInfo? betaTemplate,
+        KeymapMergeMode mergeMode,
+        bool includeBetaUtilities,
         string solutionId,
         string solutionName,
-        out int convertedControlCount)
+        out int totalControlCount,
+        out string mergeReport)
     {
-        var modeElement = XElement.Parse(oldMode.RawInnerXml);
-        var solutionIdJson = $"{{\"id\":\"{EscapeJson(solutionId)}\",\"type\":0}}";
+        var oldControls = ParseControlElements(oldMode.RawInnerXml);
+        var betaControls = betaTemplate is not null ? ParseControlElements(betaTemplate.RawXml) : [];
 
+        List<XElement> finalControls;
+
+        if (mergeMode == KeymapMergeMode.PureOldExact || betaControls.Count == 0)
+        {
+            finalControls = oldControls.Select(e => new XElement(e)).ToList();
+            mergeReport = $"Pure Old 1:1 ({finalControls.Count} controls)";
+        }
+        else if (mergeMode == KeymapMergeMode.BetaBaseOldOverride)
+        {
+            finalControls = MergeBetaBaseWithOldOverride(oldControls, betaControls, out var overridden);
+            mergeReport = $"Beta Base + {overridden} Old combat override(s) ({finalControls.Count} total)";
+        }
+        else
+        {
+            finalControls = MergeHybridOldCombatPlusBetaVehicles(
+                oldControls,
+                betaControls,
+                includeBetaUtilities,
+                out var vehInjected,
+                out var utilAdded);
+            mergeReport = $"Hybrid: {oldControls.Count} Old combat + {vehInjected} Beta vehicle link(s) + {utilAdded} utility key(s)";
+        }
+
+        var solutionIdJson = $"{{\"id\":\"{EscapeJson(solutionId)}\",\"type\":0}}";
         var solutionEl = new XElement("KeyMapSolution",
             new XAttribute("SolutionID", solutionIdJson),
             new XAttribute("SolutionName", solutionName),
@@ -190,29 +270,358 @@ public static class GameLoopKeymapConverter
             new XAttribute("SilentUpdate", "0"));
 
         int previewId = 71000001;
-        int count = 0;
-
-        foreach (var child in modeElement.Elements())
+        foreach (var ctrl in finalControls)
         {
-            var tag = child.Name.LocalName;
-            if (!tag.Equals("KeyMapping", StringComparison.Ordinal) &&
-                !tag.Equals("KeyMappingEx", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var clone = new XElement(child);
-            NormalizeBetaControlElement(clone, previewId++);
-            solutionEl.Add(clone);
-            count++;
+            NormalizeBetaControlElement(ctrl, previewId++);
+            solutionEl.Add(ctrl);
         }
 
-        convertedControlCount = count;
+        totalControlCount = finalControls.Count;
+        return FormatSolutionXml(solutionEl);
+    }
 
-        // Format cleanly line-by-line just like GameLoop Beta's native keymap_data rows.
+    private static List<XElement> MergeHybridOldCombatPlusBetaVehicles(
+        List<XElement> oldControls,
+        List<XElement> betaControls,
+        bool includeBetaUtilities,
+        out int vehicleLinksInjected,
+        out int utilitiesAdded)
+    {
+        vehicleLinksInjected = 0;
+        utilitiesAdded = 0;
+
+        var result = new List<XElement>();
+        var usedAscii = new HashSet<string>(StringComparer.Ordinal);
+        var usedExTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Index Beta controls by AsciiCode (for KeyMapping) and Type (for KeyMappingEx)
+        var betaByAscii = new Dictionary<string, XElement>(StringComparer.Ordinal);
+        var betaByType = new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (var bc in betaControls)
+        {
+            if (bc.Name.LocalName == "KeyMapping")
+            {
+                var ascii = (string?)bc.Attribute("AsciiCode");
+                if (!string.IsNullOrEmpty(ascii) && !betaByAscii.ContainsKey(ascii))
+                    betaByAscii[ascii] = bc;
+            }
+            else if (bc.Name.LocalName == "KeyMappingEx")
+            {
+                var type = (string?)bc.Attribute("Type");
+                if (!string.IsNullOrEmpty(type) && !betaByType.ContainsKey(type))
+                    betaByType[type] = bc;
+            }
+        }
+
+        bool addedDrive = false;
+
+        foreach (var oc in oldControls)
+        {
+            var clone = new XElement(oc);
+            var tag = clone.Name.LocalName;
+
+            if (tag == "KeyMappingEx")
+            {
+                var type = (string?)clone.Attribute("Type") ?? string.Empty;
+                usedExTypes.Add(type);
+
+                if (type.Equals("Drive", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Replace Old Drive block completely with Beta's fixed Drive block!
+                    if (betaByType.TryGetValue("Drive", out var betaDrive))
+                    {
+                        result.Add(new XElement(betaDrive));
+                        addedDrive = true;
+                        vehicleLinksInjected++;
+                        continue;
+                    }
+                    addedDrive = true;
+                }
+                else if (type.Equals("CrossKey", StringComparison.OrdinalIgnoreCase))
+                {
+                    // CRITICAL FIX: Keep Old WASD position/size, but add Beta's DriveMode1 handoff
+                    // so WASD yields cleanly to Beta's Drive buttons in cars while still steering joystick vehicles & walking!
+                    bool hasDriveDisable = clone.Elements("SwitchOperation")
+                        .Any(s => ((string?)s.Attribute("DisableSwitch") ?? "").Contains("DriveMode1", StringComparison.OrdinalIgnoreCase));
+                    if (!hasDriveDisable)
+                    {
+                        clone.Add(new XElement("SwitchOperation",
+                            new XAttribute("Description", "移动"),
+                            new XAttribute("EnableSwitch", "SetUp"),
+                            new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+                        vehicleLinksInjected++;
+                    }
+                }
+                else if (type.Equals("LClick", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Inject Beta's vehicle horn / bicycle SwitchOperations on Left Click while keeping Old's exact fire coordinates!
+                    if (betaByType.TryGetValue("LClick", out var betaLClick))
+                    {
+                        if (InjectBetaVehicleSwitches(clone, betaLClick))
+                            vehicleLinksInjected++;
+                    }
+                }
+
+                result.Add(clone);
+            }
+            else if (tag == "KeyMapping")
+            {
+                var ascii = (string?)clone.Attribute("AsciiCode") ?? string.Empty;
+                if (!string.IsNullOrEmpty(ascii)) usedAscii.Add(ascii);
+
+                // For shared combat+vehicle keys (Space, C, Q, E, Shift, Right Click):
+                // Keep Old GameLoop's EXACT on-foot Point_X/Point_Y, and layer Beta's vehicle SwitchOperations on top!
+                if (SharedVehicleAsciiCodes.Contains(ascii) && betaByAscii.TryGetValue(ascii, out var betaKey))
+                {
+                    if (InjectBetaVehicleSwitches(clone, betaKey))
+                        vehicleLinksInjected++;
+                }
+
+                result.Add(clone);
+            }
+        }
+
+        // If Old GameLoop had no Drive block at all, append Beta's fixed Drive block!
+        if (!addedDrive && betaByType.TryGetValue("Drive", out var fallbackDrive))
+        {
+            result.Add(new XElement(fallbackDrive));
+            vehicleLinksInjected++;
+        }
+
+        // If Old GameLoop didn't bind Shift (Ascii 16 = Vehicle Nitro / Boost / Bike sprint), add Beta's Shift!
+        if (!usedAscii.Contains("16") && betaByAscii.TryGetValue("16", out var betaShift))
+        {
+            result.Add(new XElement(betaShift));
+            usedAscii.Add("16");
+            vehicleLinksInjected++;
+        }
+
+        // Optional: Merge missing Beta utility controls (Scroll loot, Map zoom, 8x scope zoom, M map, Esc settings)
+        // NEVER overwrites any key already used by the user's Old GameLoop layout!
+        if (includeBetaUtilities)
+        {
+            string[] utilityExTypes = ["WheelSlip", "WheelClick", "WheelZoom", "WheelPointZoom"];
+            foreach (var uType in utilityExTypes)
+            {
+                if (!usedExTypes.Contains(uType) && betaByType.TryGetValue(uType, out var betaUtil))
+                {
+                    result.Add(new XElement(betaUtil));
+                    usedExTypes.Add(uType);
+                    utilitiesAdded++;
+                }
+            }
+
+            // Utility single keys: M (77 = Map), Esc (27 = Settings/Close), = (187 = Auto-run)
+            string[] utilityAscii = ["77", "27", "187"];
+            foreach (var uAscii in utilityAscii)
+            {
+                if (!usedAscii.Contains(uAscii) && betaByAscii.TryGetValue(uAscii, out var betaUtilKey))
+                {
+                    result.Add(new XElement(betaUtilKey));
+                    usedAscii.Add(uAscii);
+                    utilitiesAdded++;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static List<XElement> MergeBetaBaseWithOldOverride(
+        List<XElement> oldControls,
+        List<XElement> betaControls,
+        out int overriddenCount)
+    {
+        overriddenCount = 0;
+
+        // Build lookup of Old combat controls (excluding Drive which stays Beta!)
+        var oldByAscii = new Dictionary<string, XElement>(StringComparer.Ordinal);
+        var oldByType = new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var oc in oldControls)
+        {
+            if (oc.Name.LocalName == "KeyMapping")
+            {
+                var ascii = (string?)oc.Attribute("AsciiCode");
+                if (!string.IsNullOrEmpty(ascii) && !oldByAscii.ContainsKey(ascii))
+                    oldByAscii[ascii] = oc;
+            }
+            else if (oc.Name.LocalName == "KeyMappingEx")
+            {
+                var type = (string?)oc.Attribute("Type");
+                if (!string.IsNullOrEmpty(type) && !type.Equals("Drive", StringComparison.OrdinalIgnoreCase) && !oldByType.ContainsKey(type))
+                    oldByType[type] = oc;
+            }
+        }
+
+        var result = new List<XElement>();
+        var handledOldAscii = new HashSet<string>(StringComparer.Ordinal);
+        var handledOldType = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var bc in betaControls)
+        {
+            var clone = new XElement(bc);
+            if (clone.Name.LocalName == "KeyMapping")
+            {
+                var ascii = (string?)clone.Attribute("AsciiCode") ?? string.Empty;
+                if (oldByAscii.TryGetValue(ascii, out var oc))
+                {
+                    handledOldAscii.Add(ascii);
+                    overriddenCount++;
+
+                    // Keep Old's coordinates & non-vehicle behavior, inject Beta's vehicle switches if shared key
+                    var oldClone = new XElement(oc);
+                    if (SharedVehicleAsciiCodes.Contains(ascii))
+                        InjectBetaVehicleSwitches(oldClone, clone);
+                    result.Add(oldClone);
+                    continue;
+                }
+            }
+            else if (clone.Name.LocalName == "KeyMappingEx")
+            {
+                var type = (string?)clone.Attribute("Type") ?? string.Empty;
+                if (oldByType.TryGetValue(type, out var oc))
+                {
+                    handledOldType.Add(type);
+                    overriddenCount++;
+                    var oldClone = new XElement(oc);
+                    if (type.Equals("CrossKey", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool hasDriveDisable = oldClone.Elements("SwitchOperation")
+                            .Any(s => ((string?)s.Attribute("DisableSwitch") ?? "").Contains("DriveMode1", StringComparison.OrdinalIgnoreCase));
+                        if (!hasDriveDisable)
+                        {
+                            oldClone.Add(new XElement("SwitchOperation",
+                                new XAttribute("Description", "移动"),
+                                new XAttribute("EnableSwitch", "SetUp"),
+                                new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+                        }
+                    }
+                    else if (type.Equals("LClick", StringComparison.OrdinalIgnoreCase))
+                    {
+                        InjectBetaVehicleSwitches(oldClone, clone);
+                    }
+                    result.Add(oldClone);
+                    continue;
+                }
+            }
+
+            result.Add(clone);
+        }
+
+        // Append any custom Old keys not present in Beta at all (e.g., Mouse Side Buttons 4/5)
+        foreach (var kv in oldByAscii)
+        {
+            if (!handledOldAscii.Contains(kv.Key))
+            {
+                result.Add(new XElement(kv.Value));
+                overriddenCount++;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Injects Beta's Vehicle SwitchOperations (Brake, Nitro, Seat Switch, Bike tilt, Horn, Swim, Fly)
+    /// into an Old GameLoop control while guaranteeing the Old control's exact Point_X/Point_Y always fires on foot!
+    /// </summary>
+    private static bool InjectBetaVehicleSwitches(XElement oldEl, XElement betaEl)
+    {
+        var betaVehicleOps = betaEl.Elements("SwitchOperation")
+            .Where(IsVehicleSwitchOperation)
+            .Select(op => new XElement(op))
+            .ToList();
+
+        if (betaVehicleOps.Count == 0) return false;
+
+        var oldX = (string?)oldEl.Attribute("Point_X") ?? "0.500000";
+        var oldY = (string?)oldEl.Attribute("Point_Y") ?? "0.500000";
+
+        var existingOps = oldEl.Elements("SwitchOperation").ToList();
+        var existingNonVehicleOps = existingOps.Where(op => !IsVehicleSwitchOperation(op)).Select(op => new XElement(op)).ToList();
+
+        // Remove old switches so we write them in clean priority order:
+        // 1. Beta's Vehicle SwitchOperations (highest priority whenever inside a vehicle!)
+        // 2. Old's existing non-vehicle SwitchOperations (if any, preserving custom Aim/Throw/etc.)
+        // 3. Guaranteed On-Foot fallback using Old's exact Point_X/Point_Y whenever NOT in a vehicle!
+        oldEl.Elements("SwitchOperation").Remove();
+
+        foreach (var vOp in betaVehicleOps)
+            oldEl.Add(vOp);
+
+        if (existingNonVehicleOps.Count > 0)
+        {
+            foreach (var oOp in existingNonVehicleOps)
+                oldEl.Add(oOp);
+        }
+        else
+        {
+            // Old key had SwCount == 0 (always clicked Old Point_X/Point_Y).
+            // Since we added Vehicle SwitchOperations, we MUST add an On-Foot SetUp switch with
+            // Old's exact Point_X/Point_Y and Vehicle DisableSwitch so on-foot combat NEVER stops working!
+            oldEl.Add(new XElement("SwitchOperation",
+                new XAttribute("Description", "Old On-Foot Combat"),
+                new XAttribute("EnableSwitch", "SetUp"),
+                new XAttribute("DisableSwitch", VehicleActiveDisableSwitch),
+                new XAttribute("Point_X", oldX),
+                new XAttribute("Point_Y", oldY),
+                new XAttribute("HideTips", "1")));
+        }
+
+        return true;
+    }
+
+    private static bool IsVehicleSwitchOperation(XElement swOp)
+    {
+        var enable = (string?)swOp.Attribute("EnableSwitch") ?? string.Empty;
+        if (string.IsNullOrEmpty(enable)) return false;
+
+        foreach (var token in VehicleSwitchTokens)
+        {
+            if (ContainsSwitchToken(enable, token))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool ContainsSwitchToken(string switchList, string token)
+    {
+        foreach (var part in switchList.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part.Equals(token, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static List<XElement> ParseControlElements(string rawXml)
+    {
+        if (string.IsNullOrWhiteSpace(rawXml)) return [];
+        var trimmed = rawXml.Trim();
+        XElement root;
+        if (trimmed.StartsWith("<KeyMapMode", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("<KeyMapSolution", StringComparison.OrdinalIgnoreCase))
+        {
+            root = XElement.Parse(trimmed);
+        }
+        else
+        {
+            root = XElement.Parse("<Root>\n" + trimmed + "\n</Root>");
+        }
+
+        return root.Elements()
+            .Where(e => e.Name.LocalName is "KeyMapping" or "KeyMappingEx")
+            .ToList();
+    }
+
+    private static string FormatSolutionXml(XElement solutionEl)
+    {
         var sb = new StringBuilder();
-        sb.Append(new XElement("KeyMapSolution",
-            solutionEl.Attributes()).ToString(SaveOptions.DisableFormatting).Replace(" />", ">").Replace("/>", ">"));
+        sb.Append(new XElement("KeyMapSolution", solutionEl.Attributes())
+            .ToString(SaveOptions.DisableFormatting)
+            .Replace(" />", ">")
+            .Replace("/>", ">"));
         sb.Append("\r\n");
         foreach (var node in solutionEl.Elements())
         {
@@ -225,16 +634,18 @@ public static class GameLoopKeymapConverter
 
     private static void NormalizeBetaControlElement(XElement el, int previewId)
     {
-        // Normalize mouse button labels to Beta v7.0 conventions
         var itemName = (string?)el.Attribute("ItemName");
         if (string.Equals(itemName, "Right Click", StringComparison.OrdinalIgnoreCase))
             el.SetAttributeValue("ItemName", "Right Mouse Button");
         else if (string.Equals(itemName, "Left Click", StringComparison.OrdinalIgnoreCase))
             el.SetAttributeValue("ItemName", "Left Mouse Button");
+        else if (string.Equals(itemName, "Mouse side button 1", StringComparison.OrdinalIgnoreCase))
+            el.SetAttributeValue("ItemName", "Mouse Button 4");
+        else if (string.Equals(itemName, "Mouse side button 2", StringComparison.OrdinalIgnoreCase))
+            el.SetAttributeValue("ItemName", "Mouse Button 5");
 
-        // Ensure Beta UI editor metadata attributes exist on every control
         EnsureAttribute(el, "Remark", "");
-        EnsureAttribute(el, "PreviewId", previewId.ToString(CultureInfo.InvariantCulture));
+        el.SetAttributeValue("PreviewId", previewId.ToString(CultureInfo.InvariantCulture));
         EnsureAttribute(el, "MiniVisiable", "false");
         EnsureAttribute(el, "MiniDisable", "false");
         EnsureAttribute(el, "LocationType", "0");
@@ -249,7 +660,6 @@ public static class GameLoopKeymapConverter
 
         if (type.Equals("CrossKey", StringComparison.OrdinalIgnoreCase))
         {
-            // Old uses lowercase speed="0"; Beta expects Speed="0.000000", MoveRange, ShiftOffset
             var oldSpeed = el.Attribute("speed");
             if (oldSpeed is not null)
             {
@@ -280,7 +690,6 @@ public static class GameLoopKeymapConverter
         }
         else if (type.Equals("KeyMove", StringComparison.OrdinalIgnoreCase))
         {
-            // Old Normal 720P sometimes stored pixel offsets like 230 instead of normalized 0.45
             if (double.TryParse((string?)el.Attribute("Offset"), NumberStyles.Float, CultureInfo.InvariantCulture, out var kmOff) && kmOff > 2.0)
                 el.SetAttributeValue("Offset", "0.450000");
 
@@ -300,9 +709,51 @@ public static class GameLoopKeymapConverter
         }
     }
 
-    public static KeymapOperationResult ImportOldModeToBeta(
+    public static KeymapOperationResult ImportMergedToBeta(
         OldKeymapModeInfo oldMode,
+        BetaKeymapTemplateInfo? betaTemplate,
+        KeymapMergeMode mergeMode,
+        bool includeBetaUtilities,
         string presetName,
+        bool activateImmediately,
+        bool alsoSaveToLibrary = true)
+    {
+        var cleanName = string.IsNullOrWhiteSpace(presetName)
+            ? $"Hybrid ({oldMode.Name})"
+            : presetName.Trim();
+
+        var placeholderId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        var xml = BuildMergedBetaSolutionXml(
+            oldMode,
+            betaTemplate,
+            mergeMode,
+            includeBetaUtilities,
+            placeholderId,
+            cleanName,
+            out var controlCount,
+            out var mergeReport);
+
+        if (controlCount == 0)
+            return new KeymapOperationResult(false, "Selected profile produced 0 convertible controls.");
+
+        if (alsoSaveToLibrary)
+        {
+            SaveProfileToLibrary(
+                cleanName,
+                GetMergeModeLabel(mergeMode),
+                $"{oldMode.Name} + {betaTemplate?.Label ?? "None"}",
+                controlCount,
+                xml);
+        }
+
+        return WriteSolutionXmlToBeta(cleanName, xml, controlCount, mergeReport, activateImmediately);
+    }
+
+    public static KeymapOperationResult WriteSolutionXmlToBeta(
+        string presetName,
+        string solutionXml,
+        int controlCount,
+        string detailNote,
         bool activateImmediately)
     {
         if (GameLoopSettingsBridge.IsGameLoopRunning(out var running))
@@ -314,10 +765,6 @@ public static class GameLoopKeymapConverter
 
         if (!File.Exists(BetaConfigsDbPath))
             return new KeymapOperationResult(false, "GameLoop Beta Configs.db was not found.");
-
-        var cleanName = string.IsNullOrWhiteSpace(presetName)
-            ? $"Old GameLoop ({oldMode.Name})"
-            : presetName.Trim();
 
         try
         {
@@ -339,12 +786,11 @@ public static class GameLoopKeymapConverter
                 modeObj["solutions"] = solutionsObj;
             }
 
-            // Reuse existing solutionId if a preset with the exact same name was already imported
             string? existingId = null;
             foreach (var kv in solutionsObj)
             {
                 var sName = kv.Value?["solutionName"]?.GetValue<string>();
-                if (string.Equals(sName, cleanName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(sName, presetName, StringComparison.OrdinalIgnoreCase))
                 {
                     existingId = kv.Key;
                     break;
@@ -355,21 +801,21 @@ public static class GameLoopKeymapConverter
             var nowSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var solutionId = existingId ?? nowMs.ToString(CultureInfo.InvariantCulture);
 
-            var convertedXml = ConvertModeToBetaSolutionXml(oldMode, solutionId, cleanName, out var controlCount);
-            if (controlCount == 0)
-                return new KeymapOperationResult(false, "Selected Old GameLoop mode had 0 convertible controls.");
+            // Stamp the exact solutionId & solutionName into the <KeyMapSolution> header
+            var parsed = XElement.Parse(solutionXml);
+            parsed.SetAttributeValue("SolutionID", $"{{\"id\":\"{EscapeJson(solutionId)}\",\"type\":0}}");
+            parsed.SetAttributeValue("SolutionName", presetName);
+            var finalXml = FormatSolutionXml(parsed);
 
-            // 1. Write keymap_data.<account>.com.tencent.ig.<modeId>.<solutionId>
             var dataKey = $"keymap_data.{account}.{DefaultPackageName}.{modeId}.{solutionId}";
-            UpsertOfficialCacheRow(conn, tx, dataKey, convertedXml, null, null, null, null);
+            UpsertOfficialCacheRow(conn, tx, dataKey, finalXml, null, null, null, null);
 
-            // 2. Register solution inside keymap_mode.<account>.com.tencent.ig.<modeId>
             solutionsObj[solutionId] = new JsonObject
             {
                 ["inputType"] = 1,
                 ["level"] = 0,
                 ["solutionId"] = solutionId,
-                ["solutionName"] = cleanName
+                ["solutionName"] = presetName
             };
 
             modeObj["modeId"] = int.TryParse(modeId, out var modeInt) ? modeInt : 44484;
@@ -401,14 +847,10 @@ public static class GameLoopKeymapConverter
                 updateCmd.Parameters.AddWithValue("$v0", updatedModeJson);
                 updateCmd.Parameters.AddWithValue("$v2", updatedExtraJson);
                 updateCmd.Parameters.AddWithValue("$k", modeKey);
-                int rows = updateCmd.ExecuteNonQuery();
-                if (rows == 0)
-                {
+                if (updateCmd.ExecuteNonQuery() == 0)
                     UpsertOfficialCacheRow(conn, tx, modeKey, updatedModeJson, null, updatedExtraJson, null, null);
-                }
             }
 
-            // 3. Touch lastmodeid & recentlyused_mode so GameLoop Beta loads this mode cleanly
             UpsertOfficialCacheRow(conn, tx, $"lastmodeid.{account}.{DefaultPackageName}", modeId, null, null, null, null);
             UpsertOfficialCacheRow(conn, tx, $"recentlyused_mode.{DefaultPackageName}",
                 $"{{\"{modeId}\":{nowSec}}}", null, null, null, null);
@@ -416,15 +858,120 @@ public static class GameLoopKeymapConverter
             tx.Commit();
 
             var actionWord = existingId is not null ? "Updated" : "Added";
-            var activeWord = activateImmediately ? " and set as active keymap" : "";
+            var activeWord = activateImmediately ? " (Active on next launch)" : "";
             return new KeymapOperationResult(
                 true,
-                $"{actionWord} \"{cleanName}\" ({controlCount} controls from {oldMode.Name}){activeWord}! Launch GameLoop Beta to use it.",
+                $"{actionWord} \"{presetName}\" — {detailNote}{activeWord}!",
                 solutionId);
         }
         catch (Exception ex)
         {
-            return new KeymapOperationResult(false, $"Keymap import failed: {ex.Message}");
+            return new KeymapOperationResult(false, $"Keymap write failed: {ex.Message}");
+        }
+    }
+
+    // ── PORTABLE KEYMAP PROFILE LIBRARY (.simplekeymap.json) ─────────────────────────────────
+
+    public static List<KeymapLibraryEntry> ListLibraryEntries()
+    {
+        var list = new List<KeymapLibraryEntry>();
+        if (!Directory.Exists(LibraryDirectory)) return list;
+
+        foreach (var file in Directory.EnumerateFiles(LibraryDirectory, "*.simplekeymap.json")
+                     .OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            try
+            {
+                var entry = ReadLibraryFile(file);
+                if (entry is not null) list.Add(entry);
+            }
+            catch { }
+        }
+
+        return list;
+    }
+
+    public static KeymapLibraryEntry? ReadLibraryFile(string path)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8))?.AsObject();
+        if (root is null) return null;
+        var xml = root["betaSolutionXml"]?.GetValue<string>() ?? "";
+        if (string.IsNullOrWhiteSpace(xml)) return null;
+
+        return new KeymapLibraryEntry(
+            root["id"]?.GetValue<string>() ?? Path.GetFileNameWithoutExtension(path),
+            root["name"]?.GetValue<string>() ?? Path.GetFileNameWithoutExtension(path),
+            root["mergeMode"]?.GetValue<string>() ?? "Hybrid",
+            root["sourceSummary"]?.GetValue<string>() ?? "",
+            root["controlCount"]?.GetValue<int>() ?? 0,
+            root["createdUtc"]?.GetValue<string>() ?? "",
+            xml,
+            path);
+    }
+
+    public static KeymapOperationResult SaveProfileToLibrary(
+        string name,
+        string mergeModeName,
+        string sourceSummary,
+        int controlCount,
+        string betaSolutionXml)
+    {
+        try
+        {
+            Directory.CreateDirectory(LibraryDirectory);
+            var safeFileName = SanitizeFileName(name);
+            var filePath = Path.Combine(LibraryDirectory, safeFileName + ".simplekeymap.json");
+            var obj = new JsonObject
+            {
+                ["schemaVersion"] = 1,
+                ["id"] = safeFileName,
+                ["name"] = name,
+                ["mergeMode"] = mergeModeName,
+                ["sourceSummary"] = sourceSummary,
+                ["controlCount"] = controlCount,
+                ["createdUtc"] = DateTime.UtcNow.ToString("O"),
+                ["betaSolutionXml"] = betaSolutionXml
+            };
+            File.WriteAllText(filePath, obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            return new KeymapOperationResult(true, $"Saved \"{name}\" to Simple Keymap Library.");
+        }
+        catch (Exception ex)
+        {
+            return new KeymapOperationResult(false, $"Could not save to library: {ex.Message}");
+        }
+    }
+
+    public static KeymapOperationResult ImportExternalLibraryFile(string sourcePath)
+    {
+        try
+        {
+            var entry = ReadLibraryFile(sourcePath);
+            if (entry is null)
+                return new KeymapOperationResult(false, "Selected file is not a valid .simplekeymap.json library profile.");
+
+            return SaveProfileToLibrary(
+                entry.Name,
+                entry.MergeModeName,
+                entry.SourceSummary,
+                entry.ControlCount,
+                entry.BetaSolutionXml);
+        }
+        catch (Exception ex)
+        {
+            return new KeymapOperationResult(false, $"Import failed: {ex.Message}");
+        }
+    }
+
+    public static KeymapOperationResult DeleteLibraryEntry(KeymapLibraryEntry entry)
+    {
+        try
+        {
+            if (File.Exists(entry.FilePath)) File.Delete(entry.FilePath);
+            return new KeymapOperationResult(true, $"Removed \"{entry.Name}\" from Library.");
+        }
+        catch (Exception ex)
+        {
+            return new KeymapOperationResult(false, $"Delete failed: {ex.Message}");
         }
     }
 
@@ -467,7 +1014,6 @@ public static class GameLoopKeymapConverter
             using var conn = OpenBetaDb(readOnly: false);
             using var tx = conn.BeginTransaction();
 
-            // Remove user keymap rows for com.tencent.ig and re-insert original snapshot
             using (var del = conn.CreateCommand())
             {
                 del.Transaction = tx;
@@ -502,6 +1048,14 @@ public static class GameLoopKeymapConverter
             return new KeymapOperationResult(false, $"Restore failed: {ex.Message}");
         }
     }
+
+    public static string GetMergeModeLabel(KeymapMergeMode mode) => mode switch
+    {
+        KeymapMergeMode.HybridOldCombatBetaVehicles => "Hybrid (Old Combat + Beta Vehicles)",
+        KeymapMergeMode.PureOldExact => "Old GameLoop Only (1:1)",
+        KeymapMergeMode.BetaBaseOldOverride => "Beta Base + Old Combat Override",
+        _ => "Hybrid"
+    };
 
     private static string EnsureKeymapBackup(string packageName, bool forceNewSnapshot)
     {
@@ -555,14 +1109,50 @@ public static class GameLoopKeymapConverter
         return snapPath;
     }
 
-    private static void ReadBetaPresets(
+    private static void ReadBetaPresetsAndTemplates(
         string packageName,
         out string account,
         out string modeId,
-        List<BetaKeymapPresetInfo> presets)
+        List<BetaKeymapPresetInfo> presets,
+        List<BetaKeymapTemplateInfo> templates)
     {
         using var conn = OpenBetaDb(readOnly: true);
         FindActiveModeRow(conn, null, packageName, out account, out modeId, out _, out var value0, out _);
+
+        // 1. Official Beta templates (offcial_keymap_data2.com.tencent.ig.*) — best clean source for Beta Vehicles!
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText =
+                "SELECT key, value0 FROM key_map_configs_cache_official " +
+                "WHERE key LIKE $pattern ORDER BY length(value0) DESC";
+            cmd.Parameters.AddWithValue("$pattern", $"offcial_keymap_data2.{packageName}.%");
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var key = reader.GetString(0);
+                var xml = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                if (string.IsNullOrWhiteSpace(xml)) continue;
+
+                var ctrls = ParseControlElements(xml);
+                if (ctrls.Count == 0) continue;
+
+                // Extract template numeric ID (e.g. 80534 = Smart 1080P, 80533 = Smart 720P)
+                var parts = key.Split('.');
+                var tid = parts.Length >= 6 ? parts[5] : key;
+                var friendly = tid == "80534" ? "Beta Official 1080P (#80534)"
+                             : tid == "80533" ? "Beta Official 720P (#80533)"
+                             : $"Beta Official (#{tid})";
+
+                templates.Add(new BetaKeymapTemplateInfo(
+                    key,
+                    $"{friendly} · {ctrls.Count} controls",
+                    IsOfficialTemplate: true,
+                    ctrls.Count,
+                    xml));
+            }
+        }
+
+        // 2. Installed user Beta presets
         if (string.IsNullOrWhiteSpace(value0)) return;
 
         var modeObj = JsonNode.Parse(value0)?.AsObject();
@@ -574,20 +1164,18 @@ public static class GameLoopKeymapConverter
         {
             var solId = kv.Key;
             var solName = kv.Value?["solutionName"]?.GetValue<string>() ?? solId;
+            var dataKey = $"keymap_data.{account}.{packageName}.{modeId}.{solId}";
             int ctrlCount = 0;
+            string xml = "";
 
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = "SELECT value0 FROM key_map_configs_cache_official WHERE key = $k LIMIT 1";
-                cmd.Parameters.AddWithValue("$k", $"keymap_data.{account}.{packageName}.{modeId}.{solId}");
-                if (cmd.ExecuteScalar() is string xml && !string.IsNullOrWhiteSpace(xml))
+                cmd.Parameters.AddWithValue("$k", dataKey);
+                if (cmd.ExecuteScalar() is string s && !string.IsNullOrWhiteSpace(s))
                 {
-                    try
-                    {
-                        var x = XElement.Parse(xml);
-                        ctrlCount = x.Elements("KeyMapping").Count() + x.Elements("KeyMappingEx").Count();
-                    }
-                    catch { }
+                    xml = s;
+                    try { ctrlCount = ParseControlElements(s).Count; } catch { }
                 }
             }
 
@@ -596,6 +1184,16 @@ public static class GameLoopKeymapConverter
                 solName,
                 string.Equals(solId, lastSolId, StringComparison.Ordinal),
                 ctrlCount));
+
+            if (!string.IsNullOrWhiteSpace(xml) && ctrlCount > 0)
+            {
+                templates.Add(new BetaKeymapTemplateInfo(
+                    dataKey,
+                    $"My Beta Preset: {solName} · {ctrlCount} controls",
+                    IsOfficialTemplate: false,
+                    ctrlCount,
+                    xml));
+            }
         }
     }
 
@@ -629,7 +1227,6 @@ public static class GameLoopKeymapConverter
             value0 = reader.IsDBNull(1) ? null : reader.GetString(1);
             value2 = reader.IsDBNull(2) ? null : reader.GetString(2);
 
-            // Parse keymap_mode.<account>.<pkg>.<modeId>
             var prefix = "keymap_mode.";
             var marker = "." + packageName + ".";
             int idx = modeKey.IndexOf(marker, StringComparison.Ordinal);
@@ -687,4 +1284,14 @@ public static class GameLoopKeymapConverter
     }
 
     private static string EscapeJson(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+    private static string SanitizeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var sb = new StringBuilder(name.Length);
+        foreach (var ch in name)
+            sb.Append(invalid.Contains(ch) ? '_' : ch);
+        var clean = sb.ToString().Trim();
+        return string.IsNullOrEmpty(clean) ? "Hybrid_Keymap" : clean;
+    }
 }

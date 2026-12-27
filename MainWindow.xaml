@@ -1805,13 +1805,67 @@
                                                     <ColumnDefinition Width="290" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Hybrid merge mode" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Best of both" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="Hybrid keeps your Old GameLoop combat, WASD, aim &amp; custom keys on foot, and automatically switches to GameLoop Beta’s fixed Vehicle/Drive/Moto/Bike system when driving!"
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <ComboBox x:Name="KeymapMergeModeInput" Grid.Column="2" Width="290"
+                                                          AutomationProperties.Name="Keymap merge mode"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="KeymapMergeOption_Changed">
+                                                    <ComboBoxItem Content="Hybrid: Old Combat + Beta Vehicles (Recommended)" Tag="0" IsSelected="True" />
+                                                    <ComboBoxItem Content="Old GameLoop Only (1:1 Exact)" Tag="1" />
+                                                    <ComboBoxItem Content="Beta Base + Old Combat Override" Tag="2" />
+                                                </ComboBox>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="290" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Beta vehicle &amp; smart source" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Choose which GameLoop Beta template supplies the fixed Vehicle Driving, Nitro (Shift), Brake (Space), Seat Switch (C), and Bike controls."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <ComboBox x:Name="KeymapBetaTemplateInput" Grid.Column="2" Width="290"
+                                                          AutomationProperties.Name="Beta vehicle template source"
+                                                          Style="{StaticResource SettingsComboStyle}" />
+                                            </Grid>
+
+                                            <DockPanel Margin="0,0,0,12">
+                                                <CheckBox x:Name="KeymapIncludeUtilitiesToggle" DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                          IsChecked="True"
+                                                          AutomationProperties.Name="Merge missing Beta utility keys"
+                                                          Style="{StaticResource SettingsToggleStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Add missing Beta utility keys (Scroll Loot, 8× Zoom, Map, Esc)" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Only fills controls missing from your Old GameLoop profile — never overwrites your custom combat keys."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="290" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                                     <TextBlock Text="Preset name inside GameLoop Beta" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Added as a separate selectable preset inside GameLoop Beta’s Keymapping dropdown — does not erase official(1080P)."
+                                                    <TextBlock Text="Added as a separate selectable preset in Beta &amp; saved to your Simple Keymap Library — does not erase official(1080P)."
                                                                Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <TextBox x:Name="KeymapPresetNameInput" Grid.Column="2" Width="290" Height="36"
                                                          Style="{StaticResource SettingsInputStyle}"
-                                                         Text="Old GameLoop (Smart 1080P)" />
+                                                         Text="Hybrid (Smart 1080P)" />
                                             </Grid>
 
                                             <DockPanel Margin="0,0,0,14">
@@ -1821,20 +1875,65 @@
                                                           Style="{StaticResource SettingsToggleStyle}" />
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="Set as active keymap on next launch" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Automatically selects your converted Old GameLoop preset in GameLoop Beta when you launch PUBG MOBILE."
+                                                    <TextBlock Text="Automatically selects this Hybrid preset in GameLoop Beta when you launch PUBG MOBILE."
                                                                Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </DockPanel>
 
                                             <DockPanel>
                                                 <Button x:Name="KeymapImportButton" DockPanel.Dock="Right" Margin="14,0,0,0"
-                                                        Content="Convert &amp; Add to Beta"
+                                                        Content="Merge, Save &amp; Add to Beta"
                                                         Click="KeymapImportButton_Click"
                                                         Style="{StaticResource SettingsActionButtonStyle}" />
                                                 <TextBlock x:Name="KeymapActionStatusText" VerticalAlignment="Center"
                                                            FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
                                                            Text="Close GameLoop Beta before importing so Configs.db writes cleanly." />
                                             </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="SIMPLE KEYMAP LIBRARY (.SIMPLEKEYMAP.JSON · SAVE / SHARE / SWITCH)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="290" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Saved library profiles" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Reusable portable library so anyone can keep, switch, export, or import custom Old+Beta hybrid keymaps."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <ComboBox x:Name="KeymapLibraryInput" Grid.Column="2" Width="290"
+                                                          AutomationProperties.Name="Saved keymap library profile"
+                                                          Style="{StaticResource SettingsComboStyle}" />
+                                            </Grid>
+
+                                            <WrapPanel Orientation="Horizontal">
+                                                <Button x:Name="KeymapLibraryApplyButton" Content="Apply to Beta"
+                                                        Click="KeymapLibraryApplyButton_Click"
+                                                        Style="{StaticResource SettingsActionButtonStyle}"
+                                                        Margin="0,0,8,6" />
+                                                <Button x:Name="KeymapLibraryImportFileButton" Content="Import .json…"
+                                                        Click="KeymapLibraryImportFileButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Margin="0,0,8,6" />
+                                                <Button x:Name="KeymapLibraryExportFileButton" Content="Export .json…"
+                                                        Click="KeymapLibraryExportFileButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Margin="0,0,8,6" />
+                                                <Button x:Name="KeymapLibraryDeleteButton" Content="Delete"
+                                                        Click="KeymapLibraryDeleteButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Margin="0,0,8,6" />
+                                                <Button x:Name="KeymapLibraryOpenFolderButton" Content="Open Folder"
+                                                        Click="KeymapLibraryOpenFolderButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Margin="0,0,0,6" />
+                                            </WrapPanel>
                                         </StackPanel>
                                     </Border>
 
