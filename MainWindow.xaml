@@ -3265,87 +3265,82 @@
             </Grid>
         </Grid>
 
-        <!-- First-Run Auto-Setup Wizard Modal -->
-        <Grid x:Name="OnboardingOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="108" Background="#C4000000" Visibility="Collapsed" Opacity="0">
+        <!-- Premium Apple-Style Welcome Screen Modal -->
+        <Grid x:Name="OnboardingOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="108" Background="#D80A0C10" Visibility="Collapsed" Opacity="0">
             <Border x:Name="OnboardingCard"
-                    Width="448" MaxWidth="480" Margin="24" Padding="24,22"
+                    Width="468" MaxWidth="500" Margin="24" Padding="32,30,32,26"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#15181F" BorderBrush="#29303E" BorderThickness="1" CornerRadius="16"
+                    Background="#14171E" BorderBrush="#262D3B" BorderThickness="1" CornerRadius="20"
                     RenderTransformOrigin="0.5,0.5"
                     Effect="{StaticResource DialogShadow}">
                 <Border.RenderTransform>
                     <ScaleTransform x:Name="OnboardingCardScale" ScaleX="0.94" ScaleY="0.94" />
                 </Border.RenderTransform>
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                        <Border Width="42" Height="42" CornerRadius="11" Background="#101319" BorderBrush="#28303E" BorderThickness="1" Margin="0,0,13,0" ClipToBounds="True">
-                            <Image x:Name="OnboardingLogoImage" Source="Assets/SimpleLogo.png" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Welcome to Simple" FontSize="17" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                            <TextBlock Text="Quick 1-click setup tailored to your PC." Margin="0,2,0,0" FontSize="12" Foreground="#8892A2" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <Border Background="#101318" BorderBrush="#222732" BorderThickness="1" CornerRadius="10" Padding="13,10" Margin="0,0,14,14">
-                        <TextBlock x:Name="OnboardingHardwareText" FontSize="11.5" LineHeight="18" Foreground="#CBD3DF" TextWrapping="Wrap"
-                                   Text="Detecting CPU, RAM, GPU, and GameLoop Beta..." />
+                <Grid>
+                    <!-- Subtle ambient glow behind logo -->
+                    <Border Height="140" VerticalAlignment="Top" Margin="-32,-30,-32,0" CornerRadius="20,20,0,0" IsHitTestVisible="False">
+                        <Border.Background>
+                            <RadialGradientBrush Center="0.5,0.15" GradientOrigin="0.5,0.15" RadiusX="0.65" RadiusY="0.95">
+                                <GradientStop Color="#2B4F8EF7" Offset="0" />
+                                <GradientStop Color="#004F8EF7" Offset="1" />
+                            </RadialGradientBrush>
+                        </Border.Background>
                     </Border>
 
-                    <TextBlock Text="CHOOSE YOUR PRESET" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="2,0,0,8" />
-                    <StackPanel Margin="0,0,0,14">
-                        <RadioButton x:Name="OnboardingPresetCompRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
-                                     Style="{StaticResource OverlayStyleChoiceCard}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="1080p · 120 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#7CB0FF" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="Competitive" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Smooth graphics for max FPS &amp; lowest input lag." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
-                                </StackPanel>
-                            </DockPanel>
-                        </RadioButton>
+                    <StackPanel>
+                        <!-- Centered Logo -->
+                        <Border Width="68" Height="68" CornerRadius="18"
+                                HorizontalAlignment="Center"
+                                Background="#0F1218" BorderBrush="#2B3444" BorderThickness="1"
+                                Margin="0,4,0,16" ClipToBounds="True"
+                                Effect="{StaticResource CardPreviewShadow}">
+                            <Image x:Name="OnboardingLogoImage" Source="Assets/SimpleLogo.png" Width="68" Height="68" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Border>
 
-                        <RadioButton x:Name="OnboardingPresetBalancedRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
-                                     Style="{StaticResource OverlayStyleChoiceCard}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="1080p · 90 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#4ADE80" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="Balanced" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Sharp HD visuals with smooth 90 FPS." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
-                                </StackPanel>
-                            </DockPanel>
-                        </RadioButton>
+                        <!-- Centered Hero Title & Subtitle -->
+                        <TextBlock Text="Welcome to Simple"
+                                   HorizontalAlignment="Center"
+                                   FontSize="22" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                        <TextBlock Text="A clean, lightweight companion for GameLoop Beta."
+                                   HorizontalAlignment="Center"
+                                   Margin="0,6,0,22" FontSize="12.5" Foreground="#8893A5" />
 
-                        <RadioButton x:Name="OnboardingPresetCinematicRadio" GroupName="OnboardingPresetGroup" Margin="0,0,0,6"
-                                     Style="{StaticResource OverlayStyleChoiceCard}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="HDR · 90 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#C084FC" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="Cinematic" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Rich HDR / Ultra HDR colors and reflections." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                        <!-- 3 Sleek Feature Highlights -->
+                        <Border Background="#101319" BorderBrush="#212733" BorderThickness="1" CornerRadius="14" Padding="18,14" Margin="0,0,0,16">
+                            <StackPanel>
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Text="Smart Presets &amp; Graphics" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
+                                    <TextBlock Text="Tune PUBG resolution, FPS, and visual quality from Settings." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
                                 </StackPanel>
-                            </DockPanel>
-                        </RadioButton>
+                                <Border Height="1" Background="#1D222D" Margin="0,0,0,12" />
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Text="Live Audio &amp; On-Screen Keys" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
+                                    <TextBlock Text="Zero-crack audio switching and Alt+F8 live keymap overlay." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
+                                </StackPanel>
+                                <Border Height="1" Background="#1D222D" Margin="0,0,0,12" />
+                                <StackPanel>
+                                    <TextBlock Text="Safe Backups &amp; Discord Status" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
+                                    <TextBlock Text="Auto-protected original backups and live Discord Rich Presence." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <RadioButton x:Name="OnboardingPresetLowEndRadio" GroupName="OnboardingPresetGroup"
-                                     Style="{StaticResource OverlayStyleChoiceCard}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="720p · 60 FPS" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="Low-End PC" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                    <TextBlock Text="Lightest preset for older CPUs &amp; integrated GPUs." Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
-                                </StackPanel>
-                            </DockPanel>
-                        </RadioButton>
+                        <!-- Compact Detected System Pill -->
+                        <Border Background="#11151C" BorderBrush="#222836" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,22">
+                            <TextBlock x:Name="OnboardingHardwareText"
+                                       HorizontalAlignment="Center" TextAlignment="Center"
+                                       FontSize="11.5" LineHeight="17" Foreground="#9AA5B8" TextWrapping="Wrap"
+                                       Text="Detecting hardware..." />
+                        </Border>
+
+                        <!-- Centered Primary CTA -->
+                        <Button HorizontalAlignment="Center"
+                                MinWidth="188" Padding="24,10"
+                                Content="Get Started"
+                                Click="OnboardingApplyButton_Click"
+                                Style="{StaticResource SettingsActionButtonStyle}" />
                     </StackPanel>
-
-                    <DockPanel Margin="0,4,0,0">
-                        <Button DockPanel.Dock="Left" Content="Skip" Click="OnboardingSkipButton_Click"
-                                Style="{StaticResource SecondaryButtonStyle}" Padding="14,7" />
-                        <Button DockPanel.Dock="Right" Content="Apply &amp; Start" Click="OnboardingApplyButton_Click"
-                                Style="{StaticResource SettingsActionButtonStyle}" Padding="18,7" />
-                    </DockPanel>
-                </StackPanel>
+                </Grid>
             </Border>
         </Grid>
 

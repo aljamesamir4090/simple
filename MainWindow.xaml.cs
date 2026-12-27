@@ -4651,26 +4651,18 @@ public partial class MainWindow : Window
         var glFound = FindGameLoopInstallPath() is not null;
 
         OnboardingHardwareText.Text =
-            $"CPU: {physCores} cores / {logicalThreads} threads  ·  RAM: {totalRamGb} GB\n" +
-            $"GPU: {gpu}  ·  GameLoop Beta: {(glFound ? "Connected ✓" : "Not detected")}";
+            $"{physCores}C/{logicalThreads}T CPU · {totalRamGb} GB RAM · {gpu}\n" +
+            $"GameLoop Beta: {(glFound ? "Connected ✓" : "Not detected yet")}";
 
         if (OnboardingLogoImage is not null && AboutAppLogoImage?.Source is not null)
             OnboardingLogoImage.Source = AboutAppLogoImage.Source;
 
-        // Auto-select best preset for the user's hardware
-        if (physCores <= 2 || totalRamGb <= 8)
-            OnboardingPresetLowEndRadio.IsChecked = true;
-        else if (physCores >= 6 && totalRamGb >= 16)
-            OnboardingPresetCompRadio.IsChecked = true;
-        else
-            OnboardingPresetBalancedRadio.IsChecked = true;
-
         OnboardingOverlayLayer.Visibility = Visibility.Visible;
-        OnboardingOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+        OnboardingOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         });
-        var scaleIn = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(220))
+        var scaleIn = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(260))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
@@ -4680,7 +4672,7 @@ public partial class MainWindow : Window
 
     private void CloseOnboardingWizard()
     {
-        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(160))
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(180))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -4688,21 +4680,8 @@ public partial class MainWindow : Window
         OnboardingOverlayLayer.BeginAnimation(OpacityProperty, fadeOut);
     }
 
-    private void OnboardingSkipButton_Click(object sender, RoutedEventArgs e)
-    {
-        _savedSettings.HasCompletedOnboarding = true;
-        SaveLocalSettings();
-        CloseOnboardingWizard();
-    }
-
     private void OnboardingApplyButton_Click(object sender, RoutedEventArgs e)
     {
-        var key = OnboardingPresetCompRadio.IsChecked == true ? "Competitive"
-            : OnboardingPresetCinematicRadio.IsChecked == true ? "Cinematic"
-            : OnboardingPresetLowEndRadio.IsChecked == true ? "LowEnd"
-            : "Balanced";
-
-        ApplySmartPreset(key, showSaveToast: false);
         _savedSettings.HasCompletedOnboarding = true;
         SaveLocalSettings();
         CloseOnboardingWizard();
@@ -4720,8 +4699,6 @@ public partial class MainWindow : Window
                 }
             });
         }
-
-        ShowToast($"{key} preset ready — click Save in Settings to apply to GameLoop.");
     }
 
     // ---------- BETA PROGRAM & ABOUT / UPDATES ----------
