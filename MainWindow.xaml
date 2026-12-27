@@ -1129,10 +1129,8 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="44,28,36,24">
-                        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#F2F4F7" Text="My Games" />
-                        <TextBlock x:Name="HomeProfileSummaryText"
-                                   Margin="0,4,0,22" FontSize="12.5" Foreground="#828C9C"
-                                   Text="1080p · 120 FPS · Vulkan" />
+                        <TextBlock Margin="0,0,0,22" FontSize="22" FontWeight="SemiBold" Foreground="#F2F4F7" Text="My Games" />
+                        <TextBlock x:Name="HomeProfileSummaryText" Visibility="Collapsed" />
 
                         <WrapPanel>
                             <!-- App Tile 1: PUBG MOBILE -->
@@ -1150,15 +1148,8 @@
                                             </Border.Background>
                                         </Border>
                                         <Button x:Name="PubgMoreButton"
-                                                Width="22" Height="22"
-                                                Padding="0"
-                                                HorizontalAlignment="Right"
-                                                VerticalAlignment="Top"
-                                                Margin="0,4,4,0"
-                                                Background="#B0101218"
-                                                Click="PubgMoreButton_Click"
-                                                Style="{StaticResource CaptionButtonStyle}"
-                                                ToolTip="More actions">
+                                                Visibility="Collapsed"
+                                                Click="PubgMoreButton_Click">
                                             <ContentControl x:Name="PubgMoreIcon" Width="13" Height="13" />
                                         </Button>
                                     </Grid>
@@ -1210,13 +1201,7 @@
                             </Border>
                         </WrapPanel>
 
-                        <TextBlock x:Name="HomeActionStatusText"
-                                   Margin="4,10,0,0"
-                                   MaxWidth="580"
-                                   HorizontalAlignment="Left"
-                                   Foreground="#8F9AA8"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="HomeActionStatusText" Visibility="Collapsed" />
                     </StackPanel>
 
                     <!-- Sleek Floating Bottom Pill (Dynamic Island style — no full-width taskbar) -->
