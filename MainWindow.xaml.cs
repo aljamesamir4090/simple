@@ -3362,29 +3362,89 @@ public partial class MainWindow : Window
             // Outer swipe container
             var swipeHost = new Grid { ClipToBounds = true };
 
-            // Back layer: Red Delete Button (revealed on left swipe)
+            // Back layer: Red Delete Button with Animated 2-Part Dustbin Icon (lid flips open on swipe & hover!)
+            var dustbinScale = new ScaleTransform(0.75, 0.75);
+            var lidRotate = new RotateTransform(0, 14, 5.5);
+
+            var dustbinCanvas = new Canvas
+            {
+                Width = 18,
+                Height = 18,
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = dustbinScale
+            };
+
+            var lidPath = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 3,5.5 H 15 M 6.5,5.5 V 3.5 C 6.5,2.9 6.9,2.5 7.5,2.5 H 10.5 C 11.1,2.5 11.5,2.9 11.5,3.5 V 5.5"),
+                Stroke = Brushes.White,
+                StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                RenderTransform = lidRotate
+            };
+            var bodyPath = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 4.5,6 L 5.3,14.8 C 5.4,15.5 6,16 6.7,16 H 11.3 C 12,16 12.6,15.5 12.7,14.8 L 13.5,6 M 7.6,8.5 V 13.2 M 10.4,8.5 V 13.2"),
+                Stroke = Brushes.White,
+                StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            dustbinCanvas.Children.Add(bodyPath);
+            dustbinCanvas.Children.Add(lidPath);
+
             var deleteBtn = new Button
             {
                 Width = deleteRevealWidth,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Stretch,
+                Margin = new Thickness(0, 1, 0, 1),
                 Background = new SolidColorBrush(Color.FromRgb(220, 38, 38)),
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand,
                 Focusable = false,
-                ToolTip = "Delete notification",
-                Content = LucideIcons.Create("x", 15, Colors.White)
+                Content = dustbinCanvas
             };
             deleteBtn.Template = new ControlTemplate(typeof(Button))
             {
                 VisualTree = CreateFlatDeleteTemplate()
             };
+            deleteBtn.MouseEnter += (_, _) =>
+            {
+                deleteBtn.Background = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                lidRotate.BeginAnimation(RotateTransform.AngleProperty,
+                    new DoubleAnimation(28, TimeSpan.FromMilliseconds(220))
+                    { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 } });
+                var hoverScale = new DoubleAnimation(1.12, TimeSpan.FromMilliseconds(180))
+                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                dustbinScale.BeginAnimation(ScaleTransform.ScaleXProperty, hoverScale);
+                dustbinScale.BeginAnimation(ScaleTransform.ScaleYProperty, hoverScale);
+            };
+            deleteBtn.MouseLeave += (_, _) =>
+            {
+                deleteBtn.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
+                lidRotate.BeginAnimation(RotateTransform.AngleProperty,
+                    new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))
+                    { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                var resetScale = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(160));
+                dustbinScale.BeginAnimation(ScaleTransform.ScaleXProperty, resetScale);
+                dustbinScale.BeginAnimation(ScaleTransform.ScaleYProperty, resetScale);
+            };
             var itemRef = item;
             deleteBtn.Click += (_, ev) =>
             {
                 ev.Handled = true;
-                _notifications.Remove(itemRef);
-                RefreshNotificationCenterUi();
+                var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(170))
+                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+                fade.Completed += (_, _) =>
+                {
+                    _notifications.Remove(itemRef);
+                    RefreshNotificationCenterUi();
+                };
+                swipeHost.BeginAnimation(OpacityProperty, fade);
             };
             swipeHost.Children.Add(deleteBtn);
 
@@ -3509,10 +3569,23 @@ public partial class MainWindow : Window
                 }
 
                 // Snap open (-64) if swiped left past threshold, else snap closed (0)
-                var snapTarget = slideTransform.X <= -(deleteRevealWidth * 0.42) ? -deleteRevealWidth : 0.0;
+                var openDelete = slideTransform.X <= -(deleteRevealWidth * 0.42);
+                var snapTarget = openDelete ? -deleteRevealWidth : 0.0;
                 slideTransform.BeginAnimation(TranslateTransform.XProperty,
                     new DoubleAnimation(slideTransform.X, snapTarget, TimeSpan.FromMilliseconds(200))
                     { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+                if (openDelete)
+                {
+                    var pop = new DoubleAnimation(0.68, 1.0, TimeSpan.FromMilliseconds(260))
+                    { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 } };
+                    dustbinScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+                    dustbinScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+                    var lidWiggle = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(360) };
+                    lidWiggle.KeyFrames.Add(new EasingDoubleKeyFrame(22, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+                    lidWiggle.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(360)), new CubicEase { EasingMode = EasingMode.EaseInOut }));
+                    lidRotate.BeginAnimation(RotateTransform.AngleProperty, lidWiggle);
+                }
             };
 
             swipeHost.Children.Add(frontRow);
