@@ -889,7 +889,6 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
@@ -907,7 +906,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <TextBlock Grid.Column="0"
-                       Grid.ColumnSpan="8"
+                       Grid.ColumnSpan="7"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        IsHitTestVisible="False"
@@ -916,17 +915,8 @@
                        FontWeight="SemiBold"
                        Text="Simple" />
 
-            <Border Grid.Column="2" Margin="8,0,8,0" Padding="11,5" VerticalAlignment="Center"
-                    Background="#16181C" BorderBrush="#262A32" BorderThickness="1" CornerRadius="14"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse x:Name="GameLoopStatusDot" Width="7" Height="7" Margin="0,0,7,0" Fill="#EF4444" />
-                    <TextBlock x:Name="GameLoopStatusText" Foreground="#DDE2E9" FontSize="11.5" FontWeight="Medium" Text="Not installed" />
-                </StackPanel>
-            </Border>
-
             <Button x:Name="PowerToolbarButton"
-                    Grid.Column="3"
+                    Grid.Column="2"
                     Margin="3,3"
                     Click="PowerToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -934,7 +924,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="SettingsToolbarButton"
-                    Grid.Column="4"
+                    Grid.Column="3"
                     Margin="3,3"
                     Click="SettingsToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -942,7 +932,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="MinimizeButton"
-                    Grid.Column="5"
+                    Grid.Column="4"
                     Margin="3,3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -951,7 +941,7 @@
             </Button>
 
             <Button x:Name="MaximizeButton"
-                    Grid.Column="6"
+                    Grid.Column="5"
                     Margin="3,3"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -978,7 +968,7 @@
                 </Grid>
             </Button>
 
-            <Button Grid.Column="7"
+            <Button Grid.Column="6"
                     Margin="3,3,4,3"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
@@ -1204,7 +1194,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       Style="{StaticResource LinaScrollViewerStyle}">
-                            <StackPanel x:Name="SettingsNavigationList" Margin="0,2,15,16" />
+                            <StackPanel x:Name="SettingsNavigationList" Margin="0,2,15,58" />
                         </ScrollViewer>
                     </Grid>
 
@@ -3088,6 +3078,72 @@
                     </Grid>
                 </Grid>
             </Grid>
+
+            <!-- Bottom-Left Floating GameLoop Status Pill -->
+            <Border x:Name="GameLoopStatusPill"
+                    Panel.ZIndex="40"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Margin="22,0,0,22"
+                    Padding="12,7"
+                    Background="#14171E"
+                    BorderBrush="#252B36"
+                    BorderThickness="1"
+                    CornerRadius="18"
+                    Effect="{StaticResource CardPreviewShadow}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="GameLoopStatusDot" Width="7" Height="7" Margin="0,0,8,0" Fill="#94A3B8" VerticalAlignment="Center" />
+                    <TextBlock x:Name="GameLoopStatusText" Foreground="#DDE2E9" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Text="Offline" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- In-App Live Close TAC Progress Modal -->
+        <Grid x:Name="TacCloseOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="105" Background="#B8000000" Visibility="Collapsed" Opacity="0">
+            <Border x:Name="TacCloseDialogCard"
+                    Width="440" MaxWidth="480" Margin="24" Padding="22"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#161920" BorderBrush="#2B3240" BorderThickness="1" CornerRadius="16"
+                    RenderTransformOrigin="0.5,0.5"
+                    Effect="{StaticResource DialogShadow}">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="TacCloseDialogScale" ScaleX="0.94" ScaleY="0.94" />
+                </Border.RenderTransform>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,16">
+                        <Border x:Name="TacCloseHeaderBadge" Width="38" Height="38" CornerRadius="19"
+                                Background="#26181A" BorderBrush="#52262B" BorderThickness="1"
+                                VerticalAlignment="Center" Margin="0,0,13,0">
+                            <ContentControl x:Name="TacCloseHeaderIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TacCloseTitleText" FontSize="15.5" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Closing TAC &amp; GameLoop" />
+                            <TextBlock x:Name="TacCloseSubtitleText" Margin="0,3,0,0" FontSize="12" Foreground="#8F9AA8"
+                                       TextWrapping="Wrap" Text="Shutting down emulator processes safely..." />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Background="#111318" BorderBrush="#242934" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                        <StackPanel x:Name="TacCloseStepsPanel" />
+                    </Border>
+
+                    <DockPanel Margin="0,16,0,0">
+                        <Button x:Name="TacCloseDoneButton"
+                                DockPanel.Dock="Right"
+                                MinWidth="92" Padding="18,8"
+                                Content="Close"
+                                Click="TacCloseDoneButton_Click"
+                                Style="{StaticResource SettingsActionButtonStyle}"
+                                Visibility="Collapsed"
+                                Opacity="0" />
+                        <TextBlock x:Name="TacCloseFooterStatus"
+                                   VerticalAlignment="Center"
+                                   FontSize="11.5"
+                                   Foreground="#8892A0"
+                                   Text="Working..." />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- Compact, Minimal Confirmation / Error Modal -->

@@ -310,12 +310,30 @@ public partial class MainWindow : Window
 
         var (clientVer, engineVer) = GameLoopSettingsBridge.ReadInstalledVersions(installPath);
         var verLabel = !string.IsNullOrWhiteSpace(clientVer) ? $"v{clientVer}" : "Beta";
-        GameLoopStatusText.Text = connected ? $"GameLoop {verLabel}" : installed ? $"GameLoop {verLabel} found" : "Not installed";
-        GameLoopStatusDot.Fill = new SolidColorBrush(connected
-            ? Color.FromRgb(34, 197, 94)
-            : installed
-                ? Color.FromRgb(245, 158, 11)
-                : Color.FromRgb(239, 68, 68));
+        if (running)
+        {
+            GameLoopStatusText.Text = "Playing";
+            GameLoopStatusDot.Fill = new SolidColorBrush(Color.FromRgb(34, 197, 94));
+            GameLoopStatusPill.Background = new SolidColorBrush(Color.FromRgb(18, 32, 24));
+            GameLoopStatusPill.BorderBrush = new SolidColorBrush(Color.FromRgb(34, 82, 54));
+            GameLoopStatusPill.ToolTip = $"GameLoop {verLabel} is running ({runningProcess})";
+        }
+        else if (installed)
+        {
+            GameLoopStatusText.Text = $"Offline (GameLoop {verLabel})";
+            GameLoopStatusDot.Fill = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+            GameLoopStatusPill.Background = new SolidColorBrush(Color.FromRgb(20, 23, 30));
+            GameLoopStatusPill.BorderBrush = new SolidColorBrush(Color.FromRgb(37, 43, 54));
+            GameLoopStatusPill.ToolTip = $"GameLoop {verLabel} is offline";
+        }
+        else
+        {
+            GameLoopStatusText.Text = "Not installed";
+            GameLoopStatusDot.Fill = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+            GameLoopStatusPill.Background = new SolidColorBrush(Color.FromRgb(28, 18, 20));
+            GameLoopStatusPill.BorderBrush = new SolidColorBrush(Color.FromRgb(78, 36, 40));
+            GameLoopStatusPill.ToolTip = "GameLoop Beta not detected";
+        }
 
         GameLoopFoundPanel.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         GameLoopMissingPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
@@ -477,6 +495,20 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _isTacClosing;
+
+    private sealed class TacCloseStepUi
+    {
+        public required Border CircleBorder { get; init; }
+        public required ScaleTransform CircleScale { get; init; }
+        public required System.Windows.Shapes.Ellipse PendingDot { get; init; }
+        public required System.Windows.Shapes.Path SpinnerArc { get; init; }
+        public required RotateTransform SpinnerRotate { get; init; }
+        public required System.Windows.Shapes.Path CheckMark { get; init; }
+        public required TextBlock TitleText { get; init; }
+        public required TextBlock DetailText { get; init; }
+    }
+
     private void BuildPowerMenu()
     {
         var menu = new ContextMenu { Style = (Style)FindResource("LibraryContextMenuStyle") };
@@ -486,7 +518,7 @@ public partial class MainWindow : Window
         header.Children.Add(icon);
         header.Children.Add(new TextBlock
         {
-            Text = "Close TAC Safely",
+            Text = "Close TAC",
             VerticalAlignment = VerticalAlignment.Center
         });
 
@@ -505,20 +537,221 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    private static TacCloseStepUi CreateTacCloseStepRow(string title, string initialDetail, bool isLast)
+    {
+        var circleScale = new ScaleTransform(1, 1);
+        var pendingDot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 5,
+            Height = 5,
+            Fill = new SolidColorBrush(Color.FromRgb(94, 104, 122)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var spinnerRotate = new RotateTransform(0, 8, 8);
+        var spinnerArc = new System.Windows.Shapes.Path
+        {
+            Width = 16,
+            Height = 16,
+            Data = Geometry.Parse("M 8,1.5 A 6.5,6.5 0 0 1 14.5,8"),
+            Stroke = new SolidColorBrush(Color.FromRgb(96, 165, 250)),
+            StrokeThickness = 2.1,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            RenderTransform = spinnerRotate,
+            Visibility = Visibility.Collapsed
+        };
+
+        var checkMark = new System.Windows.Shapes.Path
+        {
+            Width = 12,
+            Height = 12,
+            Data = Geometry.Parse("M 2,6.4 L 5,9.4 L 10.5,3"),
+            Stroke = Brushes.White,
+            StrokeThickness = 2.1,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed
+        };
+
+        var circleGrid = new Grid();
+        circleGrid.Children.Add(pendingDot);
+        circleGrid.Children.Add(spinnerArc);
+        circleGrid.Children.Add(checkMark);
+
+        var circleBorder = new Border
+        {
+            Width = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.FromRgb(25, 29, 38)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(46, 54, 68)),
+            BorderThickness = new Thickness(1.2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0),
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = circleScale,
+            Child = circleGrid
+        };
+
+        var titleText = new TextBlock
+        {
+            Text = title,
+            FontSize = 12.8,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(180, 190, 206))
+        };
+
+        var detailText = new TextBlock
+        {
+            Text = initialDetail,
+            FontSize = 11.2,
+            Foreground = new SolidColorBrush(Color.FromRgb(118, 128, 145)),
+            Margin = new Thickness(0, 2, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        textStack.Children.Add(titleText);
+        textStack.Children.Add(detailText);
+
+        var rowGrid = new Grid { Margin = new Thickness(0, 0, 0, isLast ? 0 : 12) };
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(circleBorder, 0);
+        Grid.SetColumn(textStack, 1);
+        rowGrid.Children.Add(circleBorder);
+        rowGrid.Children.Add(textStack);
+
+        return new TacCloseStepUi
+        {
+            CircleBorder = circleBorder,
+            CircleScale = circleScale,
+            PendingDot = pendingDot,
+            SpinnerArc = spinnerArc,
+            SpinnerRotate = spinnerRotate,
+            CheckMark = checkMark,
+            TitleText = titleText,
+            DetailText = detailText
+        };
+    }
+
+    private void SetTacStepRunning(TacCloseStepUi step, string liveDetail, string footerText)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            step.PendingDot.Visibility = Visibility.Collapsed;
+            step.CheckMark.Visibility = Visibility.Collapsed;
+            step.SpinnerArc.Visibility = Visibility.Visible;
+            step.CircleBorder.Background = new SolidColorBrush(Color.FromRgb(22, 37, 62));
+            step.CircleBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(79, 142, 247));
+            step.TitleText.Foreground = new SolidColorBrush(Color.FromRgb(242, 244, 247));
+            step.DetailText.Foreground = new SolidColorBrush(Color.FromRgb(147, 197, 253));
+            step.DetailText.Text = liveDetail;
+            TacCloseFooterStatus.Text = footerText;
+
+            var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(750))
+            {
+                RepeatBehavior = RepeatBehavior.Forever
+            };
+            step.SpinnerRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
+        });
+    }
+
+    private void SetTacStepDone(TacCloseStepUi step, string doneDetail)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            step.SpinnerRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            step.PendingDot.Visibility = Visibility.Collapsed;
+            step.SpinnerArc.Visibility = Visibility.Collapsed;
+            step.CheckMark.Visibility = Visibility.Visible;
+
+            step.CircleBorder.Background = new SolidColorBrush(Color.FromRgb(34, 197, 94));
+            step.CircleBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            step.TitleText.Foreground = new SolidColorBrush(Color.FromRgb(234, 242, 237));
+            step.DetailText.Foreground = new SolidColorBrush(Color.FromRgb(134, 239, 172));
+            step.DetailText.Text = doneDetail;
+
+            var pop = new DoubleAnimation(0.45, 1.0, TimeSpan.FromMilliseconds(320))
+            {
+                EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.55 }
+            };
+            step.CircleScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+            step.CircleScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+        });
+    }
+
+    private void ShowTacCloseModal()
+    {
+        TacCloseHeaderBadge.Background = new SolidColorBrush(Color.FromRgb(38, 24, 26));
+        TacCloseHeaderBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(82, 38, 43));
+        TacCloseHeaderIcon.Content = LucideIcons.Create("power", 18, Color.FromRgb(248, 113, 113));
+        TacCloseTitleText.Text = "Closing TAC & GameLoop";
+        TacCloseSubtitleText.Text = "Stopping emulator & anti-cheat processes live...";
+        TacCloseFooterStatus.Text = "Starting shutdown...";
+        TacCloseDoneButton.Visibility = Visibility.Collapsed;
+        TacCloseDoneButton.Opacity = 0;
+
+        TacCloseOverlayLayer.Visibility = Visibility.Visible;
+        TacCloseOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        var scaleIn = new DoubleAnimation(0.93, 1.0, TimeSpan.FromMilliseconds(240))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        TacCloseDialogScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleIn);
+        TacCloseDialogScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleIn);
+    }
+
+    private void TacCloseDoneButton_Click(object sender, RoutedEventArgs e)
+    {
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) => TacCloseOverlayLayer.Visibility = Visibility.Collapsed;
+        TacCloseOverlayLayer.BeginAnimation(OpacityProperty, fadeOut);
+        var scaleOut = new DoubleAnimation(1.0, 0.95, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        TacCloseDialogScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleOut);
+        TacCloseDialogScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleOut);
+    }
+
     private async Task CloseTacSafelyAsync()
     {
-        if (!GameLoopSettingsBridge.IsGameLoopRunning(out _))
-        {
-            SetHomeActionStatus("GameLoop / TAC is already closed.", success: true);
-            SettingsBridgeStatusText.Text = "GameLoop / TAC is already closed.";
-            return;
-        }
+        if (_isTacClosing) return;
+        _isTacClosing = true;
 
-        SetHomeActionStatus("Closing TAC / GameLoop safely…", success: true);
-        SettingsBridgeStatusText.Text = "Closing TAC / GameLoop safely…";
-
-        await Task.Run(() =>
+        try
         {
+            TacCloseStepsPanel.Children.Clear();
+            var step1 = CreateTacCloseStepRow("Protect Audio & Lower Priority", "Waiting...", isLast: false);
+            var step2 = CreateTacCloseStepRow("Close GameLoop & PUBG Windows", "Waiting...", isLast: false);
+            var step3 = CreateTacCloseStepRow("Shutdown Android VM & Engine", "Waiting...", isLast: false);
+            var step4 = CreateTacCloseStepRow("Stop TAC & Background Services", "Waiting...", isLast: false);
+            var step5 = CreateTacCloseStepRow("Sync Simple & Offline Status", "Waiting...", isLast: true);
+
+            foreach (var s in new[] { step1, step2, step3, step4, step5 })
+            {
+                if (s.CircleBorder.Parent is Grid row)
+                    TacCloseStepsPanel.Children.Add(row);
+            }
+
+            ShowTacCloseModal();
+            SetHomeActionStatus("Closing TAC / GameLoop safely…", success: true);
+            SettingsBridgeStatusText.Text = "Closing TAC / GameLoop safely…";
+
             var uiProcessNames = new[]
             {
                 "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
@@ -526,83 +759,184 @@ public partial class MainWindow : Window
             };
             var engineProcessNames = new[]
             {
-                "AndroidRenderer", "aow_exe", "AndrowsFG", "GameLoopAssistant", "GameLoopDldSvr",
-                "GLABoxHeadless", "GLABoxSVC"
+                "AndroidRenderer", "aow_exe", "AndrowsFG", "GLABoxHeadless", "GLABoxSVC"
+            };
+            var tacServiceNames = new[]
+            {
+                "GameLoopAssistant", "GameLoopDldSvr", "QMEmulatorService", "TenioDL", "tp3helper", "adb"
             };
 
-            // 1. Drop GameLoop / VM processes to BelowNormal BEFORE teardown so Windows audio (audiodg.exe) never crackles
-            foreach (var name in uiProcessNames.Concat(engineProcessNames))
+            // Step 1: Protect Audio & Lower Priority
+            SetTacStepRunning(step1, "Dropping emulator priority to prevent audio crackle...", "Step 1 of 5 · Protecting audio");
+            var loweredCount = await Task.Run(() =>
             {
-                foreach (var proc in Process.GetProcessesByName(name))
+                int count = 0;
+                foreach (var name in uiProcessNames.Concat(engineProcessNames).Concat(tacServiceNames))
                 {
-                    try
+                    foreach (var proc in Process.GetProcessesByName(name))
                     {
-                        if (!proc.HasExited)
-                            proc.PriorityClass = ProcessPriorityClass.BelowNormal;
-                    }
-                    catch { }
-                    finally { proc.Dispose(); }
-                }
-            }
-
-            // 2. Ask GUI windows to close gracefully first so GameLoop cleanly powers off Android VM, audio streams & data.vhd
-            foreach (var name in uiProcessNames)
-            {
-                foreach (var proc in Process.GetProcessesByName(name))
-                {
-                    try
-                    {
-                        if (proc.MainWindowHandle != IntPtr.Zero)
-                            proc.CloseMainWindow();
-                    }
-                    catch { }
-                    finally { proc.Dispose(); }
-                }
-            }
-
-            // 3. Wait up to 6 seconds for graceful exit (let GLABoxHeadless release WASAPI audio & VBoxDrv cleanly)
-            var deadline = Environment.TickCount64 + 6000;
-            while (Environment.TickCount64 < deadline && GameLoopSettingsBridge.IsGameLoopRunning(out _))
-                Thread.Sleep(250);
-
-            // 4. Gently clean up any lingering processes one-by-one with a brief stagger (prevents DPC audio crackle)
-            foreach (var name in uiProcessNames.Concat(engineProcessNames))
-            {
-                var procs = Process.GetProcessesByName(name);
-                if (procs.Length == 0) continue;
-
-                bool killedAny = false;
-                foreach (var proc in procs)
-                {
-                    try
-                    {
-                        if (!proc.HasExited)
+                        try
                         {
-                            proc.Kill(entireProcessTree: false);
-                            proc.WaitForExit(1000);
-                            killedAny = true;
+                            if (!proc.HasExited)
+                            {
+                                proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+                                count++;
+                            }
                         }
+                        catch { }
+                        finally { proc.Dispose(); }
                     }
-                    catch { }
-                    finally { proc.Dispose(); }
                 }
+                Thread.Sleep(240);
+                return count;
+            });
+            SetTacStepDone(step1, loweredCount > 0
+                ? $"Lowered priority on {loweredCount} active process(es)"
+                : "Audio stream clear (no active emulator load)");
 
-                if (killedAny)
-                    Thread.Sleep(180);
-            }
-        });
+            // Step 2: Gracefully close UI windows
+            SetTacStepRunning(step2, "Sending graceful close to GameLoop & PUBG windows...", "Step 2 of 5 · Closing windows");
+            var closedUiNames = await Task.Run(() =>
+            {
+                var closed = new List<string>();
+                foreach (var name in uiProcessNames)
+                {
+                    foreach (var proc in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            if (proc.MainWindowHandle != IntPtr.Zero)
+                            {
+                                proc.CloseMainWindow();
+                                if (!closed.Contains(name)) closed.Add(name);
+                            }
+                        }
+                        catch { }
+                        finally { proc.Dispose(); }
+                    }
+                }
+                Thread.Sleep(320);
+                return closed;
+            });
+            SetTacStepDone(step2, closedUiNames.Count > 0
+                ? $"Closed: {string.Join(", ", closedUiNames)}"
+                : "No open emulator windows");
 
-        RestoreStreamerWindowStyle();
-        if (_savedSettings.PendingGameLoopApply)
-            TryFlushPendingGameLoopApply(silent: true);
-        FlushPendingKeymapEditIfReady();
+            // Step 3: Shutdown Android VM & Engine gracefully (wait up to 5s, then staggered cleanup)
+            SetTacStepRunning(step3, "Waiting for Android VM (GLABox) & data.vhd to power off...", "Step 3 of 5 · Stopping Android VM");
+            var stoppedEngineNames = await Task.Run(() =>
+            {
+                var deadline = Environment.TickCount64 + 5000;
+                while (Environment.TickCount64 < deadline && GameLoopSettingsBridge.IsGameLoopRunning(out _))
+                    Thread.Sleep(220);
 
-        RefreshGameLoopPresence();
-        RefreshHomeMissionControl();
-        if (_selectedSettingsSection == "Engine") RefreshRendererHealthStatus();
-        UpdateSaveBar();
-        if (_selectedSettingsSection == "Storage") RefreshStorageScanAsync();
-        SetHomeActionStatus("TAC / GameLoop closed safely.", success: true);
+                var stopped = new List<string>();
+                foreach (var name in uiProcessNames.Concat(engineProcessNames))
+                {
+                    var procs = Process.GetProcessesByName(name);
+                    if (procs.Length == 0) continue;
+
+                    bool killedAny = false;
+                    foreach (var proc in procs)
+                    {
+                        try
+                        {
+                            if (!proc.HasExited)
+                            {
+                                proc.Kill(entireProcessTree: false);
+                                proc.WaitForExit(1000);
+                                killedAny = true;
+                                if (!stopped.Contains(name)) stopped.Add(name);
+                            }
+                        }
+                        catch { }
+                        finally { proc.Dispose(); }
+                    }
+
+                    if (killedAny)
+                        Thread.Sleep(160);
+                }
+                Thread.Sleep(220);
+                return stopped;
+            });
+            SetTacStepDone(step3, stoppedEngineNames.Count > 0
+                ? $"Stopped VM/engine: {string.Join(", ", stoppedEngineNames)}"
+                : "Android VM & renderer powered off cleanly");
+
+            // Step 4: Stop TAC & Background Services
+            SetTacStepRunning(step4, "Cleaning up TAC & background helper services...", "Step 4 of 5 · Stopping TAC services");
+            var stoppedTacNames = await Task.Run(() =>
+            {
+                var stopped = new List<string>();
+                foreach (var name in tacServiceNames)
+                {
+                    var procs = Process.GetProcessesByName(name);
+                    if (procs.Length == 0) continue;
+
+                    bool killedAny = false;
+                    foreach (var proc in procs)
+                    {
+                        try
+                        {
+                            if (!proc.HasExited)
+                            {
+                                proc.Kill(entireProcessTree: false);
+                                proc.WaitForExit(800);
+                                killedAny = true;
+                                if (!stopped.Contains(name)) stopped.Add(name);
+                            }
+                        }
+                        catch { }
+                        finally { proc.Dispose(); }
+                    }
+
+                    if (killedAny)
+                        Thread.Sleep(120);
+                }
+                Thread.Sleep(240);
+                return stopped;
+            });
+            SetTacStepDone(step4, stoppedTacNames.Count > 0
+                ? $"Stopped: {string.Join(", ", stoppedTacNames)}"
+                : "All TAC & background services already stopped");
+
+            // Step 5: Sync Simple & restore Offline status
+            SetTacStepRunning(step5, "Syncing queued settings & updating status...", "Step 5 of 5 · Finalizing");
+            await Task.Delay(220);
+
+            RestoreStreamerWindowStyle();
+            if (_savedSettings.PendingGameLoopApply)
+                TryFlushPendingGameLoopApply(silent: true);
+            FlushPendingKeymapEditIfReady();
+
+            RefreshGameLoopPresence();
+            RefreshHomeMissionControl();
+            if (_selectedSettingsSection == "Engine") RefreshRendererHealthStatus();
+            UpdateSaveBar();
+            if (_selectedSettingsSection == "Storage") RefreshStorageScanAsync();
+
+            SetTacStepDone(step5, "Simple synced · GameLoop is now Offline");
+
+            // Show completed header & animate Close button in
+            TacCloseHeaderBadge.Background = new SolidColorBrush(Color.FromRgb(20, 42, 28));
+            TacCloseHeaderBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(36, 98, 58));
+            TacCloseHeaderIcon.Content = LucideIcons.Create("check", 18, Color.FromRgb(74, 222, 128));
+            TacCloseTitleText.Text = "GameLoop & TAC Closed";
+            TacCloseSubtitleText.Text = "All emulator & TAC processes have been shut down cleanly.";
+            TacCloseFooterStatus.Text = "Done · Safe to close";
+
+            TacCloseDoneButton.Visibility = Visibility.Visible;
+            TacCloseDoneButton.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+            SetHomeActionStatus("TAC / GameLoop closed safely.", success: true);
+        }
+        finally
+        {
+            _isTacClosing = false;
+        }
     }
 
     private void BuildPubgContextMenu()
@@ -3166,10 +3500,7 @@ public partial class MainWindow : Window
             return;
 
         if (e.ClickCount == 2)
-        {
-            MaximizeButton_Click(sender, e);
             return;
-        }
 
         try
         {
