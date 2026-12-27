@@ -5106,6 +5106,9 @@ public partial class MainWindow : Window
 
     private void OpenOnboardingWizardButton_Click(object sender, RoutedEventArgs e) => ShowOnboardingWizard();
 
+    private int _onboardingStep = 1;
+    private string? _onboardingChosenPreset;
+
     private void ShowOnboardingWizard()
     {
         var hw = GameLoopVmConfig.GetHostHardware();
@@ -5116,23 +5119,101 @@ public partial class MainWindow : Window
         var glFound = FindGameLoopInstallPath() is not null;
 
         OnboardingHardwareText.Text =
-            $"{physCores}C/{logicalThreads}T CPU · {totalRamGb} GB RAM · {gpu}\n" +
+            $"{physCores}C/{logicalThreads}T CPU · {totalRamGb} GB RAM\n" +
+            $"{gpu}\n" +
             $"GameLoop Beta: {(glFound ? "Connected ✓" : "Not detected yet")}";
 
         if (OnboardingLogoImage is not null && AboutAppLogoImage?.Source is not null)
             OnboardingLogoImage.Source = AboutAppLogoImage.Source;
+
+        // Tint the diagonal aurora glow crimson in Beta mode, electric blue-indigo in Stable
+        var isBeta = _savedSettings.BetaProgramEnabled;
+        OnboardingAuroraPrimary.Color = isBeta ? Color.FromArgb(0x7A, 0xEF, 0x44, 0x44) : Color.FromArgb(0x7A, 0x3B, 0x82, 0xF6);
+        OnboardingAuroraSecondary.Color = isBeta ? Color.FromArgb(0x3A, 0xE1, 0x1D, 0x48) : Color.FromArgb(0x3A, 0x63, 0x66, 0xF1);
+        OnboardingBackdropGlowStop.Color = isBeta ? Color.FromArgb(0x3D, 0xEF, 0x44, 0x44) : Color.FromArgb(0x3D, 0x3B, 0x82, 0xF6);
+
+        OnboardingIcon1.Content = LucideIcons.Create("gamepad-2", 17, Color.FromRgb(96, 165, 250));
+        OnboardingIcon2.Content = LucideIcons.Create("shield-check", 17, Color.FromRgb(74, 222, 128));
+        OnboardingIcon3.Content = LucideIcons.Create("sparkles", 17, Color.FromRgb(192, 132, 252));
+
+        OnboardingDiscordToggle.IsChecked = _savedSettings.DiscordRpcEnabled;
+        OnboardingAudioToggle.IsChecked = _savedSettings.AudioHighPriorityEnabled;
+        OnboardingGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
+        _onboardingChosenPreset = null;
+        SetOnboardingStep(1, animate: false);
 
         OnboardingOverlayLayer.Visibility = Visibility.Visible;
         OnboardingOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         });
-        var scaleIn = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(260))
+        var scaleIn = new DoubleAnimation(0.93, 1.0, TimeSpan.FromMilliseconds(260))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         OnboardingCardScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleIn);
         OnboardingCardScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleIn);
+    }
+
+    private void SetOnboardingStep(int step, bool animate)
+    {
+        var goingForward = step >= _onboardingStep;
+        _onboardingStep = Math.Clamp(step, 1, 4);
+
+        OnboardingStep1Panel.Visibility = _onboardingStep == 1 ? Visibility.Visible : Visibility.Collapsed;
+        OnboardingStepLoginPanel.Visibility = _onboardingStep == 2 ? Visibility.Visible : Visibility.Collapsed;
+        OnboardingStep2Panel.Visibility = _onboardingStep == 3 ? Visibility.Visible : Visibility.Collapsed;
+        OnboardingStep3Panel.Visibility = _onboardingStep == 4 ? Visibility.Visible : Visibility.Collapsed;
+
+        var activeBrush = new SolidColorBrush(Colors.White);
+        var mutedBrush = new SolidColorBrush(Color.FromArgb(0x35, 0xFF, 0xFF, 0xFF));
+        OnboardingDot1.Background = _onboardingStep == 1 ? activeBrush : mutedBrush;
+        OnboardingDot2.Background = _onboardingStep == 2 ? activeBrush : mutedBrush;
+        OnboardingDot3.Background = _onboardingStep == 3 ? activeBrush : mutedBrush;
+        OnboardingDot4.Background = _onboardingStep == 4 ? activeBrush : mutedBrush;
+
+        OnboardingBackButton.Visibility = _onboardingStep > 1 ? Visibility.Visible : Visibility.Hidden;
+        OnboardingNextSkipButton.Visibility = _onboardingStep < 4 ? Visibility.Visible : Visibility.Collapsed;
+        OnboardingNextSkipButton.Content = _onboardingStep is 1 or 2 ? "Skip  →" : "Next  →";
+
+        if (animate)
+        {
+            var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+            OnboardingStepHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210)) { EasingFunction = easing });
+            OnboardingStepSlide.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(goingForward ? 24 : -24, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = easing });
+        }
+    }
+
+    private void OnboardingLoginContinue_Click(object sender, RoutedEventArgs e)
+    {
+        var user = OnboardingLoginEmailInput.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(user))
+            OnboardingLoginHintText.Text = $"Signed in locally as {user} · Cloud sync coming soon.";
+        SetOnboardingStep(3, animate: true);
+    }
+
+    private void OnboardingStyleChoice_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string preset })
+            _onboardingChosenPreset = preset;
+        SetOnboardingStep(2, animate: true);
+    }
+
+    private void OnboardingBackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_onboardingStep > 1)
+            SetOnboardingStep(_onboardingStep - 1, animate: true);
+    }
+
+    private void OnboardingNextSkipButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_onboardingStep == 1)
+        {
+            SetOnboardingStep(2, animate: true);
+            return;
+        }
+        SetOnboardingStep(_onboardingStep + 1, animate: true);
     }
 
     private void CloseOnboardingWizard()
@@ -5147,7 +5228,22 @@ public partial class MainWindow : Window
 
     private void OnboardingApplyButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!string.IsNullOrWhiteSpace(_onboardingChosenPreset))
+            ApplySmartPreset(_onboardingChosenPreset, showSaveToast: false);
+
+        _savedSettings.DiscordRpcEnabled = OnboardingDiscordToggle.IsChecked == true;
+        _savedSettings.AudioHighPriorityEnabled = OnboardingAudioToggle.IsChecked == true;
+        _savedSettings.ForceHighPerfGpu = OnboardingGpuToggle.IsChecked == true;
         _savedSettings.HasCompletedOnboarding = true;
+
+        _loadingSettings = true;
+        DiscordRpcEnabledToggle.IsChecked = _savedSettings.DiscordRpcEnabled;
+        if (DiscordRpcFpsRowContainer is not null)
+            DiscordRpcFpsRowContainer.Visibility = _savedSettings.DiscordRpcEnabled ? Visibility.Visible : Visibility.Collapsed;
+        AudioHighPriorityToggle.IsChecked = _savedSettings.AudioHighPriorityEnabled;
+        ForceHighPerfGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
+        _loadingSettings = false;
+
         SaveLocalSettings();
         CloseOnboardingWizard();
 

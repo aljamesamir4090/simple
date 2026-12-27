@@ -3474,80 +3474,266 @@
             </Border>
         </Grid>
 
-        <!-- Premium Apple-Style Welcome Screen Modal -->
-        <Grid x:Name="OnboardingOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="108" Background="#D80A0C10" Visibility="Collapsed" Opacity="0">
+        <!-- Reference-Matched Glassmorphic Multi-Step Welcome Card -->
+        <Grid x:Name="OnboardingOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="108" Background="#E007090D" Visibility="Collapsed" Opacity="0">
+            <!-- Subtle ambient backdrop glow behind the card -->
+            <Border Width="620" Height="560" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <Border.Background>
+                    <RadialGradientBrush Center="0.22,0.18" GradientOrigin="0.22,0.18" RadiusX="0.65" RadiusY="0.65">
+                        <GradientStop x:Name="OnboardingBackdropGlowStop" Color="#3D3B82F6" Offset="0" />
+                        <GradientStop Color="#0007090D" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+
             <Border x:Name="OnboardingCard"
-                    Width="468" MaxWidth="500" Margin="24" Padding="32,30,32,26"
+                    Width="436" MaxWidth="460" Margin="24"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#14171E" BorderBrush="#262D3B" BorderThickness="1" CornerRadius="20"
+                    Background="#101218"
+                    BorderThickness="1"
+                    CornerRadius="26"
+                    ClipToBounds="True"
                     RenderTransformOrigin="0.5,0.5"
                     Effect="{StaticResource DialogShadow}">
+                <Border.BorderBrush>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                        <GradientStop Color="#44FFFFFF" Offset="0" />
+                        <GradientStop Color="#1AFFFFFF" Offset="0.45" />
+                        <GradientStop Color="#12FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.BorderBrush>
                 <Border.RenderTransform>
-                    <ScaleTransform x:Name="OnboardingCardScale" ScaleX="0.94" ScaleY="0.94" />
+                    <ScaleTransform x:Name="OnboardingCardScale" ScaleX="0.93" ScaleY="0.93" />
                 </Border.RenderTransform>
+
                 <Grid>
-                    <!-- Subtle ambient glow behind logo -->
-                    <Border Height="140" VerticalAlignment="Top" Margin="-32,-30,-32,0" CornerRadius="20,20,0,0" IsHitTestVisible="False">
+                    <!-- Diagonal Aurora Glass Glow across top of card (matches reference) -->
+                    <Border Height="230" VerticalAlignment="Top" IsHitTestVisible="False">
                         <Border.Background>
-                            <RadialGradientBrush Center="0.5,0.15" GradientOrigin="0.5,0.15" RadiusX="0.65" RadiusY="0.95">
-                                <GradientStop Color="#2B4F8EF7" Offset="0" />
-                                <GradientStop Color="#004F8EF7" Offset="1" />
+                            <RadialGradientBrush Center="0.16,0.06" GradientOrigin="0.16,0.06" RadiusX="0.95" RadiusY="0.95">
+                                <GradientStop x:Name="OnboardingAuroraPrimary" Color="#7A3B82F6" Offset="0" />
+                                <GradientStop x:Name="OnboardingAuroraSecondary" Color="#3A6366F1" Offset="0.45" />
+                                <GradientStop Color="#00101218" Offset="1" />
                             </RadialGradientBrush>
                         </Border.Background>
                     </Border>
 
-                    <StackPanel>
-                        <!-- Centered Logo -->
-                        <Border Width="68" Height="68" CornerRadius="18"
+                    <StackPanel Margin="28,24,28,24">
+                        <!-- Top Step Progress Bars (4 steps — reference style) -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,26">
+                            <Border x:Name="OnboardingDot1" Width="24" Height="3.5" CornerRadius="2" Background="#FFFFFF" Margin="0,0,6,0" />
+                            <Border x:Name="OnboardingDot2" Width="24" Height="3.5" CornerRadius="2" Background="#35FFFFFF" Margin="0,0,6,0" />
+                            <Border x:Name="OnboardingDot3" Width="24" Height="3.5" CornerRadius="2" Background="#35FFFFFF" Margin="0,0,6,0" />
+                            <Border x:Name="OnboardingDot4" Width="24" Height="3.5" CornerRadius="2" Background="#35FFFFFF" />
+                        </StackPanel>
+
+                        <!-- Centered Floating Hero Icon -->
+                        <Border Width="62" Height="62" CornerRadius="16"
                                 HorizontalAlignment="Center"
-                                Background="#0F1218" BorderBrush="#2B3444" BorderThickness="1"
-                                Margin="0,4,0,16" ClipToBounds="True"
+                                Background="#151923" BorderBrush="#33FFFFFF" BorderThickness="1"
+                                Margin="0,0,0,18" ClipToBounds="True"
                                 Effect="{StaticResource CardPreviewShadow}">
-                            <Image x:Name="OnboardingLogoImage" Source="Assets/SimpleLogo.png" Width="68" Height="68" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <Image x:Name="OnboardingLogoImage" Source="Assets/SimpleLogo.png" Width="62" Height="62" RenderOptions.BitmapScalingMode="HighQuality" />
                         </Border>
 
-                        <!-- Centered Hero Title & Subtitle -->
-                        <TextBlock Text="Welcome to Simple"
-                                   HorizontalAlignment="Center"
-                                   FontSize="22" FontWeight="SemiBold" Foreground="#F4F6FA" />
-                        <TextBlock Text="A clean, lightweight companion for GameLoop Beta."
-                                   HorizontalAlignment="Center"
-                                   Margin="0,6,0,22" FontSize="12.5" Foreground="#8893A5" />
+                        <!-- Dynamic Animated Step Content Host -->
+                        <Grid x:Name="OnboardingStepHost" MinHeight="272">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="OnboardingStepSlide" X="0" />
+                            </Grid.RenderTransform>
 
-                        <!-- 3 Sleek Feature Highlights -->
-                        <Border Background="#101319" BorderBrush="#212733" BorderThickness="1" CornerRadius="14" Padding="18,14" Margin="0,0,0,16">
-                            <StackPanel>
-                                <StackPanel Margin="0,0,0,12">
-                                    <TextBlock Text="Smart Presets &amp; Graphics" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
-                                    <TextBlock Text="Tune PUBG resolution, FPS, and visual quality from Settings." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
-                                </StackPanel>
-                                <Border Height="1" Background="#1D222D" Margin="0,0,0,12" />
-                                <StackPanel Margin="0,0,0,12">
-                                    <TextBlock Text="Live Audio &amp; On-Screen Keys" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
-                                    <TextBlock Text="Zero-crack audio switching and Alt+F8 live keymap overlay." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
-                                </StackPanel>
-                                <Border Height="1" Background="#1D222D" Margin="0,0,0,12" />
-                                <StackPanel>
-                                    <TextBlock Text="Safe Backups &amp; Discord Status" FontSize="13" FontWeight="SemiBold" Foreground="#EEF2F8" />
-                                    <TextBlock Text="Auto-protected original backups and live Discord Rich Presence." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8899" />
-                                </StackPanel>
+                            <!-- STEP 1: Choose Play Style -->
+                            <StackPanel x:Name="OnboardingStep1Panel">
+                                <TextBlock Text="Welcome to Simple"
+                                           HorizontalAlignment="Center"
+                                           FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                                <TextBlock Text="Choose how you want PUBG MOBILE to feel&#x0a;on your PC."
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           Margin="0,7,0,24" FontSize="12.5" LineHeight="18" Foreground="#8C96A8" />
+
+                                <!-- Option Row 1 -->
+                                <Button Click="OnboardingStyleChoice_Click" Tag="Competitive" Margin="0,0,0,10"
+                                        Style="{StaticResource CaptionButtonStyle}" HorizontalContentAlignment="Stretch" Padding="0">
+                                    <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,11">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Width="34" Height="34" CornerRadius="9"
+                                                    Background="#141821" BorderBrush="#26FFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                                                <Path Width="12" Height="12" Data="M 2,6 H 10 M 6.5,2.5 L 10,6 L 6.5,9.5"
+                                                      Stroke="#DCE4F0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10"
+                                                    Background="#1B2A42" Margin="0,0,13,0" VerticalAlignment="Center">
+                                                <ContentControl x:Name="OnboardingIcon1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Competitive" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                                <TextBlock Text="Max 120 FPS · lowest input lag" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </Button>
+
+                                <!-- Option Row 2 -->
+                                <Button Click="OnboardingStyleChoice_Click" Tag="Balanced" Margin="0,0,0,10"
+                                        Style="{StaticResource CaptionButtonStyle}" HorizontalContentAlignment="Stretch" Padding="0">
+                                    <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,11">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Width="34" Height="34" CornerRadius="9"
+                                                    Background="#141821" BorderBrush="#26FFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                                                <Path Width="12" Height="12" Data="M 2,6 H 10 M 6.5,2.5 L 10,6 L 6.5,9.5"
+                                                      Stroke="#DCE4F0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10"
+                                                    Background="#172D27" Margin="0,0,13,0" VerticalAlignment="Center">
+                                                <ContentControl x:Name="OnboardingIcon2" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Balanced" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                                <TextBlock Text="Crisp HD visuals · smooth 90 FPS" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </Button>
+
+                                <!-- Option Row 3 -->
+                                <Button Click="OnboardingStyleChoice_Click" Tag="Cinematic"
+                                        Style="{StaticResource CaptionButtonStyle}" HorizontalContentAlignment="Stretch" Padding="0">
+                                    <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,11">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Width="34" Height="34" CornerRadius="9"
+                                                    Background="#141821" BorderBrush="#26FFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                                                <Path Width="12" Height="12" Data="M 2,6 H 10 M 6.5,2.5 L 10,6 L 6.5,9.5"
+                                                      Stroke="#DCE4F0" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10"
+                                                    Background="#281D38" Margin="0,0,13,0" VerticalAlignment="Center">
+                                                <ContentControl x:Name="OnboardingIcon3" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Cinematic" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                                <TextBlock Text="Rich HDR / Ultra HDR lighting &amp; colors" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </Button>
                             </StackPanel>
-                        </Border>
 
-                        <!-- Compact Detected System Pill -->
-                        <Border Background="#11151C" BorderBrush="#222836" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,22">
-                            <TextBlock x:Name="OnboardingHardwareText"
-                                       HorizontalAlignment="Center" TextAlignment="Center"
-                                       FontSize="11.5" LineHeight="17" Foreground="#9AA5B8" TextWrapping="Wrap"
-                                       Text="Detecting hardware..." />
-                        </Border>
+                            <!-- STEP 2: Simple Account Sign In (Optional / Future-Ready) -->
+                            <StackPanel x:Name="OnboardingStepLoginPanel" Visibility="Collapsed">
+                                <TextBlock Text="Sign in to Simple"
+                                           HorizontalAlignment="Center"
+                                           FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                                <TextBlock Text="Sync your Beta pass, presets &amp; upcoming&#x0a;Pro features — or skip for now."
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           Margin="0,7,0,22" FontSize="12.5" LineHeight="18" Foreground="#8C96A8" />
 
-                        <!-- Centered Primary CTA -->
-                        <Button HorizontalAlignment="Center"
-                                MinWidth="188" Padding="24,10"
-                                Content="Get Started"
-                                Click="OnboardingApplyButton_Click"
-                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                <TextBlock Text="EMAIL OR USERNAME" FontSize="10" FontWeight="SemiBold" Foreground="#7A8496" Margin="4,0,0,6" />
+                                <Border Background="#0CFFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1" CornerRadius="11" Padding="13,0" Height="40" Margin="0,0,0,12">
+                                    <TextBox x:Name="OnboardingLoginEmailInput"
+                                             Style="{StaticResource SettingsInputStyle}"
+                                             FontSize="13" />
+                                </Border>
+
+                                <TextBlock Text="INVITE KEY OR PASSWORD" FontSize="10" FontWeight="SemiBold" Foreground="#7A8496" Margin="4,0,0,6" />
+                                <Border Background="#0CFFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1" CornerRadius="11" Padding="13,0" Height="40" Margin="0,0,0,16">
+                                    <PasswordBox x:Name="OnboardingLoginPasswordInput"
+                                                 Background="Transparent" BorderThickness="0"
+                                                 Foreground="#F2F4F7" CaretBrush="#4F8EF7"
+                                                 FontSize="13" VerticalContentAlignment="Center" />
+                                </Border>
+
+                                <Button HorizontalAlignment="Stretch" Padding="16,10"
+                                        Content="Continue"
+                                        Click="OnboardingLoginContinue_Click"
+                                        Style="{StaticResource SettingsActionButtonStyle}" />
+                                <TextBlock x:Name="OnboardingLoginHintText"
+                                           Margin="0,9,0,0" HorizontalAlignment="Center"
+                                           FontSize="11" Foreground="#7A8496"
+                                           Text="Cloud account sync &amp; invite passes launching soon." />
+                            </StackPanel>
+
+                            <!-- STEP 3: Essentials -->
+                            <StackPanel x:Name="OnboardingStep2Panel" Visibility="Collapsed">
+                                <TextBlock Text="Personalize your setup"
+                                           HorizontalAlignment="Center"
+                                           FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                                <TextBlock Text="Toggle the companion features you want&#x0a;ready from day one."
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           Margin="0,7,0,24" FontSize="12.5" LineHeight="18" Foreground="#8C96A8" />
+
+                                <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <CheckBox x:Name="OnboardingDiscordToggle" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource SettingsToggleStyle}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Discord Rich Presence" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                            <TextBlock Text="Show Simple &amp; PUBG MOBILE live on Discord" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <CheckBox x:Name="OnboardingAudioToggle" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource SettingsToggleStyle}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Anti-Crack Audio Priority" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                            <TextBlock Text="Keep Windows audio smooth during gameplay" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                                    <DockPanel>
+                                        <CheckBox x:Name="OnboardingGpuToggle" DockPanel.Dock="Right" IsChecked="True" Style="{StaticResource SettingsToggleStyle}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="High-Performance GPU" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                            <TextBlock Text="Lock GameLoop to your dedicated graphics card" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E899B" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- STEP 3: Ready -->
+                            <StackPanel x:Name="OnboardingStep3Panel" Visibility="Collapsed">
+                                <TextBlock Text="You’re all set"
+                                           HorizontalAlignment="Center"
+                                           FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                                <TextBlock Text="Everything is tuned for your hardware&#x0a;and ready to launch."
+                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                           Margin="0,7,0,22" FontSize="12.5" LineHeight="18" Foreground="#8C96A8" />
+
+                                <Border Background="#0BFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="14" Padding="16,14" Margin="0,0,0,14">
+                                    <TextBlock x:Name="OnboardingHardwareText"
+                                               HorizontalAlignment="Center" TextAlignment="Center"
+                                               FontSize="12" LineHeight="20" Foreground="#CBD4E2" TextWrapping="Wrap"
+                                               Text="Detecting hardware..." />
+                                </Border>
+
+                                <Button HorizontalAlignment="Stretch" Padding="18,11"
+                                        Content="Open Simple"
+                                        Click="OnboardingApplyButton_Click"
+                                        Style="{StaticResource SettingsActionButtonStyle}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Bottom Navigation Pills (Back / Next-Skip — reference style) -->
+                        <DockPanel Margin="0,22,0,0">
+                            <Button x:Name="OnboardingBackButton"
+                                    DockPanel.Dock="Left"
+                                    Content="←  Back"
+                                    Click="OnboardingBackButton_Click"
+                                    Padding="16,8" FontSize="12"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Visibility="Hidden" />
+                            <Button x:Name="OnboardingNextSkipButton"
+                                    DockPanel.Dock="Right"
+                                    Content="Skip  →"
+                                    Click="OnboardingNextSkipButton_Click"
+                                    Padding="16,8" FontSize="12"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
+                        </DockPanel>
                     </StackPanel>
                 </Grid>
             </Border>
