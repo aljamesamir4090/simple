@@ -195,6 +195,7 @@ public partial class MainWindow : Window
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
             _audioRouter.Dispose();
+            EtwPresentFpsMonitor.ShutdownShared();
             GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
         };
         Activated += (_, _) =>

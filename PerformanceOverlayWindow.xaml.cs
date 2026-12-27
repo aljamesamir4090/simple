@@ -39,7 +39,7 @@ public partial class PerformanceOverlayWindow : Window
     private static readonly Brush BarLatestBrush = Freeze(new SolidColorBrush(Color.FromRgb(24, 212, 107)));
 
     private readonly Func<int?>? _safeFpsProvider;
-    private readonly EtwPresentFpsMonitor _etwFpsMonitor = new();
+    private readonly EtwPresentFpsMonitor _etwFpsMonitor = EtwPresentFpsMonitor.Shared;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly Border[] _bars = new Border[BarCount];
     private readonly Queue<int> _fpsHistory = new(BarCount);
@@ -76,11 +76,7 @@ public partial class PerformanceOverlayWindow : Window
         _timer.Tick += MetricsTimer_Tick;
 
         SourceInitialized += (_, _) => ApplyOverlayWindowStyles();
-        Closed += (_, _) =>
-        {
-            _timer.Stop();
-            _etwFpsMonitor.Dispose();
-        };
+        Closed += (_, _) => _timer.Stop();
     }
 
     private static Brush Freeze(SolidColorBrush brush)

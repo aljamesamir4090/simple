@@ -639,7 +639,7 @@ float4 PSSynth(VSOut input) : SV_TARGET
         try
         {
             timerRaised = timeBeginPeriod(1) == 0;
-            etwSync = new EtwPresentFpsMonitor();
+            etwSync = EtwPresentFpsMonitor.Shared;
 
             overlayHwnd = CreateOverlayWindow("SIMPLE_FG_V6_OVERLAY_CLASS", "Simple Frame Gen Overlay");
             if (overlayHwnd == IntPtr.Zero)
@@ -1253,7 +1253,7 @@ float4 PSSynth(VSOut input) : SV_TARGET
         }
         finally
         {
-            etwSync?.Dispose();
+            // Shared singleton EtwPresentFpsMonitor is shut down on app exit (never kill Overlay's trace!)
             rtvFlowHistory?.Dispose();
             srvFlowHistory?.Dispose();
             texFlowHistory?.Dispose();

@@ -5,13 +5,42 @@ using System.Runtime.InteropServices;
 namespace Simple;
 
 /// <summary>
-/// Zero-ADB, zero-injection live FPS monitor using Windows Event Tracing (ETW) kernel Present events
-/// (the exact mechanism used by PresentMon / Intel / AMD overlays).
-/// Listens to Microsoft-Windows-DXGI (Event 42) and Microsoft-Windows-DxgKrnl (Event 184) strictly
-/// for GameLoop render PIDs, separating DXGI vs DxgKrnl buckets to never double-count frames.
+/// Shared singleton zero-ADB, zero-injection live FPS monitor using Windows Event Tracing (ETW) kernel Present events
+/// (PresentMon's exact method).
+///
+/// Key fixes for GameLoop Beta v7.0 (GfxStream Vulkan):
+/// - Single shared ETW session across Overlay &amp; Frame Generation (never kills each other's trace session!).
+/// - Tracks Present timestamps PER (ProcessId, Provider) bucket and automatically locks onto the dominant
+///   high-rate render stream (e.g. GLABoxHeadless.exe DxgKrnl Vulkan @ 77–120 FPS) instead of being fooled
+///   by GameLoopEmulator.exe's slower Qt UI DXGI repaints (~30 FPS)!
 /// </summary>
 internal sealed class EtwPresentFpsMonitor : IDisposable
 {
+    private static readonly object SharedLock = new();
+    private static EtwPresentFpsMonitor? _shared;
+
+    public static EtwPresentFpsMonitor Shared
+    {
+        get
+        {
+            lock (SharedLock)
+            {
+                if (_shared is null || _shared._disposed)
+                    _shared = new EtwPresentFpsMonitor();
+                return _shared;
+            }
+        }
+    }
+
+    public static void ShutdownShared()
+    {
+        lock (SharedLock)
+        {
+            _shared?.Dispose();
+            _shared = null;
+        }
+    }
+
     private const string SessionName = "SimpleGameLoopLiveFps";
     private const uint EventTraceControlStop = 1;
     private const uint EventTraceRealTimeMode = 0x00000100;
@@ -26,22 +55,26 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
 
     private static readonly string[] RenderProcessNames =
     {
-        "GameLoopEmulator",
-        "GameLoopVm",
         "GLABoxHeadless",
+        "GameLoopVm",
+        "GameLoopEmulator",
         "AndroidEmulatorEx",
         "AndroidEmulatorEn",
         "AndroidEmulator",
         "aow_exe"
     };
 
+    private sealed class StreamBucket
+    {
+        public readonly Queue<long> Timestamps = new(256);
+        public long TotalCount;
+    }
+
     private readonly object _sync = new();
-    private readonly Queue<long> _dxgiTimestamps = new(256);
-    private readonly Queue<long> _dxgKrnlTimestamps = new(256);
-    private long _totalDxgiPresents;
-    private long _totalDxgKrnlPresents;
+    private readonly Dictionary<ulong, StreamBucket> _buckets = new();
     private volatile HashSet<uint> _targetPids = new();
     private long _lastPidRefreshTicks;
+    private ulong _dominantBucketKey;
 
     private ulong _sessionHandle;
     private ulong _traceHandle = ulong.MaxValue;
@@ -52,25 +85,39 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
     public bool IsActive { get; private set; }
 
     /// <summary>
-    /// Monotonic counter of real frames presented by GameLoop (zero CPU/GPU stall, strictly GameLoop PIDs).
+    /// Monotonic present counter of the dominant active GameLoop render stream (e.g. GLABoxHeadless Vulkan).
+    /// Zero CPU/GPU stall; strictly GameLoop render PIDs.
     /// </summary>
     public long TotalPresents
     {
         get
         {
-            long dxgi = Interlocked.Read(ref _totalDxgiPresents);
-            return dxgi > 0 ? dxgi : Interlocked.Read(ref _totalDxgKrnlPresents);
+            if (_disposed || !IsActive) return 0;
+            lock (_sync)
+            {
+                if (_dominantBucketKey != 0 && _buckets.TryGetValue(_dominantBucketKey, out var dom))
+                    return dom.TotalCount;
+
+                long best = 0;
+                foreach (var kv in _buckets)
+                {
+                    if (kv.Value.TotalCount > best)
+                        best = kv.Value.TotalCount;
+                }
+                return best;
+            }
         }
     }
 
-    public EtwPresentFpsMonitor()
+    private EtwPresentFpsMonitor()
     {
         RefreshTargetPids();
         TryStartSession();
     }
 
     /// <summary>
-    /// Returns live GameLoop FPS over the last 1.0 second window, or null if no frames presented recently.
+    /// Returns live GameLoop FPS over the last 1.0 second from the dominant active render stream,
+    /// matching GameLoop's own Vulkan/DXGI render FPS accurately without double-counting.
     /// </summary>
     public int? GetCurrentFps()
     {
@@ -83,14 +130,25 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
         long windowStart = now - Stopwatch.Frequency;
         lock (_sync)
         {
-            PruneOld(_dxgiTimestamps, windowStart);
-            PruneOld(_dxgKrnlTimestamps, windowStart);
+            int bestFps = 0;
+            ulong bestKey = 0;
 
-            // Prefer DXGI swapchain presents when present (avoids double-counting with DxgKrnl);
-            // fall back to DxgKrnl presents for Vulkan / OpenGL GfxStream paths.
-            int count = _dxgiTimestamps.Count > 0 ? _dxgiTimestamps.Count : _dxgKrnlTimestamps.Count;
-            if (count <= 0) return null;
-            return Math.Clamp(count, 1, 999);
+            foreach (var kv in _buckets)
+            {
+                PruneOld(kv.Value.Timestamps, windowStart);
+                int fps = kv.Value.Timestamps.Count;
+                if (fps > bestFps)
+                {
+                    bestFps = fps;
+                    bestKey = kv.Key;
+                }
+            }
+
+            if (bestKey != 0)
+                _dominantBucketKey = bestKey;
+
+            if (bestFps <= 0) return null;
+            return Math.Clamp(bestFps, 1, 999);
         }
     }
 
@@ -115,6 +173,22 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
             catch { }
         }
         _targetPids = set;
+
+        // Prune dead PID buckets cleanly
+        lock (_sync)
+        {
+            var deadKeys = new List<ulong>();
+            foreach (var k in _buckets.Keys)
+            {
+                uint pid = (uint)(k >> 1);
+                if (!set.Contains(pid)) deadKeys.Add(k);
+            }
+            foreach (var dk in deadKeys)
+            {
+                _buckets.Remove(dk);
+                if (_dominantBucketKey == dk) _dominantBucketKey = 0;
+            }
+        }
     }
 
     private void TryStartSession()
@@ -134,7 +208,7 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
                     {
                         BufferSize = (uint)propsSize,
                         Flags = WnodeFlagTracedGuid,
-                        ClientContext = 1 // QPC
+                        ClientContext = 1
                     },
                     BufferSize = 64,
                     MinimumBuffers = 2,
@@ -157,7 +231,7 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
                 Marshal.FreeHGlobal(propsBuf);
             }
 
-            // Enable DXGI Present events (keyword 0x1 = default present events) & DxgKrnl Present events (keyword 0x40 = Present)
+            // Enable DXGI Present events (keyword 0x1) & DxgKrnl Present events (keyword 0x40 = Present)
             Guid dxgi = DxgiProviderGuid;
             _ = EnableTraceEx2(_sessionHandle, ref dxgi, EventControlCodeEnableProvider, TraceLevelInformation, 0x01, 0, 0, IntPtr.Zero);
 
@@ -212,24 +286,33 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
         if (!_targetPids.Contains(header.ProcessId)) return;
 
         ushort id = header.EventDescriptor.Id;
-        if (header.ProviderId == DxgiProviderGuid)
+        bool isDxgi;
+        if (header.ProviderId == DxgiProviderGuid && (id is 42 or 56))
+            isDxgi = true;
+        else if (header.ProviderId == DxgKrnlProviderGuid && id == 184)
+            isDxgi = false;
+        else
+            return;
+
+        ulong bucketKey = ((ulong)header.ProcessId << 1) | (isDxgi ? 1UL : 0UL);
+        long ts = Stopwatch.GetTimestamp();
+
+        lock (_sync)
         {
-            // Event 42 = IDXGISwapChain::Present Start, Event 56 = PresentMPO Start
-            if (id is 42 or 56)
+            if (!_buckets.TryGetValue(bucketKey, out var bucket))
             {
-                long ts = Stopwatch.GetTimestamp();
-                Interlocked.Increment(ref _totalDxgiPresents);
-                lock (_sync) _dxgiTimestamps.Enqueue(ts);
+                bucket = new StreamBucket();
+                _buckets[bucketKey] = bucket;
             }
-        }
-        else if (header.ProviderId == DxgKrnlProviderGuid)
-        {
-            // Event 184 = DxgKrnl Present_Start (covers Vulkan GfxStream & OpenGL!)
-            if (id == 184)
+            bucket.Timestamps.Enqueue(ts);
+            bucket.TotalCount++;
+
+            // Keep dominant bucket locked to whichever stream is presenting fastest
+            if (_dominantBucketKey == 0 ||
+                (_dominantBucketKey != bucketKey &&
+                 (!_buckets.TryGetValue(_dominantBucketKey, out var dom) || bucket.Timestamps.Count > dom.Timestamps.Count)))
             {
-                long ts = Stopwatch.GetTimestamp();
-                Interlocked.Increment(ref _totalDxgKrnlPresents);
-                lock (_sync) _dxgKrnlTimestamps.Enqueue(ts);
+                _dominantBucketKey = bucketKey;
             }
         }
     }
@@ -454,7 +537,7 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern uint ControlTraceW(ulong sessionHandle, string sessionName, IntPtr properties, uint controlCode);
 
-    [DllImport("advapi32.dll")]
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern uint EnableTraceEx2(
         ulong traceHandle,
         ref Guid providerId,
@@ -468,9 +551,9 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern ulong OpenTraceW(ref EventTraceLogfile logfile);
 
-    [DllImport("advapi32.dll")]
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern uint ProcessTrace(ulong[] handleArray, uint handleCount, IntPtr startTime, IntPtr endTime);
 
-    [DllImport("advapi32.dll")]
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
     private static extern uint CloseTrace(ulong traceHandle);
 }
