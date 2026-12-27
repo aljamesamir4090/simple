@@ -132,8 +132,8 @@ public enum KeymapPinTargetKind
 public sealed class KeymapVisualPin
 {
     public required string Id { get; init; }
-    public required string KeyBadge { get; init; }
-    public required string ActionName { get; init; }
+    public required string KeyBadge { get; set; }
+    public required string ActionName { get; set; }
     public required KeymapPinCategory Category { get; init; }
     public required bool IsHiddenInGameLoop { get; init; }
     public required KeymapPinTargetKind TargetKind { get; init; }
@@ -143,6 +143,9 @@ public sealed class KeymapVisualPin
     public double Y { get; set; }
     public double RadiusNormalized { get; init; }
     public bool IsModified { get; set; }
+    public int? ReboundAsciiCode { get; set; }
+    public bool IsNew { get; init; }
+    public bool IsDeleted { get; set; }
 }
 
 /// <summary>
@@ -2013,8 +2016,10 @@ public static class GameLoopKeymapConverter
                 ParseControlElements(trimmed));
 
         var controls = root.Elements().Where(e => e.Name.LocalName is "KeyMapping" or "KeyMappingEx").ToList();
+        var elementsToRemove = new List<XElement>();
 
-        foreach (var pin in pins.Where(p => p.IsModified))
+        // 1. Apply moves, key rebinds, and deletions on existing controls
+        foreach (var pin in pins.Where(p => !p.IsNew && (p.IsModified || p.IsDeleted || p.ReboundAsciiCode.HasValue)))
         {
             if (pin.ControlIndex < 0 || pin.ControlIndex >= controls.Count) continue;
             var el = controls[pin.ControlIndex];
@@ -2023,9 +2028,18 @@ public static class GameLoopKeymapConverter
 
             if (pin.TargetKind == KeymapPinTargetKind.ControlSelf)
             {
+                if (pin.IsDeleted)
+                {
+                    elementsToRemove.Add(el);
+                    continue;
+                }
                 el.SetAttributeValue("Point_X", xStr);
                 el.SetAttributeValue("Point_Y", yStr);
-                // Keep any "Old On-Foot Combat" fallback switch aligned with the dragged combat button
+                if (pin.ReboundAsciiCode is int newAscii)
+                {
+                    el.SetAttributeValue("AsciiCode", newAscii.ToString(CultureInfo.InvariantCulture));
+                    el.SetAttributeValue("ItemName", pin.KeyBadge);
+                }
                 foreach (var sw in el.Elements("SwitchOperation"))
                 {
                     var d = (string?)sw.Attribute("Description") ?? "";
@@ -2044,8 +2058,15 @@ public static class GameLoopKeymapConverter
                 {
                     if (idx >= 0 && idx < dks.Count)
                     {
+                        if (pin.IsDeleted)
+                        {
+                            elementsToRemove.Add(dks[idx]);
+                            continue;
+                        }
                         dks[idx].SetAttributeValue("Point_X", xStr);
                         dks[idx].SetAttributeValue("Point_Y", yStr);
+                        if (pin.ReboundAsciiCode is int newAscii)
+                            dks[idx].SetAttributeValue("AsciiCode", newAscii.ToString(CultureInfo.InvariantCulture));
                     }
                 }
             }
@@ -2056,10 +2077,49 @@ public static class GameLoopKeymapConverter
                 {
                     if (idx >= 0 && idx < sws.Count)
                     {
+                        if (pin.IsDeleted)
+                        {
+                            elementsToRemove.Add(sws[idx]);
+                            continue;
+                        }
                         sws[idx].SetAttributeValue("Point_X", xStr);
                         sws[idx].SetAttributeValue("Point_Y", yStr);
                     }
                 }
+            }
+        }
+
+        foreach (var rem in elementsToRemove)
+            rem.Remove();
+
+        // 2. Append any newly added Click Keys or Hidden Vehicle DriveKeys
+        int nextPreviewId = 71000001 + controls.Count + 10;
+        var driveControl = root.Elements("KeyMappingEx")
+            .FirstOrDefault(e => string.Equals((string?)e.Attribute("Type"), "Drive", StringComparison.OrdinalIgnoreCase));
+
+        foreach (var pin in pins.Where(p => p.IsNew && !p.IsDeleted))
+        {
+            var xStr = Math.Clamp(pin.X, 0.005, 0.995).ToString("F6", CultureInfo.InvariantCulture);
+            var yStr = Math.Clamp(pin.Y, 0.005, 0.995).ToString("F6", CultureInfo.InvariantCulture);
+            int ascii = pin.ReboundAsciiCode ?? 75; // default 'K'
+
+            if (pin.TargetKind == KeymapPinTargetKind.DriveKey && driveControl is not null)
+            {
+                driveControl.AddFirst(new XElement("DriveKey",
+                    new XAttribute("AsciiCode", ascii.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("Point_X", xStr),
+                    new XAttribute("Point_Y", yStr)));
+            }
+            else
+            {
+                var newKey = new XElement("KeyMapping",
+                    new XAttribute("ItemName", pin.KeyBadge),
+                    new XAttribute("Point_X", xStr),
+                    new XAttribute("Point_Y", yStr),
+                    new XAttribute("Description", pin.ActionName),
+                    new XAttribute("AsciiCode", ascii.ToString(CultureInfo.InvariantCulture)));
+                NormalizeBetaControlElement(newKey, nextPreviewId++);
+                root.Add(newKey);
             }
         }
 
