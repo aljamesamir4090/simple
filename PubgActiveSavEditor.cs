@@ -259,17 +259,40 @@ internal static class PubgActiveSavEditor
             return new ActiveSavOperationResult(false, err.Contains("running", StringComparison.OrdinalIgnoreCase), err);
 
         var backupBytes = File.ReadAllBytes(targetBackup);
-        if (!GameLoopVhdExt4Bridge.TryWriteActiveSavInPlace(gameLoopRoot, loc.PackageName, backupBytes, out var writeErr))
-            return new ActiveSavOperationResult(false, writeErr.Contains("running", StringComparison.OrdinalIgnoreCase), writeErr);
+        if (backupBytes.Length == loc.FileSize)
+        {
+            if (!GameLoopVhdExt4Bridge.TryWriteActiveSavInPlace(gameLoopRoot, loc.PackageName, backupBytes, out var writeErr))
+                return new ActiveSavOperationResult(false, writeErr.Contains("running", StringComparison.OrdinalIgnoreCase), writeErr);
 
-        var readBack = ReadProfileFromBytes(backupBytes);
+            var readBack = ReadProfileFromBytes(backupBytes);
+            return new ActiveSavOperationResult(
+                true,
+                false,
+                $"Restored {Path.GetFileName(targetBackup)} exact binary offline into data.vhd ({loc.PackageName}) · zero ADB used.",
+                loc.PackageName,
+                targetBackup,
+                readBack);
+        }
+
+        // Size-safe fallback: PUBG updates can grow/shrink Active.sav by a few bytes between sessions.
+        // Extract all saved Graphics / FPS / Style / AutoAdapt settings from the backup and patch them in-place!
+        var savedProfile = ReadProfileFromBytes(backupBytes);
+        if (savedProfile is null)
+        {
+            return new ActiveSavOperationResult(false, false,
+                $"Backup size ({backupBytes.Length} B) differs from current Active.sav ({loc.FileSize} B) and profile fields could not be parsed.");
+        }
+
+        var patchResult = ApplyOffline(gameLoopRoot, savedProfile);
+        if (!patchResult.Success) return patchResult;
+
         return new ActiveSavOperationResult(
             true,
             false,
-            $"Restored {Path.GetFileName(targetBackup)} offline into data.vhd ({loc.PackageName}) · zero ADB used.",
-            loc.PackageName,
+            $"Active.sav size changed ({backupBytes.Length} → {loc.FileSize} B) — safely restored all Combat/Lobby Graphics, FPS & Style values from {Path.GetFileName(targetBackup)}!",
+            patchResult.PackageName,
             targetBackup,
-            readBack);
+            patchResult.ReadBackProfile);
     }
 
     private static string SaveProtectedBackup(byte[] bytes, string packageName)

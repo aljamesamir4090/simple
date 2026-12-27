@@ -3,7 +3,7 @@
 ![Simple — GameLoop Beta companion](Assets/README-hero.svg)
 
 <p align="center">
-  A lightweight Windows companion for configuring GameLoop Beta and launching PUBG MOBILE.
+  A clean, zero-injection Windows companion for GameLoop Beta v7.0 and PUBG MOBILE.
 </p>
 
 <p align="center">
@@ -15,22 +15,21 @@
 
 ## What it does
 
-Simple keeps the GameLoop controls used most often in one compact desktop app. It reads the installed Beta configuration, lets you review and adjust supported settings, and keeps a backup before writing configuration changes.
+Simple brings every essential GameLoop Beta v7.0 control, recovery vault, and troubleshooting tool into one lightweight desktop app — with **zero background ADB**, **zero DLL injection**, and automatic backups before every write.
 
 | Area | Includes |
 | --- | --- |
-| **My Games** | PUBG MOBILE entry and GameLoop launch actions |
-| **Game** | Resolution presets, render detail, and frame-rate limit |
-| **Window** | Emulator width, height, Android display density, and window behavior |
-| **Engine** | Available Vulkan and OpenGL choices for the installed Beta build |
-| **Overlay** | Optional live performance readout while GameLoop is running |
-| **Recovery** | Configuration backups and restore support |
-
-GameLoop Beta owns the emulator and game runtime. Simple applies supported configuration changes for the next launch; it does not replace GameLoop or promise that unsupported engine options will work.
+| **My Games (Mission Control)** | PUBG MOBILE & Android Settings launcher, live GfxStream Vulkan health badge, GPU Crash Guard pill, Live Keys (`F8`) & safe audio-friendly `Close TAC Safely` |
+| **Game & Window** | Resolution presets (`Auto` / `720p`–`4K`), render detail, FPS cap, window size, DPI, and fullscreen behavior |
+| **PUBG Graphics (Offline)** | Pure C# offline `data.vhd` (`ext4`) `Active.sav` Combat & Lobby Graphics/FPS/Style editor with protected `[ORIGINAL]` backup & size-safe restore, plus collapsible `UserCustom.ini` & Android 13 Game Mode drawers |
+| **Keymapping & Live Overlay** | Smart Keymap Troubleshooter (Heavy Mouse fix, Dual-Mode Vehicle WASD for both Joystick & Up/Down buttons, Horse joystick calibration), Hybrid Old+Beta Merge, portable `.simplekeymap.json` Profile Library, and **Live Keymap Overlay (`F8`)** with hidden vehicle button display & drag-to-edit |
+| **Engine & GPU Crash Guard** | GfxStream/Vulkan fallback detector & 1-click registry repair, Windows GPU Stability Guard (MPO Off, AMD ULPS Off, 10s TDR, Fast Startup Off + live Event Log crash viewer), and physical-core-capped VM CPU/RAM settings |
+| **Frame Generation (v5)** | DirectX 11 decoupled optical-flow motion interpolation layer (2×/3×/4×, CAS sharpen, self-capture dedup, non-blocking pacing) |
+| **Overlay, Streaming & Storage** | Telemetry/Split overlay, OBS/Discord borderless Streamer Mode, WAL-safe `Configs.db` backup/restore vault, and safe cache/log cleaner |
 
 ## Build
 
-You need Windows and the .NET 10 SDK with WPF support.
+Requires Windows and the .NET 10 SDK with WPF support.
 
 ```powershell
 git clone https://github.com/aljamesamir4090/simple.git
@@ -38,18 +37,7 @@ cd simple
 dotnet build Simple.csproj -c Release
 ```
 
-Run the app with:
-
-```powershell
-dotnet run --project Simple.csproj -c Release
-```
-
-## First build
-
-The original blank-window milestone is preserved as [`v0.1.0-first-build`](https://github.com/aljamesamir4090/simple/releases/tag/v0.1.0-first-build). The runnable snapshot is also kept in [`artifacts/Simple-first-build.zip`](artifacts/Simple-first-build.zip) and needs the .NET 10 Windows Desktop Runtime.
-
 ## License and attribution
 
-Simple's original source code and documentation are available under the [MIT License](LICENSE). Copyright © 2026 **AL JAME SAMIR**. The license allows reuse and redistribution when its copyright and license notice are retained.
-
-Third-party assets have their own terms. See [Third-party notices](THIRD-PARTY-NOTICES.md) for the Lucide icon attribution and PUBG MOBILE artwork notice.
+Simple's original source code and documentation are available under the [MIT License](LICENSE). Copyright © 2026 **AL JAME SAMIR**.
+Third-party assets have their own terms. See [Third-party notices](THIRD-PARTY-NOTICES.md).

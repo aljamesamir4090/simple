@@ -36,6 +36,9 @@ public sealed class LiveKeymapOverlayController : IDisposable
     private const long WsExTransparent = 0x00000020L;
     private const long WsExToolWindow = 0x00000080L;
     private const long WsExNoActivate = 0x08000000L;
+    private const int WmHotKey = 0x0312;
+    private const int HotKeyToggleId = 0x51A8;
+    private const uint VkF8 = 0x77;
 
     private readonly Window _canvasWindow;
     private readonly Window _toolbarWindow;
@@ -46,15 +49,21 @@ public sealed class LiveKeymapOverlayController : IDisposable
     private readonly Button _filterCombatBtn;
     private readonly Button _filterVehicleBtn;
     private readonly Button _filterUtilityBtn;
+    private readonly Button _opacityBtn;
     private readonly Button _editModeBtn;
+    private readonly Button _undoBtn;
     private readonly Button _saveBtn;
     private readonly DispatcherTimer _trackTimer;
 
     private string _presetName = "";
     private string _baseXml = "";
     private List<KeymapVisualPin> _pins = [];
+    private Dictionary<string, (double X, double Y)> _originalCoords = [];
     private KeymapPinCategory? _categoryFilter; // null = All
     private bool _editMode;
+    private bool _userPausedByHotkey;
+    private bool _hotkeyRegistered;
+    private double _pinOpacity = 0.92;
     private bool _disposed;
     private double _viewportW = 1280;
     private double _viewportH = 720;
@@ -117,7 +126,9 @@ public sealed class LiveKeymapOverlayController : IDisposable
         _filterCombatBtn = CreateToolbarChip("Combat", () => SetFilter(KeymapPinCategory.Combat));
         _filterVehicleBtn = CreateToolbarChip("Hidden Vehicle", () => SetFilter(KeymapPinCategory.Vehicle));
         _filterUtilityBtn = CreateToolbarChip("Utility", () => SetFilter(KeymapPinCategory.Utility));
+        _opacityBtn = CreateToolbarChip("92%", CycleOpacity);
         _editModeBtn = CreateToolbarChip("Drag Edit", ToggleEditMode);
+        _undoBtn = CreateToolbarChip("Reset", ResetModifiedPins);
         _saveBtn = CreateToolbarChip("Save", SaveEdits);
         var closeBtn = CreateToolbarChip("×", Dispose);
         closeBtn.Padding = new Thickness(9, 4, 9, 4);
@@ -140,7 +151,9 @@ public sealed class LiveKeymapOverlayController : IDisposable
             Margin = new Thickness(6, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center
         });
+        barStack.Children.Add(_opacityBtn);
         barStack.Children.Add(_editModeBtn);
+        barStack.Children.Add(_undoBtn);
         barStack.Children.Add(_saveBtn);
         barStack.Children.Add(closeBtn);
 
@@ -200,18 +213,20 @@ public sealed class LiveKeymapOverlayController : IDisposable
             return false;
         }
 
-        _toolbarStatusText.Text = $"{Truncate(_presetName, 22)} · {_pins.Count} keys";
+        SnapshotOriginalCoords();
+        _ = new WindowInteropHelper(_toolbarWindow).EnsureHandle();
+        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (F8)";
         UpdateToolbarStyles();
         _trackTimer.Start();
         SyncToGameLoopViewport();
 
         if (!_canvasWindow.IsVisible)
         {
-            message = $"Live Keymap Overlay armed ({_pins.Count} keys) — open or focus PUBG in GameLoop Beta to see all keys!";
+            message = $"Live Keymap Overlay armed ({_pins.Count} keys · press F8 anytime to show/hide) — focus PUBG in GameLoop!";
             return true;
         }
 
-        message = $"Showing {_pins.Count} live keys (including hidden vehicle controls) over GameLoop!";
+        message = $"Showing {_pins.Count} live keys over GameLoop! Press F8 anytime to toggle visibility.";
         return true;
     }
 
@@ -221,7 +236,8 @@ public sealed class LiveKeymapOverlayController : IDisposable
         if (GameLoopKeymapConverter.TryReadActiveBetaKeymapXml(out _presetName, out _baseXml, out _))
         {
             _pins = GameLoopKeymapConverter.ExtractVisualPins(_baseXml);
-            _toolbarStatusText.Text = $"{Truncate(_presetName, 22)} · {_pins.Count} keys";
+            SnapshotOriginalCoords();
+            _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (F8)";
             UpdateToolbarStyles();
             RebuildPinsVisual();
         }
@@ -246,6 +262,39 @@ public sealed class LiveKeymapOverlayController : IDisposable
         RebuildPinsVisual();
     }
 
+    private void SnapshotOriginalCoords()
+    {
+        _originalCoords = _pins.ToDictionary(p => p.Id, p => (p.X, p.Y));
+    }
+
+    private void CycleOpacity()
+    {
+        _pinOpacity = _pinOpacity switch
+        {
+            > 0.85 => 0.68,
+            > 0.58 => 0.45,
+            _ => 0.92
+        };
+        _pinCanvas.Opacity = _pinOpacity;
+        _opacityBtn.Content = $"{(int)Math.Round(_pinOpacity * 100)}%";
+    }
+
+    private void ResetModifiedPins()
+    {
+        foreach (var p in _pins)
+        {
+            if (_originalCoords.TryGetValue(p.Id, out var orig))
+            {
+                p.X = orig.X;
+                p.Y = orig.Y;
+            }
+            p.IsModified = false;
+        }
+        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · Reset (F8)";
+        UpdateToolbarStyles();
+        RebuildPinsVisual();
+    }
+
     private void SaveEdits()
     {
         int changedCount = _pins.Count(p => p.IsModified);
@@ -261,6 +310,7 @@ public sealed class LiveKeymapOverlayController : IDisposable
         {
             _baseXml = editedXml;
             foreach (var p in _pins) p.IsModified = false;
+            SnapshotOriginalCoords();
             if (_editMode) ToggleEditMode();
             else
             {
@@ -277,9 +327,14 @@ public sealed class LiveKeymapOverlayController : IDisposable
         StyleChip(_filterCombatBtn, _categoryFilter == KeymapPinCategory.Combat, Color.FromRgb(56, 189, 248));
         StyleChip(_filterVehicleBtn, _categoryFilter == KeymapPinCategory.Vehicle, Color.FromRgb(245, 158, 11));
         StyleChip(_filterUtilityBtn, _categoryFilter == KeymapPinCategory.Utility, Color.FromRgb(167, 139, 250));
+        StyleChip(_opacityBtn, _pinOpacity < 0.85, Color.FromRgb(148, 163, 184));
         StyleChip(_editModeBtn, _editMode, Color.FromRgb(79, 142, 247));
 
         int modified = _pins.Count(p => p.IsModified);
+        _undoBtn.IsEnabled = modified > 0;
+        _undoBtn.Visibility = modified > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StyleChip(_undoBtn, modified > 0, Color.FromRgb(245, 158, 11));
+
         _saveBtn.Content = modified > 0 ? $"Save ({modified})" : "Save";
         _saveBtn.IsEnabled = modified > 0;
         StyleChip(_saveBtn, modified > 0, Color.FromRgb(34, 197, 94));
@@ -334,6 +389,12 @@ public sealed class LiveKeymapOverlayController : IDisposable
     private void SyncToGameLoopViewport()
     {
         if (_disposed) return;
+
+        if (_userPausedByHotkey)
+        {
+            HideBoth();
+            return;
+        }
 
         if (!TryFindGameLoopViewport(out var rect, out var topHwnd))
         {
@@ -492,7 +553,8 @@ public sealed class LiveKeymapOverlayController : IDisposable
                 Orientation = Orientation.Vertical,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Cursor = _editMode ? Cursors.SizeAll : Cursors.Arrow,
-                Tag = pin
+                Tag = pin,
+                ToolTip = $"{pin.KeyBadge} — {pin.ActionName}\nCategory: {pin.Category}{(pin.IsHiddenInGameLoop ? " (Hidden in GameLoop UI)" : "")}\nPosition: X={pin.X:F3}, Y={pin.Y:F3}"
             };
             holder.Children.Add(dot);
             holder.Children.Add(labelPill);
@@ -571,6 +633,33 @@ public sealed class LiveKeymapOverlayController : IDisposable
         if (handle == IntPtr.Zero) return;
         long style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExToolWindow | WsExNoActivate));
+
+        // Register global F8 hotkey so user can toggle Live Keys ON/OFF mid-game without Alt-Tabbing!
+        if (!_hotkeyRegistered)
+        {
+            _hotkeyRegistered = RegisterHotKey(handle, HotKeyToggleId, 0, VkF8);
+            if (_hotkeyRegistered && HwndSource.FromHwnd(handle) is { } src)
+                src.AddHook(ToolbarWndProc);
+        }
+    }
+
+    private IntPtr ToolbarWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmHotKey && wParam.ToInt32() == HotKeyToggleId)
+        {
+            _userPausedByHotkey = !_userPausedByHotkey;
+            if (_userPausedByHotkey)
+            {
+                if (_editMode) ToggleEditMode();
+                HideBoth();
+            }
+            else
+            {
+                SyncToGameLoopViewport();
+            }
+            handled = true;
+        }
+        return IntPtr.Zero;
     }
 
     private void HideBoth()
@@ -584,6 +673,16 @@ public sealed class LiveKeymapOverlayController : IDisposable
         if (_disposed) return;
         _disposed = true;
         _trackTimer.Stop();
+        if (_hotkeyRegistered)
+        {
+            try
+            {
+                var handle = new WindowInteropHelper(_toolbarWindow).Handle;
+                if (handle != IntPtr.Zero) UnregisterHotKey(handle, HotKeyToggleId);
+            }
+            catch { }
+            _hotkeyRegistered = false;
+        }
         try { _toolbarWindow.Close(); } catch { }
         try { _canvasWindow.Close(); } catch { }
         OverlayClosed?.Invoke();
@@ -732,4 +831,12 @@ public sealed class LiveKeymapOverlayController : IDisposable
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 }

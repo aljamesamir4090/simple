@@ -1,6 +1,7 @@
 // Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 
 namespace Simple;
 
@@ -129,7 +130,23 @@ internal static class GameLoopMaintenance
                      ?? throw new InvalidOperationException("GameLoop Beta Configs.db was not found.");
         Directory.CreateDirectory(BackupDirectory);
         var backupPath = Path.Combine(BackupDirectory, $"{DateTime.Now:yyyyMMdd-HHmmssfff}-Configs.db");
-        File.Copy(dbPath, backupPath, overwrite: false);
+
+        // Use SQLite's online BackupDatabase API so all WAL (-wal) transactions (keymaps, settings) are included!
+        using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = backupPath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false
+        }.ToString());
+        source.Open();
+        destination.Open();
+        source.BackupDatabase(destination);
         return backupPath;
     }
 
@@ -149,7 +166,12 @@ internal static class GameLoopMaintenance
             .FirstOrDefault()
             ?? throw new InvalidOperationException("No backups found yet.");
 
+        SqliteConnection.ClearAllPools();
         File.Copy(latest, dbPath, overwrite: true);
+
+        // Remove stale WAL/SHM sidecar files so SQLite never replays old WAL frames over the restored DB!
+        try { if (File.Exists(dbPath + "-wal")) File.Delete(dbPath + "-wal"); } catch { }
+        try { if (File.Exists(dbPath + "-shm")) File.Delete(dbPath + "-shm"); } catch { }
         return latest;
     }
 

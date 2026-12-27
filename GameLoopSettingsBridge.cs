@@ -665,5 +665,13 @@ internal static class GameLoopSettingsBridge
             try { File.Delete(oldBackup); }
             catch { /* A backup that cannot be removed is kept. */ }
         }
+
+        // Also prune accumulated .abox backup files (keep newest 15) so GameLoopBackups never bloats
+        foreach (var oldAbox in Directory.GetFiles(backupDirectory, "*.abox")
+                     .OrderByDescending(File.GetCreationTimeUtc).Skip(15))
+        {
+            try { File.Delete(oldAbox); }
+            catch { }
+        }
     }
 }

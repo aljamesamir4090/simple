@@ -1031,11 +1031,64 @@
 
                         <TextBlock x:Name="HomeActionStatusText"
                                    Margin="0,14,0,0"
-                                   MaxWidth="520"
+                                   MaxWidth="580"
                                    HorizontalAlignment="Left"
                                    Foreground="#8F9AA8"
                                    FontSize="12"
                                    TextWrapping="Wrap" />
+
+                        <!-- Home Mission Control Strip: Live Renderer Health, GPU Stability & Quick Actions -->
+                        <Border Margin="0,18,0,0"
+                                MaxWidth="660"
+                                HorizontalAlignment="Left"
+                                Background="#13161C"
+                                BorderBrush="#242A36"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="16,14">
+                            <StackPanel>
+                                <TextBlock Text="SYSTEM HEALTH &amp; QUICK ACTIONS" FontSize="10" FontWeight="SemiBold" Foreground="#707A88" Margin="0,0,0,10" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button x:Name="HomeRendererPillButton"
+                                            Click="HomeRendererPillButton_Click"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,8,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="HomeRendererDot" Width="7" Height="7" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="HomeRendererPillText" Text="Checking Renderer…" FontSize="12" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="HomeGpuGuardPillButton"
+                                            Click="HomeGpuGuardPillButton_Click"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,8,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="HomeGpuGuardDot" Width="7" Height="7" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="HomeGpuGuardPillText" Text="Checking GPU Guard…" FontSize="12" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="HomeLiveKeysButton"
+                                            Content="Live Keys (F8)"
+                                            Click="HomeLiveKeysButton_Click"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,8,8" />
+
+                                    <Button x:Name="HomeCloseTacButton"
+                                            Content="Close TAC Safely"
+                                            Click="HomeCloseTacButton_Click"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,0,8" />
+                                </WrapPanel>
+                                <TextBlock x:Name="HomeHealthDetailText"
+                                           Margin="2,2,0,0"
+                                           FontSize="11.5"
+                                           Foreground="#7E8898"
+                                           TextWrapping="Wrap"
+                                           Text="Scanning GfxStream Vulkan status and Windows GPU stability…" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Grid>
 
@@ -1201,334 +1254,224 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- PUBG MOBILE GRAPHICS SETTINGS -->
+                                <!-- PUBG MOBILE GRAPHICS SETTINGS (CLEAN 3-CARD LAYOUT) -->
                                 <StackPanel x:Name="GraphicsSettingsPanel" Visibility="Collapsed">
-                                    <TextBlock Text="ACTIVE.SAV BACKUP &amp; RECOVERY (BACKUP FIRST BEFORE ANY EDIT)" Margin="2,2,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <!-- Top Active.sav Backup Vault Card -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                    <!-- 1. UNIFIED COMBAT & LOBBY ACTIVE.SAV CARD (WITH INLINE BACKUP/RESTORE) -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,18">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,12">
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                                    <Button x:Name="OpenActiveSavBackupsButton" Content="Open folder" Margin="0,0,8,0"
-                                                            Click="OpenActiveSavBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
-                                                    <Button x:Name="BackupActiveSavButton" Content="Backup current Active.sav"
-                                                            Click="BackupActiveSavButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
-                                                </StackPanel>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="Backup current Active.sav" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
-                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Protected Vault" />
-                                                        </Border>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="ActiveSavBackupSummaryText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Simple safely stores your ORIGINAL Active.sav before edits so you can restore anytime from here." />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Border Height="1" Background="#252931" Margin="0,0,0,12" />
-
-                                            <DockPanel>
-                                                <Button x:Name="RestoreActiveSavButton" DockPanel.Dock="Right" Margin="10,0,0,0"
-                                                        Content="Restore selected"
-                                                        Click="RestoreActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
-                                                <ComboBox x:Name="ActiveSavBackupsCombo"
-                                                          AutomationProperties.Name="Saved Active.sav backups"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          DisplayMemberPath="DisplayLabel" />
-                                            </DockPanel>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <TextBlock Text="PUBG MOBILE IN-GAME GRAPHICS (OFFLINE DATA.VHD · CLOSE GAMELOOP FIRST · ZERO ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <!-- Combat Graphics | Combat FPS -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,12">
-                                                <Border DockPanel.Dock="Right" Background="#1D2B42" BorderBrush="#2E4A78" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
-                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#7CB0FF" Text="COMBAT" />
-                                                </Border>
-                                                <StackPanel>
-                                                    <TextBlock Text="Combat Graphics &amp; FPS" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="In-match render quality &amp; frame rate written to Active.sav (BattleRenderQuality / BattleFPS / FPSLevel)."
-                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="12" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="12" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="Combat Graphics" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="CombatGraphicsInput"
-                                                              AutomationProperties.Name="Combat Graphics"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="2">
-                                                    <TextBlock Text="Combat FPS" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="CombatFpsInput"
-                                                              AutomationProperties.Name="Combat FPS"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="4">
-                                                    <TextBlock Text="Combat Style" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="CombatStyleInput"
-                                                              AutomationProperties.Name="Combat Style"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- Lobby Graphics | Lobby FPS -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,12">
-                                                <Border DockPanel.Dock="Right" Background="#1A222E" BorderBrush="#2E3847" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
-                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#B4C0CE" Text="LOBBY" />
-                                                </Border>
-                                                <StackPanel>
-                                                    <TextBlock Text="Lobby Graphics &amp; FPS" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Menu &amp; lobby render quality and frame rate written to Active.sav (LobbyRenderQuality / LobbyFPS)."
-                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="12" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="12" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="Lobby Graphics" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="LobbyGraphicsInput"
-                                                              AutomationProperties.Name="Lobby Graphics"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="2">
-                                                    <TextBlock Text="Lobby FPS" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="LobbyFpsInput"
-                                                              AutomationProperties.Name="Lobby FPS"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="4">
-                                                    <TextBlock Text="Lobby Style" FontSize="11.5" FontWeight="Medium" Foreground="#9AA4B2" Margin="0,0,0,6" />
-                                                    <ComboBox x:Name="LobbyStyleInput"
-                                                              AutomationProperties.Name="Lobby Style"
-                                                              Style="{StaticResource SettingsComboStyle}"
-                                                              SelectionChanged="ActiveSavOption_Changed" />
-                                                </StackPanel>
-                                            </Grid>
-
-                                            <Border Height="1" Background="#252931" Margin="0,14,0,12" />
-
-                                            <DockPanel>
-                                                <CheckBox x:Name="DisableAdaptiveGraphicsToggle"
-                                                          DockPanel.Dock="Right" Margin="16,0,0,0"
-                                                          AutomationProperties.Name="Disable Adaptive Graphics in Active.sav"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="ActiveSavToggle_Changed" Unchecked="ActiveSavToggle_Changed" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="Lock off Adaptive Graphics (DeviceAutoAdaptEX = 0)" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
-                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended" />
-                                                        </Border>
-                                                    </StackPanel>
-                                                    <TextBlock Text="Stops PUBG from automatically downgrading shadows, lighting &amp; reflections; also syncs FPSLevel &amp; Hub/WOW FPS."
-                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- Active.sav One-Shot Apply / Read Card -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,15">
-                                        <StackPanel>
-                                            <DockPanel>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                                    <Button x:Name="ReadActiveSavButton" Content="Read current" Margin="0,0,8,0"
+                                            <DockPanel Margin="0,0,0,14">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                    <Button x:Name="ReadActiveSavButton" Content="Read" Margin="0,0,8,0"
                                                             Click="ReadActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
                                                     <Button x:Name="ApplyActiveSavButton" Content="Apply to Active.sav"
                                                             Click="ApplyActiveSavButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
                                                 </StackPanel>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Apply Combat &amp; Lobby profile to Active.sav" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock x:Name="ActiveSavStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Reads &amp; patches Active.sav directly inside GameLoop’s data.vhd while GameLoop is closed — ZERO ADB, ZERO Android Settings boot, instant auto-backup before writing." />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="In-Game Combat &amp; Lobby Profile (Active.sav)" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Offline data.vhd · Zero ADB" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="ActiveSavStatusText" Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Close GameLoop first — auto-saves a protected [ORIGINAL] backup before patching." />
                                                 </StackPanel>
                                             </DockPanel>
+
+                                            <Border Height="1" Background="#232832" Margin="0,0,0,14" />
+
+                                            <!-- Combat Row -->
+                                            <TextBlock Text="COMBAT (IN-MATCH &amp; WOW)" FontSize="10" FontWeight="SemiBold" Foreground="#7CB0FF" Margin="0,0,0,8" />
+                                            <Grid Margin="0,0,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Graphics" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="CombatGraphicsInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="FPS" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="CombatFpsInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Style" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="CombatStyleInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Lobby Row -->
+                                            <TextBlock Text="LOBBY &amp; MENU" FontSize="10" FontWeight="SemiBold" Foreground="#9AA4B2" Margin="0,0,0,8" />
+                                            <Grid Margin="0,0,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Graphics" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="LobbyGraphicsInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="FPS" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="LobbyFpsInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Style" FontSize="11.5" Foreground="#9AA4B2" Margin="0,0,0,5" />
+                                                    <ComboBox x:Name="LobbyStyleInput" Style="{StaticResource SettingsComboStyle}" SelectionChanged="ActiveSavOption_Changed" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <DockPanel Margin="0,0,0,14">
+                                                <CheckBox x:Name="DisableAdaptiveGraphicsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="ActiveSavToggle_Changed" Unchecked="ActiveSavToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Lock off Adaptive Graphics (DeviceAutoAdaptEX = 0)" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Stops PUBG from automatically downgrading shadows, lighting &amp; water reflections mid-match." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#232832" Margin="0,0,0,12" />
+
+                                            <!-- Compact Inline Backup & Size-Safe Restore Vault -->
+                                            <DockPanel Margin="0,0,0,8">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Button x:Name="BackupActiveSavButton" Content="Backup" Margin="0,0,8,0"
+                                                            Click="BackupActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="RestoreActiveSavButton" Content="Restore" Margin="0,0,8,0"
+                                                            Click="RestoreActiveSavButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="OpenActiveSavBackupsButton" Content="Folder"
+                                                            Click="OpenActiveSavBackupsButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                </StackPanel>
+                                                <ComboBox x:Name="ActiveSavBackupsCombo"
+                                                          AutomationProperties.Name="Saved Active.sav backups"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          DisplayMemberPath="DisplayLabel" />
+                                            </DockPanel>
+                                            <TextBlock x:Name="ActiveSavBackupSummaryText" FontSize="11" Foreground="#7A8494" TextWrapping="Wrap"
+                                                       Text="Protected [ORIGINAL] backup is saved automatically before first edit (size-safe restore supported)." />
                                         </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="REAL REFLECTIONS, LIGHTING &amp; EFFECTS (USERCUSTOM.INI · OFFLINE DATA.VHD)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                    <!-- 2. COLLAPSIBLE ADVANCED UE4 EFFECTS (USERCUSTOM.INI) -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,15">
                                         <StackPanel>
                                             <DockPanel>
-                                                <CheckBox x:Name="UeRealReflectionsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                <CheckBox x:Name="GraphicsUserCustomDrawerToggle" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                          IsChecked="False"
+                                                          Checked="GraphicsDrawerToggle_Changed" Unchecked="GraphicsDrawerToggle_Changed"
+                                                          Style="{StaticResource SettingsToggleStyle}" />
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Real Planar Reflections &amp; Glossy Materials" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Enables r.Mobile.EnablePPR=1.0, MaterialQualitySuperHigh=1.0, RefractionQuality=2 &amp; Anisotropy=8."
-                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Advanced UE4 Effects &amp; Lighting (UserCustom.ini)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource UnavailableBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Optional · Heavy on RX 580" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="Expand to tweak reflections, ACES lighting, shadows &amp; bloom offline. Keep off if HDR/Ultra HDR already looks clean." Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </DockPanel>
-                                            <Border Height="1" Background="#252931" Margin="0,12" />
 
-                                            <DockPanel>
-                                                <CheckBox x:Name="UeRichLightingToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Rich ACES Color, Sky Atmosphere &amp; Light Shafts" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Fixes washed-out lighting: enables ACESStyle=1.0, SkyAtmosphere=1.0, LightShaftQuality=1.0 &amp; 4 Dynamic Lights."
-                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <Border Height="1" Background="#252931" Margin="0,12" />
-
-                                            <DockPanel>
-                                                <CheckBox x:Name="UeCrispShadowsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Ultra Crisp Shadows &amp; Ambient Occlusion (GTAO)" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Upgrades ShadowQuality=3, 2048 shadow maps, full shadow distance (1.0) &amp; GTAO=1 depth shadows."
-                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <Border Height="1" Background="#252931" Margin="0,12" />
-
-                                            <DockPanel>
-                                                <CheckBox x:Name="UeFullBloomEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Full Gun Glow (Bloom 3.0), High-Res Particles &amp; Anti-Aliasing" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Enables BloomQuality=3.0, ParticleLODBias=0, MSAA/AA &amp; 800MB texture streaming pool."
-                                                               Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <Border Height="1" Background="#252931" Margin="0,12" />
-
-                                            <DockPanel>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                                    <Button x:Name="RestoreUserCustomButton" Content="Restore original" Margin="0,0,8,0"
-                                                            Click="RestoreUserCustomButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
-                                                    <Button x:Name="ApplyUserCustomButton" Content="Apply Effects &amp; Lighting"
-                                                            Click="ApplyUserCustomButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
-                                                </StackPanel>
-                                                <TextBlock x:Name="UserCustomStatusText" VerticalAlignment="Center" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                           Text="Close GameLoop first, then apply. Auto-saves an [ORIGINAL] UserCustom.ini backup before patching." />
-                                            </DockPanel>
+                                            <StackPanel x:Name="GraphicsUserCustomDrawerPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                                                <Border Height="1" Background="#232832" Margin="0,0,0,12" />
+                                                <DockPanel>
+                                                    <CheckBox x:Name="UeRealReflectionsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Real Planar Reflections &amp; Glossy Materials" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="r.Mobile.EnablePPR=1.0, RefractionQuality=2 &amp; Anisotropy=8." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <Border Height="1" Background="#232832" Margin="0,10" />
+                                                <DockPanel>
+                                                    <CheckBox x:Name="UeRichLightingToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Rich ACES Color, Sky Atmosphere &amp; Light Shafts" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="ACESStyle=1.0, SkyAtmosphere=1.0 &amp; LightShaftQuality=1.0." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <Border Height="1" Background="#232832" Margin="0,10" />
+                                                <DockPanel>
+                                                    <CheckBox x:Name="UeCrispShadowsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Ultra Crisp Shadows &amp; Ambient Occlusion (GTAO)" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="ShadowQuality=3, 2048 CSM &amp; GTAO=1 depth shadows." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <Border Height="1" Background="#232832" Margin="0,10" />
+                                                <DockPanel>
+                                                    <CheckBox x:Name="UeFullBloomEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Full Gun Glow (Bloom 3.0), Particles &amp; Anti-Aliasing" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="BloomQuality=3.0, ParticleLODBias=0 &amp; 800MB streaming pool." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <Border Height="1" Background="#232832" Margin="0,12" />
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                        <Button x:Name="RestoreUserCustomButton" Content="Restore original" Margin="0,0,8,0" Click="RestoreUserCustomButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <Button x:Name="ApplyUserCustomButton" Content="Apply Effects" Click="ApplyUserCustomButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="UserCustomStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Close GameLoop first. Note: modifies UserCustom.ini inside data.vhd — restore original anytime." />
+                                                </DockPanel>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="GAMELOOP BASE GRAPHICS &amp; ANDROID 13 (CONFIGS.DB / .ABOX)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="GraphicsQualityInput" Width="176"
-                                                      AutomationProperties.Name="PUBG graphics quality"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="GraphicsQualityInput_SelectionChanged"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="GameLoop clarity profile (Configs.db)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Base clarity written to GameLoop’s Configs.db (Smooth, Balanced, or HD)."
-                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="AndroidGameModePerfToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Android 13 Game Mode Performance"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="Android 13 Game Mode (Performance + 1.0× scale)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
-                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
-                                                    </Border>
-                                                </StackPanel>
-                                                <TextBlock Text="Applies Android 13’s official cmd game mode performance ONLY before PUBG starts (never during gameplay)."
-                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="EnsureAdbEnabledToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Enable built-in ADB bridge when PUBG is off"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Enable built-in VM ADB bridge (sys_tencent_adb)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                                <TextBlock Text="Off by default for maximum safety. Turn on only when you need one-shot Active.sav apply or Verify while PUBG is completely off; turn off before playing."
-                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <TextBlock Text="MANUAL VERIFICATION (NEVER AUTO-RUNS · ZERO BACKGROUND ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                    <!-- 3. COLLAPSIBLE ANDROID 13 GAME MODE & MANUAL ADB VERIFY -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,15">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <Button x:Name="VerifyGraphicsAdbButton" DockPanel.Dock="Right" Margin="14,0,0,0"
-                                                        Content="Verify now"
-                                                        Click="VerifyLiveAdbButton_Click"
-                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                            <DockPanel>
+                                                <CheckBox x:Name="GraphicsAdbDrawerToggle" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                          IsChecked="False"
+                                                          Checked="GraphicsDrawerToggle_Changed" Unchecked="GraphicsDrawerToggle_Changed"
+                                                          Style="{StaticResource SettingsToggleStyle}" />
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Verify GameLoop &amp; PUBG settings live" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock x:Name="GraphicsVerifyStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Never starts ADB automatically. Only runs one-shot ADB when you click Verify while PUBG is fully closed, then kills adb.exe immediately." />
+                                                    <TextBlock Text="Android 13 Game Mode &amp; Manual Verification (Zero Background ADB)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Optional pre-launch Android 13 Performance mode &amp; one-shot manual ADB check (never runs during PUBG)." Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </DockPanel>
 
-                                            <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="14,11">
-                                                <TextBlock x:Name="GraphicsVerifyDetailsText"
-                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
-                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
-                                                           Text="ADB Bridge:  Idle (Zero background ADB)&#x0a;Configs.db:  —&#x0a;PUBG Mobile: —&#x0a;Live Display: —&#x0a;Game Mode:   —" />
-                                            </Border>
-                                        </StackPanel>
-                                    </Border>
+                                            <StackPanel x:Name="GraphicsAdbDrawerPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                                                <Border Height="1" Background="#232832" Margin="0,0,0,12" />
+                                                <DockPanel Margin="0,0,0,12">
+                                                    <CheckBox x:Name="AndroidGameModePerfToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Android 13 Game Mode (Performance + 1.0× scale)" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Applies official Android 13 cmd game mode performance ONLY before PUBG starts." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                    </StackPanel>
+                                                </DockPanel>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
-                                        <StackPanel>
-                                            <TextBlock Text="Strict playing-time safety policy" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" />
-                                            <TextBlock Margin="0,5,0,0" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="Simple NEVER runs ADB or touches Active.sav while PUBG MOBILE is open (double-checked on both Windows and Android). For native HDR / Ultra HDR + 90 FPS without touching Active.sav, choose a flagship device preset in the Device tab." />
+                                                <DockPanel Margin="0,0,0,12">
+                                                    <CheckBox x:Name="EnsureAdbEnabledToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Enable built-in VM ADB bridge (sys_tencent_adb)" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Off by default. Not needed for offline Active.sav edits — only needed if you click Verify below while PUBG is closed." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <Button x:Name="VerifyGraphicsAdbButton" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                                            Content="Verify now" Click="VerifyLiveAdbButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Manual one-shot verification" FontSize="12.5" FontWeight="SemiBold" Foreground="#DCE1E8" />
+                                                        <TextBlock x:Name="GraphicsVerifyStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                                   Text="Runs only when clicked while PUBG is closed; kills adb.exe immediately afterward." />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="12,10">
+                                                    <TextBlock x:Name="GraphicsVerifyDetailsText" FontFamily="Consolas" FontSize="11.5" LineHeight="18" Foreground="#CBD2DC" TextWrapping="Wrap"
+                                                               Text="ADB Bridge: Idle (Zero background ADB)" />
+                                                </Border>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -2097,6 +2040,34 @@
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- Windows GPU & AMD RX 580 Black-Screen Crash Guard -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#13161D" BorderBrush="#263143" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Button x:Name="GpuGuardRestoreButton" Content="Defaults" Margin="0,0,8,0"
+                                                            Click="GpuGuardRestoreButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
+                                                    <Button x:Name="GpuGuardApplyButton" Content="Apply Stability Fixes"
+                                                            Click="GpuGuardApplyButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="GPU Black-Screen Crash Guard" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border x:Name="GpuGuardBadge" Style="{StaticResource UnavailableBadgeStyle}">
+                                                        <TextBlock x:Name="GpuGuardBadgeText" FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Checking…" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <TextBlock x:Name="GpuGuardDetailsText" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap" Margin="0,0,0,10"
+                                                       Text="Disables Windows MPO, AMD ULPS &amp; Fast Startup and raises GPU TDR timeout to 10s (100% reversible — fixes RX 580 141 / 0x1B0 black screens)." />
+
+                                            <Border Background="#0F1116" BorderBrush="#242934" BorderThickness="1" CornerRadius="9" Padding="12,10">
+                                                <TextBlock x:Name="GpuGuardCrashLogText" FontFamily="Consolas" FontSize="11" LineHeight="18" Foreground="#9AA4B4" TextWrapping="Wrap"
+                                                           Text="Scanning Windows Event Logs for recent GPU driver crashes…" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
                                             <ComboBox x:Name="EngineModeInput" Width="192"
@@ -2252,12 +2223,12 @@
                                                       Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="Close AppMarket when PUBG starts" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <TextBlock Text="Close GameLoop Store window when PUBG starts" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
                                                     <Border Style="{StaticResource RecommendedBadgeStyle}">
                                                         <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="Automatically closes GameLoop’s store window once PUBG is running so exiting PUBG closes everything cleanly."
+                                                <TextBlock Text="Automatically closes GameLoop’s store window (GameLoop.exe / AppMarket) once PUBG starts to save RAM &amp; CPU."
                                                            Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
@@ -2899,7 +2870,7 @@
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
                                             <Border DockPanel.Dock="Right" Background="#1D222B" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
-                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.3 · Beta 7.0.19.12" />
+                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.4 · Beta 7.0.19.12" />
                                             </Border>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Simple for GameLoop Beta" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
