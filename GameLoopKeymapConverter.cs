@@ -762,7 +762,7 @@ public static class GameLoopKeymapConverter
         }
         else if (type.Equals("RClick", StringComparison.OrdinalIgnoreCase))
         {
-            EnsureAttribute(el, "MouseResetTime", "1000");
+            EnsureAttribute(el, "MouseResetTime", "150");
             EnsureAttribute(el, "Raw", "1");
             EnsureAttribute(el, "Sensi_X", "1.000000");
             EnsureAttribute(el, "Sensi_Y", "1.000000");
@@ -1056,52 +1056,45 @@ public static class GameLoopKeymapConverter
         var crossKey = controls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
             string.Equals((string?)e.Attribute("Type"), "CrossKey", StringComparison.OrdinalIgnoreCase));
 
-        // 1. Mouse Heavy / Floaty / Lock Fix on RClick
-        if (rClick is not null)
+        // 1. Mouse Heavy / Floaty / Lock-Jump Fix on RClick (combines wide 0.40 drag zone + 120ms instant reset!)
+        if (rClick is not null && answers.MouseChoice != KeymapMouseFeelChoice.MouseFine)
         {
-            if (answers.MouseChoice is KeymapMouseFeelChoice.HeavySlowFix or KeymapMouseFeelChoice.SlightlyHeavyBoost)
+            rClick.SetAttributeValue("Raw", "1");
+            rClick.SetAttributeValue("AutoActive", "1");
+            rClick.SetAttributeValue("Offset", "0.400000");
+            rClick.SetAttributeValue("MouseResetTime", "120");
+
+            // Keep camera anchor in clean open right-center zone (avoids top HUD & bottom crouch/fire buttons)
+            if (!double.TryParse((string?)rClick.Attribute("Point_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var py)
+                || py < 0.35 || py > 0.62)
             {
-                rClick.SetAttributeValue("Raw", "1");
-                rClick.SetAttributeValue("Offset", "0.250000");
-                rClick.SetAttributeValue("MouseResetTime", "220");
-
-                // Beta official places RClick near top HUD (Y=0.268), which clips upward drags & feels heavy.
-                // Move to clean open camera zone (Y=0.58) if it was sitting in the top 35% of screen.
-                if (double.TryParse((string?)rClick.Attribute("Point_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var py) && py < 0.38)
-                {
-                    rClick.SetAttributeValue("Point_X", "0.625000");
-                    rClick.SetAttributeValue("Point_Y", "0.585000");
-                }
-
-                if (answers.MouseChoice == KeymapMouseFeelChoice.SlightlyHeavyBoost)
-                {
-                    double sx = double.TryParse((string?)rClick.Attribute("Sensi_X"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curX) ? curX : 1.0;
-                    double sy = double.TryParse((string?)rClick.Attribute("Sensi_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curY) ? curY : 1.0;
-                    rClick.SetAttributeValue("Sensi_X", Math.Min(2.5, sx * 1.15).ToString("F6", CultureInfo.InvariantCulture));
-                    rClick.SetAttributeValue("Sensi_Y", Math.Min(2.5, sy * 1.15).ToString("F6", CultureInfo.InvariantCulture));
-                }
+                rClick.SetAttributeValue("Point_X", "0.600000");
+                rClick.SetAttributeValue("Point_Y", "0.480000");
             }
-            else if (answers.MouseChoice == KeymapMouseFeelChoice.MouseLockStuck)
+
+            if (answers.MouseChoice == KeymapMouseFeelChoice.SlightlyHeavyBoost)
             {
-                rClick.SetAttributeValue("Raw", "1");
-                rClick.SetAttributeValue("AutoActive", "1");
-                rClick.SetAttributeValue("MouseResetTime", "250");
-                var lockAscii = (string?)rClick.Attribute("AsciiCode") ?? (string?)rClick.Attribute("LOCK_AsciiCode") ?? "17";
-                rClick.SetAttributeValue("AsciiCode", lockAscii);
-                rClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
-                if (lClick is not null)
-                {
-                    lClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
-                    lClick.SetAttributeValue("AsciiCode", lockAscii);
-                }
-
-                // Ensure clean auto-unlock when Bag / Map / Settings / Shop opens
-                rClick.Elements("SwitchOperation").Remove();
-                rClick.Add(new XElement("SwitchOperation",
-                    new XAttribute("Description", "视角"),
-                    new XAttribute("EnableSwitch", "SetUp"),
-                    new XAttribute("DisableSwitch", "MapOpenFlag|XBtn|InSetUp|EmojiPressed|Shop1")));
+                double sx = double.TryParse((string?)rClick.Attribute("Sensi_X"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curX) ? curX : 1.0;
+                double sy = double.TryParse((string?)rClick.Attribute("Sensi_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curY) ? curY : 1.0;
+                rClick.SetAttributeValue("Sensi_X", Math.Min(2.5, sx * 1.15).ToString("F6", CultureInfo.InvariantCulture));
+                rClick.SetAttributeValue("Sensi_Y", Math.Min(2.5, sy * 1.15).ToString("F6", CultureInfo.InvariantCulture));
             }
+
+            var lockAscii = (string?)rClick.Attribute("AsciiCode") ?? (string?)rClick.Attribute("LOCK_AsciiCode") ?? "17";
+            rClick.SetAttributeValue("AsciiCode", lockAscii);
+            rClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
+            if (lClick is not null && answers.MouseChoice == KeymapMouseFeelChoice.MouseLockStuck)
+            {
+                lClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
+                lClick.SetAttributeValue("AsciiCode", lockAscii);
+            }
+
+            // Ensure clean auto-unlock when Bag / Map / Settings / Shop opens (prevents lock-drift jump)
+            rClick.Elements("SwitchOperation").Remove();
+            rClick.Add(new XElement("SwitchOperation",
+                new XAttribute("Description", "视角"),
+                new XAttribute("EnableSwitch", "SetUp"),
+                new XAttribute("DisableSwitch", "MapOpenFlag|XBtn|InSetUp|EmojiPressed|Shop1")));
         }
 
         // 2. Dual-Mode Vehicle WASD (Joystick Vehicles + Up/Down Button Vehicles + Horse) on CrossKey (WASD)
