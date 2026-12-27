@@ -117,8 +117,15 @@ internal static class GameLoopVhdExt4Bridge
 
     public static bool TryWriteUserCustomIniInPlace(string? gameLoopRoot, string expectedPackage, byte[] newBytes, out string error)
     {
-        var head = Encoding.ASCII.GetString(newBytes, 0, Math.Min(32, newBytes.Length));
-        if (!head.Contains("[UserCustom", StringComparison.Ordinal))
+        if (newBytes.Length < 16)
+        {
+            error = "Refused to write: invalid UserCustom.ini header.";
+            return false;
+        }
+        var sample = Encoding.ASCII.GetString(newBytes, 0, Math.Min(65536, newBytes.Length));
+        bool hasSection = sample.Contains("[UserCustom", StringComparison.OrdinalIgnoreCase)
+            || sample.Contains("[BackUp DeviceProfile]", StringComparison.OrdinalIgnoreCase);
+        if (!hasSection || !sample.Contains("+CVars=", StringComparison.Ordinal))
         {
             error = "Refused to write: invalid UserCustom.ini header.";
             return false;

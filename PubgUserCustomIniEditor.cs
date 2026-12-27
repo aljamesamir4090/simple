@@ -202,7 +202,19 @@ internal static class PubgUserCustomIniEditor
     private static void SaveProtectedBackup(byte[] bytes, string packageName)
     {
         Directory.CreateDirectory(PubgActiveSavEditor.BackupDirectory);
-        var hasOriginal = Directory.EnumerateFiles(PubgActiveSavEditor.BackupDirectory, "ORIGINAL-*-UserCustom.ini").Any();
+        var existing = Directory.EnumerateFiles(PubgActiveSavEditor.BackupDirectory, "*-UserCustom.ini")
+            .OrderByDescending(File.GetCreationTimeUtc)
+            .ToList();
+        var hasOriginal = existing.Any(f => Path.GetFileName(f).StartsWith("ORIGINAL-", StringComparison.OrdinalIgnoreCase));
+        if (hasOriginal && existing.Count > 0)
+        {
+            try
+            {
+                if (File.ReadAllBytes(existing[0]).SequenceEqual(bytes))
+                    return;
+            }
+            catch { }
+        }
         var prefix = hasOriginal ? "" : "ORIGINAL-";
         var path = Path.Combine(PubgActiveSavEditor.BackupDirectory, $"{prefix}{DateTime.Now:yyyyMMdd-HHmmssfff}-{packageName}-UserCustom.ini");
         File.WriteAllBytes(path, bytes);

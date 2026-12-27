@@ -17,7 +17,10 @@ internal sealed record ActiveSavGraphicsProfile(
 internal sealed record ActiveSavBackupEntry(
     string FilePath,
     string DisplayLabel,
-    DateTime CreatedAt);
+    DateTime CreatedAt)
+{
+    public override string ToString() => DisplayLabel;
+}
 
 internal sealed record ActiveSavOperationResult(
     bool Success,
