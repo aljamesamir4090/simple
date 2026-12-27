@@ -32,6 +32,12 @@ public partial class MainWindow : Window
     private PerformanceOverlayWindow? _performanceOverlay;
     private LiveKeymapOverlayController? _liveKeymapOverlay;
     private readonly FrameGenerationEngine _frameGenerationEngine = new();
+    private readonly GameLoopAudioRouter _audioRouter = new();
+    private readonly DispatcherTimer _audioWatchTimer = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _audioDeviceRefreshTimer = new(DispatcherPriority.Background);
+    private bool _refreshingAudioUi;
+    private List<AudioEndpointInfo> _audioOutputs = [];
+    private List<AudioEndpointInfo> _audioInputs = [];
     private CleanerScanSummary? _lastStorageScan;
     private string? _selectedOldKeymapPath;
     private List<OldKeymapModeInfo> _loadedOldKeymapModes = [];
@@ -63,6 +69,7 @@ public partial class MainWindow : Window
         ["Graphics"] = ["active.sav", "combat", "lobby", "hdr", "uhdr", "ultra hdr", "smooth", "balanced", "colorful", "realistic", "adaptive", "usercustom", "reflection", "lighting", "shadow", "bloom", "water", "adb", "game mode", "backup", "restore"],
         ["Picture"] = ["gpu", "priority", "high performance", "amd", "nvidia", "sharpening", "anti-aliasing", "vsync", "scaling"],
         ["Window"] = ["width", "height", "dpi", "density", "fullscreen", "aspect ratio", "topbar", "toolbar"],
+        ["Audio"] = ["sound", "speaker", "headset", "headphone", "mic", "microphone", "input", "output", "fxsound", "volume", "mute", "crack", "crackle", "audiodg", "wasapi"],
         ["Keymapping"] = ["keymap", "tvm", "old gameloop", "hybrid", "mouse", "heavy", "lock", "ctrl", "drive", "vehicle", "car", "bike", "horse", "joystick", "wasd", "hidden", "live keys", "f8", "drag", "library", "export", "import"],
         ["Device"] = ["model", "samsung", "rog", "one gameloop", "system.vhd", "getprop", "android 13", "identity"],
         ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "glitch", "character", "water", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "rx 580", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
@@ -79,6 +86,7 @@ public partial class MainWindow : Window
         ("EMULATOR", "Graphics", "palette"),
         ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
+        ("EMULATOR", "Audio", "volume-2"),
         ("EMULATOR", "Keymapping", "keyboard"),
         ("EMULATOR", "Device", "smartphone"),
         ("EMULATOR", "Engine", "cpu"),
@@ -127,6 +135,28 @@ public partial class MainWindow : Window
             if (_savedSettings.HighPriorityEnabled) ApplyGameLoopProcessPriority(high: true);
             if (_savedSettings.KeepRecordingWorking) StopFrameGenerationHelper();
         };
+        _audioDeviceRefreshTimer.Interval = TimeSpan.FromMilliseconds(450);
+        _audioDeviceRefreshTimer.Tick += async (_, _) =>
+        {
+            _audioDeviceRefreshTimer.Stop();
+            await RefreshAudioSectionAsync(applyRoutingIfRunning: true);
+        };
+        _audioRouter.DevicesChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            _audioDeviceRefreshTimer.Stop();
+            _audioDeviceRefreshTimer.Start();
+        });
+        _audioWatchTimer.Interval = TimeSpan.FromSeconds(2);
+        _audioWatchTimer.Tick += async (_, _) =>
+        {
+            var routed = await _audioRouter.EnsureRunningProcessesRoutedAsync(
+                _savedSettings.AudioOutputDeviceId,
+                _savedSettings.AudioInputDeviceId);
+            if (_savedSettings.AudioHighPriorityEnabled && !GameLoopAudioRouter.IsAudioDgHighPriority())
+                GameLoopAudioRouter.SetAudioDgPriorityBoost(true, out _);
+            if (routed is not null && _selectedSettingsSection == "Audio")
+                await RefreshAudioSectionAsync(applyRoutingIfRunning: false);
+        };
         Loaded += (_, _) =>
         {
             if (_savedSettings.PendingGameLoopApply)
@@ -143,6 +173,9 @@ public partial class MainWindow : Window
             SyncFrameGeneration();
             if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled || _savedSettings.KeepRecordingWorking) _streamerTimer.Start();
             if (_savedSettings.ForceHighPerfGpu) ApplyWindowsHighPerfGpuPreference(enable: true);
+            if (_savedSettings.AudioHighPriorityEnabled) GameLoopAudioRouter.SetAudioDgPriorityBoost(true, out _);
+            _audioWatchTimer.Start();
+            _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
             RefreshHomeMissionControl();
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
                 Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
@@ -152,6 +185,8 @@ public partial class MainWindow : Window
             _pendingApplyTimer.Stop();
             _benchmarkTimer.Stop();
             _streamerTimer.Stop();
+            _audioWatchTimer.Stop();
+            _audioDeviceRefreshTimer.Stop();
             RestoreStreamerWindowStyle();
             _performanceOverlay?.Close();
             _performanceOverlay = null;
@@ -159,6 +194,7 @@ public partial class MainWindow : Window
             _liveKeymapOverlay = null;
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
+            _audioRouter.Dispose();
             GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
         };
         Activated += (_, _) =>
@@ -586,6 +622,7 @@ public partial class MainWindow : Window
             RefreshGameLoopPresence();
             return;
         }
+        GameLoopAudioRouter.EnsureGameLoopFollowsWindowsPerAppRouting();
 
         var emulatorExe = FindGameLoopEmulatorExecutable(root);
         if (emulatorExe is not null)
@@ -2328,6 +2365,7 @@ public partial class MainWindow : Window
         GraphicsSettingsPanel.Visibility = section == "Graphics" ? Visibility.Visible : Visibility.Collapsed;
         PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
+        AudioSettingsPanel.Visibility = section == "Audio" ? Visibility.Visible : Visibility.Collapsed;
         KeymappingSettingsPanel.Visibility = section == "Keymapping" ? Visibility.Visible : Visibility.Collapsed;
         DeviceSettingsPanel.Visibility = section == "Device" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
@@ -2351,6 +2389,7 @@ public partial class MainWindow : Window
             "Graphics" => "Offline Active.sav Combat/Lobby Graphics & FPS (zero ADB), plus optional UE4 Effects & Android 13 verify.",
             "Picture" => "GPU priority & Windows Graphics boost for Beta v7.0.19.12, plus driver-only picture options.",
             "Window" => "GameLoop window dimensions, screen density (DPI), and fullscreen behavior.",
+            "Audio" => "Live per-app Output (speakers/FxSound) & Input (mic) switcher for GameLoop with Zero-Crack crossfade.",
             "Keymapping" => "Smart Keymap Troubleshooter (Mouse, Cars, Horse), Hybrid Merge Library & Live Keys Overlay (F8).",
             "Device" => "Live Android 13 VM identity & hardware check (read-only on GameLoop Beta v7.0).",
             "Engine" => "GfxStream Vulkan Health Repair, GPU Black-Screen Crash Guard, VM Cores/RAM & launch stability.",
@@ -2362,6 +2401,7 @@ public partial class MainWindow : Window
             _ => $"{section} options for Simple."
         };
         if (section == "Storage") RefreshStorageScanAsync();
+        if (section == "Audio") _ = RefreshAudioSectionAsync(applyRoutingIfRunning: false);
         if (section == "Keymapping") RefreshKeymapStatus();
         if (section == "Engine")
         {
@@ -2782,7 +2822,12 @@ public partial class MainWindow : Window
             FrameGenerationPerformanceMode = _savedSettings.FrameGenerationPerformanceMode,
             FrameGenerationFsrSharpen = _savedSettings.FrameGenerationFsrSharpen,
             FrameGenerationMotionBlur = _savedSettings.FrameGenerationMotionBlur,
-            FrameGenerationVSync = _savedSettings.FrameGenerationVSync
+            FrameGenerationVSync = _savedSettings.FrameGenerationVSync,
+            AudioOutputDeviceId = _savedSettings.AudioOutputDeviceId,
+            AudioOutputDeviceName = _savedSettings.AudioOutputDeviceName,
+            AudioInputDeviceId = _savedSettings.AudioInputDeviceId,
+            AudioInputDeviceName = _savedSettings.AudioInputDeviceName,
+            AudioHighPriorityEnabled = _savedSettings.AudioHighPriorityEnabled
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -2910,6 +2955,11 @@ public partial class MainWindow : Window
         public bool FrameGenerationFsrSharpen { get; set; }
         public bool FrameGenerationMotionBlur { get; set; }
         public bool FrameGenerationVSync { get; set; }
+        public string AudioOutputDeviceId { get; set; } = "";
+        public string AudioOutputDeviceName { get; set; } = "";
+        public string AudioInputDeviceId { get; set; } = "";
+        public string AudioInputDeviceName { get; set; } = "";
+        public bool AudioHighPriorityEnabled { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -3559,5 +3609,238 @@ public partial class MainWindow : Window
         KeymapActionStatusText.Foreground = new SolidColorBrush(
             result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
         if (result.Success) ShowToast(result.Message);
+    }
+
+    // ---------- LIVE AUDIO ROUTER (OUTPUT / INPUT / ZERO-CRACK) ----------
+
+    private async Task RefreshAudioSectionAsync(bool applyRoutingIfRunning)
+    {
+        if (AudioOutputDeviceInput is null || AudioInputDeviceInput is null) return;
+
+        var (outputs, inputs, state) = await Task.Run(() =>
+        {
+            var (o, i) = GameLoopAudioRouter.EnumerateDevices();
+            var st = GameLoopAudioRouter.InspectLiveState();
+            return (o, i, st);
+        });
+
+        _audioOutputs = outputs;
+        _audioInputs = inputs;
+
+        _refreshingAudioUi = true;
+        try
+        {
+            PopulateAudioCombo(AudioOutputDeviceInput, outputs, _savedSettings.AudioOutputDeviceId, _savedSettings.AudioOutputDeviceName);
+            PopulateAudioCombo(AudioInputDeviceInput, inputs, _savedSettings.AudioInputDeviceId, _savedSettings.AudioInputDeviceName);
+
+            AudioVolumeSlider.Value = state.VolumePercent;
+            AudioVolumeValueText.Text = $"{state.VolumePercent}%";
+            AudioMuteToggle.IsChecked = state.IsMuted;
+            AudioHighPriorityToggle.IsChecked = _savedSettings.AudioHighPriorityEnabled;
+
+            UpdateAudioFormatBadges();
+            UpdateAudioLiveStatePill(state);
+        }
+        finally
+        {
+            _refreshingAudioUi = false;
+        }
+
+        if (applyRoutingIfRunning)
+        {
+            var res = await _audioRouter.EnsureRunningProcessesRoutedAsync(
+                _savedSettings.AudioOutputDeviceId,
+                _savedSettings.AudioInputDeviceId);
+            if (res is not null)
+            {
+                AudioRouteStatusText.Text = res.Summary;
+                AudioRouteStatusText.Foreground = new SolidColorBrush(
+                    res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+            }
+            else
+            {
+                UpdateAudioIdleSummary(state);
+            }
+        }
+        else
+        {
+            UpdateAudioIdleSummary(state);
+        }
+    }
+
+    private static void PopulateAudioCombo(ComboBox combo, List<AudioEndpointInfo> devices, string savedId, string savedName)
+    {
+        combo.Items.Clear();
+        ComboBoxItem? match = null;
+
+        foreach (var dev in devices)
+        {
+            var item = new ComboBoxItem { Content = dev.DisplayLabel, Tag = dev };
+            combo.Items.Add(item);
+
+            if (!string.IsNullOrWhiteSpace(savedId) &&
+                string.Equals(dev.Id, savedId, StringComparison.OrdinalIgnoreCase))
+            {
+                match = item;
+            }
+            else if (match is null && string.IsNullOrWhiteSpace(savedId) && dev.IsFollowDefault)
+            {
+                match = item;
+            }
+        }
+
+        // If saved device is currently unplugged/offline, show a clean offline item so user never loses their saved preference
+        if (match is null && !string.IsNullOrWhiteSpace(savedId))
+        {
+            var label = string.IsNullOrWhiteSpace(savedName) ? "Saved device (Offline)" : $"{savedName}  (Offline · auto-reconnects)";
+            var offlineItem = new ComboBoxItem
+            {
+                Content = label,
+                Tag = new AudioEndpointInfo(savedId, savedName, false, 0, 0, 0)
+            };
+            combo.Items.Add(offlineItem);
+            match = offlineItem;
+        }
+
+        combo.SelectedItem = match ?? (combo.Items.Count > 0 ? combo.Items[0] : null);
+    }
+
+    private void UpdateAudioFormatBadges()
+    {
+        var selOut = AudioOutputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo o } ? o : null;
+        var selIn = AudioInputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo i } ? i : null;
+
+        AudioOutputFormatText.Text = selOut?.IsFollowDefault == true
+            ? (_audioOutputs.FirstOrDefault(d => !d.IsFollowDefault && d.IsSystemDefault)?.FormatSummary ?? "Follows Windows Default")
+            : (selOut?.FormatSummary ?? "");
+        AudioInputFormatText.Text = selIn?.IsFollowDefault == true
+            ? (_audioInputs.FirstOrDefault(d => !d.IsFollowDefault && d.IsSystemDefault)?.FormatSummary ?? "Follows Windows Default")
+            : (selIn?.FormatSummary ?? "");
+
+        var effectiveOut = selOut?.IsFollowDefault == true
+            ? _audioOutputs.FirstOrDefault(d => !d.IsFollowDefault && d.IsSystemDefault)
+            : selOut;
+        var effectiveIn = selIn?.IsFollowDefault == true
+            ? _audioInputs.FirstOrDefault(d => !d.IsFollowDefault && d.IsSystemDefault)
+            : selIn;
+
+        var rateNotes = new List<string>();
+        if (effectiveOut is { SampleRateHz: > 0 } && effectiveOut.SampleRateHz != 48000)
+            rateNotes.Add($"Output is {effectiveOut.SampleRateHz / 1000.0:0.#} kHz (48 kHz recommended to match Android audio)");
+        if (effectiveIn is { SampleRateHz: > 0 } && effectiveIn.SampleRateHz != 48000)
+            rateNotes.Add($"Mic is {effectiveIn.SampleRateHz / 1000.0:0.#} kHz (48 kHz recommended)");
+
+        AudioFormatHealthText.Text = rateNotes.Count > 0
+            ? $"Tip: {string.Join(" · ", rateNotes)}. Zero-Pop smooth crossfade switch is always active."
+            : "Both devices look clean (48 kHz Android-native friendly). Smooth 40ms fade-out → switch → 90ms settle → 60ms fade-in prevents pops & crackles.";
+    }
+
+    private void UpdateAudioLiveStatePill(GameLoopAudioState state)
+    {
+        if (state.IsGameLoopRunning)
+        {
+            AudioLiveStateText.Text = state.HasActiveAudioSession ? "Live · Audio Active" : "Live · GameLoop Running";
+            AudioLiveStateText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            AudioLiveStateBadge.Background = new SolidColorBrush(Color.FromRgb(20, 38, 28));
+            AudioLiveStateBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(36, 84, 59));
+        }
+        else
+        {
+            AudioLiveStateText.Text = "Armed · Auto-routes on launch";
+            AudioLiveStateText.Foreground = new SolidColorBrush(Color.FromRgb(124, 176, 255));
+            AudioLiveStateBadge.Background = new SolidColorBrush(Color.FromRgb(22, 33, 51));
+            AudioLiveStateBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(38, 64, 102));
+        }
+    }
+
+    private void UpdateAudioIdleSummary(GameLoopAudioState state)
+    {
+        var selOut = AudioOutputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo o } ? o : null;
+        var selIn = AudioInputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo i } ? i : null;
+        string outName = selOut?.Name ?? "Windows Default";
+        string inName = selIn?.Name ?? "Windows Default";
+
+        AudioRouteStatusText.Text = state.IsGameLoopRunning
+            ? $"Live routing active on {state.RunningProcessSummary} — Output: {outName} · Input: {inName}."
+            : $"Saved & ready — Output: {outName} · Input: {inName}. Switches automatically every time GameLoop starts.";
+        AudioRouteStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+    }
+
+    private async void AudioDeviceInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || _refreshingAudioUi) return;
+
+        var selOut = AudioOutputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo o } ? o : null;
+        var selIn = AudioInputDeviceInput.SelectedItem is ComboBoxItem { Tag: AudioEndpointInfo i } ? i : null;
+        if (selOut is null || selIn is null) return;
+
+        _savedSettings.AudioOutputDeviceId = selOut.Id;
+        _savedSettings.AudioOutputDeviceName = selOut.IsFollowDefault ? "" : selOut.Name;
+        _savedSettings.AudioInputDeviceId = selIn.Id;
+        _savedSettings.AudioInputDeviceName = selIn.IsFollowDefault ? "" : selIn.Name;
+        SaveLocalSettings();
+
+        UpdateAudioFormatBadges();
+        AudioRouteStatusText.Text = "Switching GameLoop audio smoothly (zero-crack fade)…";
+        AudioRouteStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var result = await _audioRouter.ApplyRoutingAsync(
+            _savedSettings.AudioOutputDeviceId,
+            _savedSettings.AudioInputDeviceId,
+            smoothCrossfade: true,
+            forceReapply: false);
+
+        var liveState = await Task.Run(GameLoopAudioRouter.InspectLiveState);
+        UpdateAudioLiveStatePill(liveState);
+
+        AudioRouteStatusText.Text = result.Summary;
+        AudioRouteStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        if (result.Success && result.AppliedLive)
+            ShowToast(result.Summary);
+    }
+
+    private async void AudioRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        AudioRefreshButton.IsEnabled = false;
+        await RefreshAudioSectionAsync(applyRoutingIfRunning: true);
+        AudioRefreshButton.IsEnabled = true;
+    }
+
+    private void AudioVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (AudioVolumeValueText is null) return;
+        int pct = (int)Math.Round(e.NewValue);
+        AudioVolumeValueText.Text = $"{pct}%";
+        if (_loadingSettings || _refreshingAudioUi) return;
+        _ = Task.Run(() => GameLoopAudioRouter.SetGameLoopMasterVolume(pct));
+    }
+
+    private void AudioMuteToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings || _refreshingAudioUi) return;
+        bool muted = AudioMuteToggle.IsChecked == true;
+        int pct = (int)Math.Round(AudioVolumeSlider.Value);
+        _ = Task.Run(() => GameLoopAudioRouter.SetGameLoopMasterVolume(pct, muteOverride: muted));
+    }
+
+    private void AudioHighPriorityToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings || _refreshingAudioUi) return;
+        bool enable = AudioHighPriorityToggle.IsChecked == true;
+        _savedSettings.AudioHighPriorityEnabled = enable;
+        SaveLocalSettings();
+
+        bool ok = GameLoopAudioRouter.SetAudioDgPriorityBoost(enable, out var msg);
+        AudioRouteStatusText.Text = msg;
+        AudioRouteStatusText.Foreground = new SolidColorBrush(
+            ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        if (ok) ShowToast(msg);
+    }
+
+    private void AudioOpenWindowsSoundButton_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); }
+        catch { }
     }
 }

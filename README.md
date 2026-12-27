@@ -21,6 +21,7 @@ Simple brings every essential GameLoop Beta v7.0 control, recovery vault, and tr
 | --- | --- |
 | **My Games (Mission Control)** | PUBG MOBILE & Android Settings launcher, live GfxStream Vulkan health badge, GPU Crash Guard pill, Live Keys (`F8`) & safe audio-friendly `Close TAC Safely` |
 | **Game & Window** | Resolution presets (`Auto` / `720p`–`4K`), render detail, FPS cap, window size, DPI, and fullscreen behavior |
+| **Audio (Live Zero-Crack)** | Live per-app Output (Speakers / Headset / FxSound) & Input (Microphone) switcher for GameLoop via Windows Core Audio `AudioPolicyConfig` with Zero-Pop cosine fade crossfade, auto-routing on every launch/reconnect, live GameLoop volume/mute, and optional `audiodg.exe` Anti-Crack priority boost |
 | **PUBG Graphics (Offline)** | Pure C# offline `data.vhd` (`ext4`) `Active.sav` Combat & Lobby Graphics/FPS/Style editor with protected `[ORIGINAL]` backup & size-safe restore, plus collapsible `UserCustom.ini` & Android 13 Game Mode drawers |
 | **Keymapping & Live Overlay** | Smart Keymap Troubleshooter (Heavy Mouse fix, Dual-Mode Vehicle WASD for both Joystick & Up/Down buttons, Horse joystick calibration), Hybrid Old+Beta Merge, portable `.simplekeymap.json` Profile Library, and **Live Keymap Overlay (`F8`)** with hidden vehicle button display & drag-to-edit |
 | **Engine & GPU Crash Guard** | GfxStream/Vulkan fallback detector & 1-click registry repair, Windows GPU Stability Guard (MPO Off, AMD ULPS Off, 10s TDR, Fast Startup Off + live Event Log crash viewer), and physical-core-capped VM CPU/RAM settings |

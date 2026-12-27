@@ -1698,6 +1698,121 @@
                                     </Border>
                                 </StackPanel>
 
+                                <!-- AUDIO LIVE ROUTER (OUTPUT / INPUT / ANTI-CRACK) -->
+                                <StackPanel x:Name="AudioSettingsPanel" Visibility="Collapsed">
+                                    <!-- 1. LIVE OUTPUT & INPUT DEVICE ROUTING -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,14">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border x:Name="AudioLiveStateBadge" Background="#162133" BorderBrush="#264066" BorderThickness="1" CornerRadius="7" Padding="9,3" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="AudioLiveStateText" FontSize="11" FontWeight="SemiBold" Foreground="#7CB0FF" Text="Checking…" />
+                                                    </Border>
+                                                    <Button x:Name="AudioRefreshButton" Content="Refresh" Click="AudioRefreshButton_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="11,5" FontSize="11.5" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Live Output &amp; Input Routing" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Switches GameLoop’s speakers and microphone live immediately — no restart, no Save button, auto-applied on every launch." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <!-- Output Device -->
+                                            <DockPanel Margin="0,2,0,6">
+                                                <TextBlock x:Name="AudioOutputFormatText" DockPanel.Dock="Right" FontSize="11" Foreground="#7E8A9B" VerticalAlignment="Center" Text="" />
+                                                <TextBlock Text="Output device (Speakers / Headset / FxSound)" FontSize="12.5" FontWeight="SemiBold" Foreground="#D8DFE9" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <ComboBox x:Name="AudioOutputDeviceInput"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="AudioDeviceInput_SelectionChanged"
+                                                      Margin="0,0,0,14" />
+
+                                            <!-- Input Device -->
+                                            <DockPanel Margin="0,2,0,6">
+                                                <TextBlock x:Name="AudioInputFormatText" DockPanel.Dock="Right" FontSize="11" Foreground="#7E8A9B" VerticalAlignment="Center" Text="" />
+                                                <TextBlock Text="Input device (Microphone)" FontSize="12.5" FontWeight="SemiBold" Foreground="#D8DFE9" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <ComboBox x:Name="AudioInputDeviceInput"
+                                                      Style="{StaticResource SettingsComboStyle}"
+                                                      SelectionChanged="AudioDeviceInput_SelectionChanged" />
+
+                                            <TextBlock x:Name="AudioRouteStatusText"
+                                                       Margin="2,12,0,0"
+                                                       FontSize="11.5"
+                                                       Foreground="#8A94A3"
+                                                       TextWrapping="Wrap"
+                                                       Text="Detecting Windows audio devices…" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 2. LIVE GAMELOOP MASTER VOLUME & MUTE -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,15">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="Mute" FontSize="12" Foreground="#8A94A3" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <CheckBox x:Name="AudioMuteToggle"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AudioMuteToggle_Changed"
+                                                              Unchecked="AudioMuteToggle_Changed" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="GameLoop master volume" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3"
+                                                               Text="Adjusts only GameLoop / PUBG volume live without affecting Spotify, YouTube, or Discord." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <DockPanel>
+                                                <TextBlock x:Name="AudioVolumeValueText" DockPanel.Dock="Right" Width="46" TextAlignment="Right"
+                                                           FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD3DF" VerticalAlignment="Center" Text="100%" />
+                                                <Slider x:Name="AudioVolumeSlider"
+                                                        Minimum="0" Maximum="100" Value="100"
+                                                        IsSnapToTickEnabled="True" TickFrequency="1"
+                                                        Style="{StaticResource SettingsSliderStyle}"
+                                                        ValueChanged="AudioVolumeSlider_ValueChanged"
+                                                        Margin="0,0,12,0" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 3. ANTI-CRACK AUDIO PROTECTION -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,15">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <CheckBox x:Name="AudioHighPriorityToggle"
+                                                          DockPanel.Dock="Right"
+                                                          Margin="16,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="AudioHighPriorityToggle_Changed"
+                                                          Unchecked="AudioHighPriorityToggle_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Anti-Crack Audio Engine Priority (audiodg.exe)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Anti-Crack" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Raises Windows Audio Graph Isolation (audiodg.exe) to High priority so GameLoop CPU spikes cannot starve FxSound or speakers and cause crackling." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Background="#111419" BorderBrush="#222731" BorderThickness="1" CornerRadius="10" Padding="13,10">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="Windows Sound" Click="AudioOpenWindowsSoundButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}" Padding="11,5" FontSize="11.5" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Built-in Zero-Pop Crossfade Switch · Always Active" FontSize="11.5" FontWeight="SemiBold" Foreground="#4ADE80" />
+                                                        <TextBlock x:Name="AudioFormatHealthText" Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                                   Text="Smooth 40ms fade-out → switch → 90ms buffer settle → 60ms fade-in prevents pops and skips redundant re-routes." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
                                 <!-- KEYMAPPING SMART TROUBLESHOOTER & HYBRID LIBRARY -->
                                 <StackPanel x:Name="KeymappingSettingsPanel" Visibility="Collapsed">
                                     <!-- 0. LIVE ON-SCREEN KEYMAP INSPECTOR & HIDDEN KEY EDITOR -->

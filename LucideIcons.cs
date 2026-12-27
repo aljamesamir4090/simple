@@ -199,6 +199,18 @@ internal static class LucideIcons
                 yield return Stroke("M6,8 H6.01 M10,8 H10.01 M14,8 H14.01 M18,8 H18.01 M8,12 H8.01 M12,12 H12.01 M16,12 H16.01 M7,16 H17");
                 break;
 
+            case "volume-2":
+                yield return Stroke("M11,5 L6,9 H2 V15 H6 L11,19 Z");
+                yield return Stroke("M15.54,8.46 A5,5 0 0 1 15.54,15.54");
+                yield return Stroke("M19.07,4.93 A10,10 0 0 1 19.07,19.07");
+                break;
+
+            case "mic":
+                yield return Stroke("M12,2 A3,3 0 0 0 9,5 V12 A3,3 0 0 0 15,12 V5 A3,3 0 0 0 12,2 Z");
+                yield return Stroke("M19,10 V12 A7,7 0 0 1 5,12 V10");
+                yield return Stroke("M12,19 V22 M8,22 H16");
+                break;
+
             default:
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M12,16 V12 M12,8 H12.01");
