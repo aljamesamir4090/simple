@@ -167,7 +167,7 @@ public partial class MainWindow : Window
             if (routed is not null && _selectedSettingsSection == "Audio")
                 await RefreshAudioSectionAsync(applyRoutingIfRunning: false);
         };
-        _discordRpcTimer.Interval = TimeSpan.FromSeconds(12);
+        _discordRpcTimer.Interval = TimeSpan.FromSeconds(5);
         _discordRpcTimer.Tick += (_, _) => _ = SyncDiscordPresenceAsync();
         SourceInitialized += (_, _) => RegisterGlobalLiveKeysHotkey();
         Loaded += (_, _) =>
@@ -4015,6 +4015,8 @@ public partial class MainWindow : Window
             return (connected, status);
         });
 
+        // Fast 5s auto-connect when waiting for Discord to launch; calm 12s heartbeat once connected
+        _discordRpcTimer.Interval = TimeSpan.FromSeconds(ok ? 12 : 5);
         DiscordRpcStatusText.Text = msg;
         DiscordRpcStatusText.Foreground = new SolidColorBrush(
             ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));

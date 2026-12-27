@@ -57,70 +57,81 @@ public sealed class DiscordRichPresenceClient : IDisposable
 
         lock (_sync)
         {
-            try
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                if (!_isConnected || !string.Equals(_connectedClientId, cleanId, StringComparison.Ordinal))
+                try
+                {
+                    if (!_isConnected || _pipe is null || !_pipe.IsConnected ||
+                        !string.Equals(_connectedClientId, cleanId, StringComparison.Ordinal))
+                    {
+                        DisconnectInternal(clearActivity: false);
+                        if (!TryConnectAndHandshake(cleanId, out var connectErr))
+                        {
+                            LastStatus = connectErr;
+                            statusMessage = LastStatus;
+                            return false;
+                        }
+                    }
+
+                    var activityObj = new Dictionary<string, object?>
+                    {
+                        ["details"] = details,
+                        ["state"] = state,
+                        ["instance"] = false
+                    };
+                    if (startTimestampUnix is long start && start > 0)
+                    {
+                        activityObj["timestamps"] = new Dictionary<string, object> { ["start"] = start };
+                    }
+                    if (!string.IsNullOrWhiteSpace(largeImageKey) || !string.IsNullOrWhiteSpace(smallImageKey))
+                    {
+                        var assets = new Dictionary<string, object>();
+                        if (!string.IsNullOrWhiteSpace(largeImageKey))
+                        {
+                            assets["large_image"] = largeImageKey;
+                            if (!string.IsNullOrWhiteSpace(largeImageText)) assets["large_text"] = largeImageText;
+                        }
+                        if (!string.IsNullOrWhiteSpace(smallImageKey))
+                        {
+                            assets["small_image"] = smallImageKey;
+                            if (!string.IsNullOrWhiteSpace(smallImageText)) assets["small_text"] = smallImageText;
+                        }
+                        activityObj["assets"] = assets;
+                    }
+
+                    var payload = new Dictionary<string, object?>
+                    {
+                        ["cmd"] = "SET_ACTIVITY",
+                        ["args"] = new Dictionary<string, object?>
+                        {
+                            ["pid"] = Environment.ProcessId,
+                            ["activity"] = activityObj
+                        },
+                        ["nonce"] = Guid.NewGuid().ToString("N")
+                    };
+
+                    SendFrame(OpFrame, JsonSerializer.Serialize(payload));
+                    var ack = TryReadFrame(timeoutMs: 1200);
+                    if (ack is null || ack.Contains("\"evt\":\"ERROR\"", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Stale/half-open pipe (e.g. Discord just finished launching or restarted) — reset and retry once!
+                        DisconnectInternal(clearActivity: false);
+                        continue;
+                    }
+
+                    LastStatus = $"Connected to Discord · {details} ({state})";
+                    statusMessage = LastStatus;
+                    return true;
+                }
+                catch (Exception)
                 {
                     DisconnectInternal(clearActivity: false);
-                    if (!TryConnectAndHandshake(cleanId, out var connectErr))
-                    {
-                        LastStatus = connectErr;
-                        statusMessage = LastStatus;
-                        return false;
-                    }
                 }
-
-                var activityObj = new Dictionary<string, object?>
-                {
-                    ["details"] = details,
-                    ["state"] = state,
-                    ["instance"] = false
-                };
-                if (startTimestampUnix is long start && start > 0)
-                {
-                    activityObj["timestamps"] = new Dictionary<string, object> { ["start"] = start };
-                }
-                if (!string.IsNullOrWhiteSpace(largeImageKey) || !string.IsNullOrWhiteSpace(smallImageKey))
-                {
-                    var assets = new Dictionary<string, object>();
-                    if (!string.IsNullOrWhiteSpace(largeImageKey))
-                    {
-                        assets["large_image"] = largeImageKey;
-                        if (!string.IsNullOrWhiteSpace(largeImageText)) assets["large_text"] = largeImageText;
-                    }
-                    if (!string.IsNullOrWhiteSpace(smallImageKey))
-                    {
-                        assets["small_image"] = smallImageKey;
-                        if (!string.IsNullOrWhiteSpace(smallImageText)) assets["small_text"] = smallImageText;
-                    }
-                    activityObj["assets"] = assets;
-                }
-
-                var payload = new Dictionary<string, object?>
-                {
-                    ["cmd"] = "SET_ACTIVITY",
-                    ["args"] = new Dictionary<string, object?>
-                    {
-                        ["pid"] = Environment.ProcessId,
-                        ["activity"] = activityObj
-                    },
-                    ["nonce"] = Guid.NewGuid().ToString("N")
-                };
-
-                SendFrame(OpFrame, JsonSerializer.Serialize(payload));
-                _ = TryReadFrame(timeoutMs: 600);
-
-                LastStatus = $"Connected to Discord · {details} ({state})";
-                statusMessage = LastStatus;
-                return true;
             }
-            catch (Exception)
-            {
-                DisconnectInternal(clearActivity: false);
-                LastStatus = "Discord desktop app not detected (will auto-connect when Discord opens).";
-                statusMessage = LastStatus;
-                return false;
-            }
+
+            LastStatus = "Waiting for Discord desktop app (auto-connects within 5s when Discord opens).";
+            statusMessage = LastStatus;
+            return false;
         }
     }
 
