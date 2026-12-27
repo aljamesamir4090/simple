@@ -2734,8 +2734,8 @@ public partial class MainWindow : Window
         SettingsValidationText.Text = invalidDirty
             ? error
             : running && changed
-                ? "GameLoop is running — saves now and applies automatically on next restart."
-                : changed ? "You have unsaved changes" : "";
+                ? "Save changes? (applies on restart)"
+                : changed ? "Save changes?" : "";
 
         if (SaveChangesButton is not null)
         {
