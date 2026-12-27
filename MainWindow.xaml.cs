@@ -1525,7 +1525,15 @@ public partial class MainWindow : Window
     private void GraphicsDrawerToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (GraphicsUserCustomDrawerPanel is not null && GraphicsUserCustomDrawerToggle is not null)
-            GraphicsUserCustomDrawerPanel.Visibility = GraphicsUserCustomDrawerToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        {
+            var isOpen = GraphicsUserCustomDrawerToggle.IsChecked == true;
+            GraphicsUserCustomDrawerPanel.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
+            if (!_loadingSettings && _savedSettings.AdvancedUe4EffectsExpanded != isOpen)
+            {
+                _savedSettings.AdvancedUe4EffectsExpanded = isOpen;
+                SaveLocalSettings();
+            }
+        }
         if (GraphicsAdbDrawerPanel is not null && GraphicsAdbDrawerToggle is not null)
             GraphicsAdbDrawerPanel.Visibility = GraphicsAdbDrawerToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -2646,6 +2654,12 @@ public partial class MainWindow : Window
         LobbyStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.LobbyStyle)
             ? _savedSettings.LobbyStyle : "Colorful";
         DisableAdaptiveGraphicsToggle.IsChecked = _savedSettings.DisableAdaptiveGraphics;
+        if (GraphicsUserCustomDrawerToggle is not null)
+        {
+            GraphicsUserCustomDrawerToggle.IsChecked = _savedSettings.AdvancedUe4EffectsExpanded;
+            if (GraphicsUserCustomDrawerPanel is not null)
+                GraphicsUserCustomDrawerPanel.Visibility = _savedSettings.AdvancedUe4EffectsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        }
         UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
         UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
         UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
@@ -3107,6 +3121,12 @@ public partial class MainWindow : Window
         LobbyStyleInput.SelectedItem = PubgActiveSavEditor.StyleLabels.Contains(_savedSettings.LobbyStyle)
             ? _savedSettings.LobbyStyle : "Colorful";
         DisableAdaptiveGraphicsToggle.IsChecked = _savedSettings.DisableAdaptiveGraphics;
+        if (GraphicsUserCustomDrawerToggle is not null)
+        {
+            GraphicsUserCustomDrawerToggle.IsChecked = _savedSettings.AdvancedUe4EffectsExpanded;
+            if (GraphicsUserCustomDrawerPanel is not null)
+                GraphicsUserCustomDrawerPanel.Visibility = _savedSettings.AdvancedUe4EffectsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        }
         UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
         UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
         UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
@@ -3216,6 +3236,7 @@ public partial class MainWindow : Window
             LobbyFps = LobbyFpsInput.SelectedItem as string ?? _savedSettings.LobbyFps,
             LobbyStyle = LobbyStyleInput.SelectedItem as string ?? _savedSettings.LobbyStyle,
             DisableAdaptiveGraphics = DisableAdaptiveGraphicsToggle.IsChecked == true,
+            AdvancedUe4EffectsExpanded = GraphicsUserCustomDrawerToggle?.IsChecked == true,
             UeRealReflections = UeRealReflectionsToggle.IsChecked == true,
             UeRichLighting = UeRichLightingToggle.IsChecked == true,
             UeCrispShadows = UeCrispShadowsToggle.IsChecked == true,
@@ -3348,6 +3369,7 @@ public partial class MainWindow : Window
         public string LobbyFps { get; set; } = "Extreme (60 FPS)";
         public string LobbyStyle { get; set; } = "Colorful";
         public bool DisableAdaptiveGraphics { get; set; } = true;
+        public bool AdvancedUe4EffectsExpanded { get; set; }
         public bool UeRealReflections { get; set; } = true;
         public bool UeRichLighting { get; set; } = true;
         public bool UeCrispShadows { get; set; } = true;
@@ -3546,6 +3568,10 @@ public partial class MainWindow : Window
             new DoubleAnimation(0, -5, duration) { EasingFunction = easing });
     }
 
+    private bool _dragRestorePending;
+    private Point _dragRestoreStartPoint;
+    private double _dragRestorePercentX;
+
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject))
@@ -3554,11 +3580,64 @@ public partial class MainWindow : Window
         if (e.ClickCount == 2)
             return;
 
+        if (WindowState == WindowState.Maximized)
+        {
+            _dragRestorePending = true;
+            _dragRestoreStartPoint = e.GetPosition(this);
+            _dragRestorePercentX = ActualWidth > 0
+                ? Math.Clamp(_dragRestoreStartPoint.X / ActualWidth, 0.08, 0.92)
+                : 0.5;
+            return;
+        }
+
         try
         {
             DragMove();
         }
         catch (InvalidOperationException) { }
+    }
+
+    private void TitleBar_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_dragRestorePending)
+            return;
+
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _dragRestorePending = false;
+            return;
+        }
+
+        var pos = e.GetPosition(this);
+        if (Math.Abs(pos.X - _dragRestoreStartPoint.X) < 4 &&
+            Math.Abs(pos.Y - _dragRestoreStartPoint.Y) < 4)
+            return;
+
+        _dragRestorePending = false;
+
+        if (WindowState == WindowState.Maximized)
+        {
+            var screenPx = PointToScreen(pos);
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var cursorDipX = screenPx.X / dpi.DpiScaleX;
+            var cursorDipY = screenPx.Y / dpi.DpiScaleY;
+            var restoredWidth = RestoreBounds.Width > 100 ? RestoreBounds.Width : 1280;
+
+            WindowState = WindowState.Normal;
+            Left = cursorDipX - (restoredWidth * _dragRestorePercentX);
+            Top = cursorDipY - Math.Clamp(_dragRestoreStartPoint.Y, 8, 36);
+        }
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException) { }
+    }
+
+    private void TitleBar_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragRestorePending = false;
     }
 
     private static bool IsInsideButton(DependencyObject? element)
