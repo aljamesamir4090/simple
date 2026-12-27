@@ -475,18 +475,18 @@ public sealed class LiveKeymapOverlayController : IDisposable
             double cx = pin.X * _viewportW;
             double cy = pin.Y * _viewportH;
 
-            // Optional joystick throw circle for WASD / Vehicle Joystick
-            if (pin.RadiusNormalized > 0.01)
+            // Optional joystick throw circle for WASD / Vehicle Joystick (only shown in Edit Mode for clean gameplay view!)
+            if (_editMode && pin.RadiusNormalized > 0.01)
             {
                 double rPx = pin.RadiusNormalized * _viewportH;
                 var ring = new Ellipse
                 {
                     Width = rPx * 2,
                     Height = rPx * 2,
-                    Stroke = new SolidColorBrush(Color.FromArgb(160, accent.R, accent.G, accent.B)),
+                    Stroke = new SolidColorBrush(Color.FromArgb(170, accent.R, accent.G, accent.B)),
                     StrokeThickness = 1.6,
                     StrokeDashArray = [4, 3],
-                    Fill = new SolidColorBrush(Color.FromArgb(24, accent.R, accent.G, accent.B)),
+                    Fill = new SolidColorBrush(Color.FromArgb(26, accent.R, accent.G, accent.B)),
                     IsHitTestVisible = false
                 };
                 Canvas.SetLeft(ring, cx - rPx);
@@ -494,81 +494,76 @@ public sealed class LiveKeymapOverlayController : IDisposable
                 _pinCanvas.Children.Add(ring);
             }
 
-            // Pin visual card centered on exact target dot
-            var dot = new Ellipse
-            {
-                Width = 9,
-                Height = 9,
-                Fill = new SolidColorBrush(accent),
-                Stroke = Brushes.White,
-                StrokeThickness = 1.5,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-
-            var keyText = new TextBlock
-            {
-                Text = pin.KeyBadge,
-                Foreground = Brushes.White,
-                FontSize = 10.5,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            var keyPill = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(230, accent.R, accent.G, accent.B)),
-                CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(0, 0, 5, 0),
-                Child = keyText
-            };
-
-            var actionText = new TextBlock
-            {
-                Text = pin.IsHiddenInGameLoop ? $"{pin.ActionName} · HIDDEN" : pin.ActionName,
-                Foreground = new SolidColorBrush(Color.FromRgb(236, 242, 250)),
-                FontSize = 10.2,
-                FontWeight = FontWeights.Medium,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            var labelRow = new StackPanel { Orientation = Orientation.Horizontal };
-            labelRow.Children.Add(keyPill);
-            labelRow.Children.Add(actionText);
-
-            var labelPill = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(215, 15, 18, 25)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(200, accent.R, accent.G, accent.B)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(5, 3, 7, 3),
-                Margin = new Thickness(0, 3, 0, 0),
-                Child = labelRow
-            };
-
-            var holder = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Cursor = _editMode ? Cursors.SizeAll : Cursors.Arrow,
-                Tag = pin,
-                ToolTip = $"{pin.KeyBadge} — {pin.ActionName}\nCategory: {pin.Category}{(pin.IsHiddenInGameLoop ? " (Hidden in GameLoop UI)" : "")}\nPosition: X={pin.X:F3}, Y={pin.Y:F3}"
-            };
-            holder.Children.Add(dot);
-            holder.Children.Add(labelPill);
-
+            FrameworkElement holder;
             if (_editMode)
             {
-                holder.MouseLeftButtonDown += PinHolder_MouseLeftButtonDown;
-                holder.MouseMove += PinHolder_MouseMove;
-                holder.MouseLeftButtonUp += PinHolder_MouseLeftButtonUp;
+                // BlueStacks-style sleek round keycap button in Edit Mode (draggable, centered pixel-exact on touch point)
+                bool isShortKey = pin.KeyBadge.Length <= 2;
+                var keyText = new TextBlock
+                {
+                    Text = pin.KeyBadge,
+                    Foreground = Brushes.White,
+                    FontSize = isShortKey ? 12.5 : 10.5,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var circleBtn = new Border
+                {
+                    MinWidth = 34,
+                    Height = 34,
+                    Padding = isShortKey ? new Thickness(0) : new Thickness(9, 0, 9, 0),
+                    CornerRadius = new CornerRadius(17),
+                    Background = new SolidColorBrush(Color.FromArgb(218, 16, 20, 28)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(235, accent.R, accent.G, accent.B)),
+                    BorderThickness = new Thickness(2),
+                    Child = keyText,
+                    Cursor = Cursors.SizeAll,
+                    Tag = pin,
+                    ToolTip = $"{pin.KeyBadge} — {pin.ActionName}\nCategory: {pin.Category}{(pin.IsHiddenInGameLoop ? " (Hidden in GameLoop UI)" : "")}\nDrag to reposition · X={pin.X:F3}, Y={pin.Y:F3}",
+                    Effect = new DropShadowEffect
+                    {
+                        Color = Colors.Black,
+                        BlurRadius = 10,
+                        ShadowDepth = 2,
+                        Opacity = 0.65
+                    }
+                };
+                circleBtn.MouseLeftButtonDown += PinHolder_MouseLeftButtonDown;
+                circleBtn.MouseMove += PinHolder_MouseMove;
+                circleBtn.MouseLeftButtonUp += PinHolder_MouseLeftButtonUp;
+                holder = circleBtn;
+            }
+            else
+            {
+                // View Mode (non-edit): ONLY clean crisp key letter right at the button position (zero box clutter!)
+                var letterText = new TextBlock
+                {
+                    Text = pin.KeyBadge,
+                    Foreground = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                    FontSize = pin.KeyBadge.Length <= 2 ? 13 : 10.5,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    IsHitTestVisible = false,
+                    Tag = pin,
+                    Effect = new DropShadowEffect
+                    {
+                        Color = Colors.Black,
+                        BlurRadius = 5,
+                        ShadowDepth = 1,
+                        Opacity = 0.95
+                    }
+                };
+                holder = letterText;
             }
 
             holder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double hw = holder.DesiredSize.Width;
+            double hh = holder.DesiredSize.Height;
             Canvas.SetLeft(holder, cx - (hw / 2.0));
-            Canvas.SetTop(holder, cy - 4.5);
+            Canvas.SetTop(holder, cy - (hh / 2.0));
             _pinCanvas.Children.Add(holder);
         }
     }
@@ -596,8 +591,9 @@ public sealed class LiveKeymapOverlayController : IDisposable
         _draggingPin.IsModified = true;
 
         double hw = _draggingElement.ActualWidth > 1 ? _draggingElement.ActualWidth : _draggingElement.DesiredSize.Width;
+        double hh = _draggingElement.ActualHeight > 1 ? _draggingElement.ActualHeight : _draggingElement.DesiredSize.Height;
         Canvas.SetLeft(_draggingElement, (_draggingPin.X * _viewportW) - (hw / 2.0));
-        Canvas.SetTop(_draggingElement, (_draggingPin.Y * _viewportH) - 4.5);
+        Canvas.SetTop(_draggingElement, (_draggingPin.Y * _viewportH) - (hh / 2.0));
         _toolbarStatusText.Text = $"{_draggingPin.KeyBadge} ({_draggingPin.ActionName})  X={_draggingPin.X:F3}  Y={_draggingPin.Y:F3}";
     }
 
