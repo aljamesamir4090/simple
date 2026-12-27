@@ -125,6 +125,7 @@ public partial class MainWindow : Window
         ApplySmartDefaultWindowSize();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
         HomeSettingsIcon.Content = LucideIcons.Create("settings", 18, Color.FromRgb(121, 184, 255));
+        NotificationToolbarIcon.Content = LucideIcons.Create("bell", 15, Color.FromRgb(230, 234, 239));
         PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
         SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
         SettingsSearchIcon.Content = LucideIcons.Create("search", 14, Color.FromRgb(138, 148, 163));
@@ -203,6 +204,11 @@ public partial class MainWindow : Window
             _audioWatchTimer.Start();
             if (!_savedSettings.HasCompletedOnboarding)
                 Dispatcher.InvokeAsync(ShowOnboardingWizard, DispatcherPriority.ApplicationIdle);
+            AddAppNotification(
+                _savedSettings.BetaProgramEnabled ? "Simple beta Ready" : "Simple Ready",
+                "All systems normal · GameLoop Beta companion active.",
+                _savedSettings.BetaProgramEnabled ? Color.FromRgb(251, 113, 133) : Color.FromRgb(79, 142, 247),
+                markUnread: true);
             _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
             if (_savedSettings.DiscordRpcEnabled)
             {
@@ -3190,12 +3196,148 @@ public partial class MainWindow : Window
         ShowToast("Settings applied · ready for next GameLoop start.");
     }
 
+    private sealed record AppNotificationItem(string Title, string Message, DateTime Timestamp, Color AccentColor);
+    private readonly List<AppNotificationItem> _notifications = new();
+    private int _unreadNotificationCount;
+    private bool _notificationPopoverOpen;
+
+    private void AddAppNotification(string title, string message, Color? accent = null, bool markUnread = true)
+    {
+        _notifications.Insert(0, new AppNotificationItem(title, message, DateTime.Now, accent ?? Color.FromRgb(79, 142, 247)));
+        if (_notifications.Count > 25)
+            _notifications.RemoveRange(25, _notifications.Count - 25);
+
+        if (markUnread && !_notificationPopoverOpen)
+            _unreadNotificationCount++;
+
+        RefreshNotificationCenterUi();
+    }
+
+    private void RefreshNotificationCenterUi()
+    {
+        if (NotificationListPanel is null) return;
+        NotificationListPanel.Children.Clear();
+
+        var hasItems = _notifications.Count > 0;
+        NotificationEmptyState.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+        ClearNotificationsButton.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+        NotificationUnreadDot.Visibility = _unreadNotificationCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotificationCountBadge.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+        NotificationCountText.Text = _notifications.Count.ToString();
+
+        for (int i = 0; i < _notifications.Count; i++)
+        {
+            var item = _notifications[i];
+            var card = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(26, 30, 39)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(38, 44, 56)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, i == _notifications.Count - 1 ? 0 : 7)
+            };
+
+            var stack = new StackPanel();
+            var topRow = new DockPanel();
+            var timeText = new TextBlock
+            {
+                Text = item.Timestamp.ToString("HH:mm"),
+                FontSize = 10.5,
+                Foreground = new SolidColorBrush(Color.FromRgb(108, 118, 136)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(timeText, Dock.Right);
+            topRow.Children.Add(timeText);
+
+            var titleStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleStack.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 6,
+                Height = 6,
+                Fill = new SolidColorBrush(item.AccentColor),
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            titleStack.Children.Add(new TextBlock
+            {
+                Text = item.Title,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(236, 240, 246)),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            topRow.Children.Add(titleStack);
+            stack.Children.Add(topRow);
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = item.Message,
+                FontSize = 11.5,
+                Foreground = new SolidColorBrush(Color.FromRgb(142, 152, 168)),
+                Margin = new Thickness(13, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            card.Child = stack;
+            NotificationListPanel.Children.Add(card);
+        }
+    }
+
+    private void NotificationToolbarButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_notificationPopoverOpen)
+            CloseNotificationPopover();
+        else
+            OpenNotificationPopover();
+    }
+
+    private void OpenNotificationPopover()
+    {
+        _notificationPopoverOpen = true;
+        _unreadNotificationCount = 0;
+        RefreshNotificationCenterUi();
+
+        NotificationPopoverLayer.Visibility = Visibility.Visible;
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        NotificationPopoverCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = easing });
+        NotificationPopoverOffset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-8, 0, TimeSpan.FromMilliseconds(190)) { EasingFunction = easing });
+    }
+
+    private void CloseNotificationPopover()
+    {
+        if (!_notificationPopoverOpen) return;
+        _notificationPopoverOpen = false;
+
+        var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = easing };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (!_notificationPopoverOpen)
+                NotificationPopoverLayer.Visibility = Visibility.Collapsed;
+        };
+        NotificationPopoverCard.BeginAnimation(OpacityProperty, fadeOut);
+        NotificationPopoverOffset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -6, TimeSpan.FromMilliseconds(140)) { EasingFunction = easing });
+    }
+
+    private void NotificationBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CloseNotificationPopover();
+
+    private void NotificationCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    private void ClearNotificationsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _notifications.Clear();
+        _unreadNotificationCount = 0;
+        RefreshNotificationCenterUi();
+    }
+
     private void ShowToast(string message)
     {
         ToastBannerText.Text = message;
         ToastBanner.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
+        AddAppNotification(_savedSettings.BetaProgramEnabled ? "Simple beta" : "Simple", message, Color.FromRgb(74, 222, 128));
     }
 
     private void ShowApplyError(string title, string errorMessage)

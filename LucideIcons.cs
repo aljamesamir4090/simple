@@ -217,6 +217,11 @@ internal static class LucideIcons
                 yield return Stroke("M5,17 V19.5 M3.75,18.25 H6.25");
                 break;
 
+            case "bell":
+                yield return Stroke("M18,8 A6,6 0 0 0 6,8 C6,15 3,17 3,17 H21 C21,17 18,15 18,8");
+                yield return Stroke("M13.73,21 A2,2 0 0 1 10.27,21");
+                break;
+
             default:
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M12,16 V12 M12,8 H12.01");

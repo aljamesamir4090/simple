@@ -1008,6 +1008,7 @@
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
+                <ColumnDefinition Width="46" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="HomeToolbarButton"
@@ -1020,7 +1021,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <StackPanel Grid.Column="0"
-                        Grid.ColumnSpan="7"
+                        Grid.ColumnSpan="8"
                         Orientation="Horizontal"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -1052,8 +1053,27 @@
                 </TextBlock>
             </StackPanel>
 
-            <Button x:Name="PowerToolbarButton"
+            <Button x:Name="NotificationToolbarButton"
                     Grid.Column="2"
+                    Margin="3,3"
+                    Click="NotificationToolbarButton_Click"
+                    Style="{StaticResource CaptionButtonStyle}"
+                    ToolTip="Notifications"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Grid Width="20" Height="20">
+                    <ContentControl x:Name="NotificationToolbarIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Ellipse x:Name="NotificationUnreadDot"
+                             Width="6" Height="6"
+                             Fill="#4F8EF7"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Top"
+                             Margin="0,1,1,0"
+                             Visibility="Collapsed" />
+                </Grid>
+            </Button>
+
+            <Button x:Name="PowerToolbarButton"
+                    Grid.Column="3"
                     Margin="3,3"
                     Click="PowerToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1061,7 +1081,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="SettingsToolbarButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Margin="3,3"
                     Click="SettingsToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1069,7 +1089,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="MinimizeButton"
-                    Grid.Column="4"
+                    Grid.Column="5"
                     Margin="3,3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1078,7 +1098,7 @@
             </Button>
 
             <Button x:Name="MaximizeButton"
-                    Grid.Column="5"
+                    Grid.Column="6"
                     Margin="3,3"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1105,7 +1125,7 @@
                 </Grid>
             </Button>
 
-            <Button Grid.Column="6"
+            <Button Grid.Column="7"
                     Margin="3,3,4,3"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
@@ -1204,17 +1224,11 @@
                         <TextBlock x:Name="HomeActionStatusText" Visibility="Collapsed" />
                     </StackPanel>
 
-                    <!-- Sleek Floating Bottom Pill (Dynamic Island style — no full-width taskbar) -->
+                    <!-- Hidden legacy bottom-center pill (removed for ultra-clean Home) -->
                     <Border Grid.Row="1"
+                            Visibility="Collapsed"
                             HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Margin="0,0,0,22"
-                            Background="#14171E"
-                            BorderBrush="#252B36"
-                            BorderThickness="1"
-                            CornerRadius="20"
-                            Padding="10,5"
-                            Effect="{StaticResource CardPreviewShadow}">
+                            VerticalAlignment="Bottom">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="HomeRendererPillButton"
                                     Click="HomeRendererPillButton_Click"
@@ -3375,6 +3389,77 @@
                     </Grid>
                 </Grid>
             </Grid>
+        </Grid>
+
+        <!-- Floating Notification Center Popover (Option 1 — Discord/GitHub style) -->
+        <Grid x:Name="NotificationPopoverLayer"
+              Grid.RowSpan="2"
+              Panel.ZIndex="95"
+              Background="Transparent"
+              Visibility="Collapsed"
+              MouseLeftButtonDown="NotificationBackdrop_MouseLeftButtonDown">
+            <Border x:Name="NotificationPopoverCard"
+                    Width="352"
+                    MaxHeight="420"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,48,18,0"
+                    Background="#151820"
+                    BorderBrush="#2A3140"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Opacity="0"
+                    MouseLeftButtonDown="NotificationCard_MouseLeftButtonDown"
+                    Effect="{StaticResource DialogShadow}">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="NotificationPopoverOffset" Y="-8" />
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="1" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Popover Header -->
+                    <DockPanel Grid.Row="0" Margin="16,13,12,11">
+                        <Button x:Name="ClearNotificationsButton"
+                                DockPanel.Dock="Right"
+                                Content="Clear all"
+                                Padding="9,4"
+                                FontSize="11"
+                                Click="ClearNotificationsButton_Click"
+                                Style="{StaticResource SecondaryButtonStyle}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Notifications" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                            <Border x:Name="NotificationCountBadge"
+                                    Visibility="Collapsed"
+                                    Margin="8,0,0,0" Padding="6,1.5" CornerRadius="8"
+                                    Background="#1C2940" BorderBrush="#2E4A7A" BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="NotificationCountText" Text="0" FontSize="10" FontWeight="SemiBold" Foreground="#7CB0FF" />
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Grid.Row="1" Background="#222733" />
+
+                    <!-- Scrollable Notification List -->
+                    <ScrollViewer Grid.Row="2"
+                                  MaxHeight="350"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  PreviewMouseWheel="SettingsScrollViewer_PreviewMouseWheel">
+                        <StackPanel Margin="10,10,10,10">
+                            <StackPanel x:Name="NotificationListPanel" />
+                            <StackPanel x:Name="NotificationEmptyState" Margin="0,28,0,28" HorizontalAlignment="Center">
+                                <TextBlock Text="You’re all caught up" HorizontalAlignment="Center" FontSize="13" FontWeight="Medium" Foreground="#9AA5B8" />
+                                <TextBlock Text="Updates, backups, and alerts will appear here." HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11.5" Foreground="#697385" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- Premium Apple-Style Welcome Screen Modal -->
