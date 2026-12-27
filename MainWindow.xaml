@@ -1417,8 +1417,8 @@
                                                 <DockPanel>
                                                     <CheckBox x:Name="UeRichLightingToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Rich ACES Color, Sky Atmosphere &amp; Light Shafts" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="ACESStyle=1.0, SkyAtmosphere=1.0 &amp; LightShaftQuality=1.0." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Rich 64-bit HDR Lighting, ACES &amp; Metallic Shine" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="UserHDRSetting=3, SceneColorFormat=3.0 (RGBA16F), ACESStyle=1.0, SkyAtmosphere &amp; LightShafts." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
                                                     </StackPanel>
                                                 </DockPanel>
                                                 <Border Height="1" Background="#232832" Margin="0,10" />
@@ -1433,8 +1433,8 @@
                                                 <DockPanel>
                                                     <CheckBox x:Name="UeFullBloomEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Full Gun Glow (Bloom 3.0), Particles &amp; Anti-Aliasing" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="BloomQuality=3.0, ParticleLODBias=0 &amp; 800MB streaming pool." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Full Gun Glow (Bloom 5.0), Particles &amp; Anti-Aliasing" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="BloomQuality=5.0, ParticleLODBias=0 &amp; 800MB streaming pool." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
                                                     </StackPanel>
                                                 </DockPanel>
                                                 <Border Height="1" Background="#232832" Margin="0,12" />

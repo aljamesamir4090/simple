@@ -72,6 +72,8 @@ internal static class PubgUserCustomIniEditor
             desiredMap["r.ACESStyle"] = "1.0";
             desiredMap["r.MobileNumDynamicPointLights"] = "4";
             desiredMap["r.UserQualitySetting"] = "4";
+            desiredMap["r.UserHDRSetting"] = "3";              // Ultra HDR metallic specular & skin/car shine
+            desiredMap["r.Mobile.SceneColorFormat"] = "3.0";   // 64-bit FloatRGBA HDR (richer glow, zero banding)
         }
         else
         {
@@ -80,6 +82,8 @@ internal static class PubgUserCustomIniEditor
             desiredMap["r.ACESStyle"] = "0.0";
             desiredMap["r.MobileNumDynamicPointLights"] = "1";
             desiredMap["r.UserQualitySetting"] = "2";
+            desiredMap["r.UserHDRSetting"] = "2";
+            desiredMap["r.Mobile.SceneColorFormat"] = "2.0";
         }
 
         if (profile.CrispShadowsAndAo)
@@ -100,7 +104,7 @@ internal static class PubgUserCustomIniEditor
 
         if (profile.FullBloomAndEffects)
         {
-            desiredMap["r.BloomQuality"] = "3.0";
+            desiredMap["r.BloomQuality"] = "5.0";              // Max UE4 bloom for luminous gun skins, outfits & effects
             desiredMap["r.ParticleLODBias"] = "0";
             desiredMap["r.IndividualParticleLODBias"] = "0";
             desiredMap["r.UserMSAASetting"] = "1";
