@@ -2771,6 +2771,54 @@
 
                                 <!-- STREAMING SETTINGS -->
                                 <StackPanel x:Name="StreamingSettingsPanel" Visibility="Collapsed">
+                                    <!-- DISCORD RICH PRESENCE CARD -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <CheckBox x:Name="DiscordRpcEnabledToggle"
+                                                          DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                          AutomationProperties.Name="Enable Discord Rich Presence"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="DiscordRpcOption_Changed"
+                                                          Unchecked="DiscordRpcOption_Changed" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="DISCORD RICH PRESENCE" FontSize="10" FontWeight="SemiBold" Foreground="#7A8494" Margin="0,0,0,4" />
+                                                    <TextBlock Text="Show Simple &amp; PUBG MOBILE status on your Discord profile" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Displays live PUBG MOBILE status, graphics/FPS profile &amp; elapsed match timer on Discord via local IPC." />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <DockPanel Margin="0,2,0,10">
+                                                <Button DockPanel.Dock="Right" Content="Get Free App ID" Margin="10,0,0,0"
+                                                        Click="DiscordCreateAppIdButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" Padding="12,6" FontSize="11.5" />
+                                                <Border Height="36" Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="9" Padding="11,0">
+                                                    <TextBox x:Name="DiscordAppIdInput"
+                                                             Style="{StaticResource SettingsInputStyle}"
+                                                             FontSize="12.5"
+                                                             ToolTip="Paste your 18–19 digit Discord Application ID from Discord Developer Portal"
+                                                             TextChanged="DiscordAppIdInput_TextChanged" />
+                                                </Border>
+                                            </DockPanel>
+
+                                            <DockPanel Margin="0,0,0,8">
+                                                <CheckBox x:Name="DiscordRpcShowFpsToggle"
+                                                          DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                          Style="{StaticResource SettingsToggleStyle}"
+                                                          Checked="DiscordRpcOption_Changed"
+                                                          Unchecked="DiscordRpcOption_Changed" />
+                                                <TextBlock Text="Include live FPS in Discord status" FontSize="12.5" Foreground="#CBD3DF" VerticalAlignment="Center" />
+                                            </DockPanel>
+
+                                            <TextBlock x:Name="DiscordRpcStatusText"
+                                                       FontSize="11.5"
+                                                       Foreground="#8A94A3"
+                                                       TextWrapping="Wrap"
+                                                       Text="Discord Rich Presence is off. Click 'Get Free App ID' → New Application ('Simple') → paste Application ID." />
+                                        </StackPanel>
+                                    </Border>
+
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
                                             <CheckBox x:Name="StreamerModeToggle"

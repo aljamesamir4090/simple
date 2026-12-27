@@ -39,6 +39,10 @@ public partial class MainWindow : Window
     private const uint VkF8 = 0x77;
     private readonly FrameGenerationEngine _frameGenerationEngine = new();
     private readonly GameLoopAudioRouter _audioRouter = new();
+    private readonly DiscordRichPresenceClient _discordRpc = new();
+    private readonly DispatcherTimer _discordRpcTimer = new(DispatcherPriority.Background);
+    private long _discordSessionStartUnix;
+    private bool _discordWasPlayingGame;
     private readonly DispatcherTimer _audioWatchTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _audioDeviceRefreshTimer = new(DispatcherPriority.Background);
     private bool _refreshingAudioUi;
@@ -81,7 +85,7 @@ public partial class MainWindow : Window
         ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "glitch", "character", "water", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "rx 580", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
         ["Frame Generation"] = ["fg", "frame gen", "interpolation", "multiplier", "2x", "3x", "4x", "cas", "fsr", "motion blur", "dx11", "androwsfg"],
         ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner", "benchmark"],
-        ["Streaming"] = ["obs", "discord", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
+        ["Streaming"] = ["obs", "discord", "rich presence", "rpc", "status", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
         ["Storage"] = ["backup", "restore", "recovery", "configs.db", "cleaner", "cache", "logs", "temp", "cef"],
         ["About"] = ["version", "bridge", "diagnostics", "info"]
     };
@@ -163,6 +167,8 @@ public partial class MainWindow : Window
             if (routed is not null && _selectedSettingsSection == "Audio")
                 await RefreshAudioSectionAsync(applyRoutingIfRunning: false);
         };
+        _discordRpcTimer.Interval = TimeSpan.FromSeconds(12);
+        _discordRpcTimer.Tick += (_, _) => _ = SyncDiscordPresenceAsync();
         SourceInitialized += (_, _) => RegisterGlobalLiveKeysHotkey();
         Loaded += (_, _) =>
         {
@@ -183,6 +189,11 @@ public partial class MainWindow : Window
             if (_savedSettings.AudioHighPriorityEnabled) GameLoopAudioRouter.SetAudioDgPriorityBoost(true, out _);
             _audioWatchTimer.Start();
             _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
+            if (_savedSettings.DiscordRpcEnabled)
+            {
+                _discordRpcTimer.Start();
+                _ = SyncDiscordPresenceAsync();
+            }
             RefreshHomeMissionControl();
             if (Environment.GetCommandLineArgs().Any(argument => argument.Equals("--play-pubg", StringComparison.OrdinalIgnoreCase)))
                 Dispatcher.BeginInvoke(new Action(StartPubgGameLoop));
@@ -194,6 +205,7 @@ public partial class MainWindow : Window
             _streamerTimer.Stop();
             _audioWatchTimer.Stop();
             _audioDeviceRefreshTimer.Stop();
+            _discordRpcTimer.Stop();
             RestoreStreamerWindowStyle();
             _performanceOverlay?.Close();
             _performanceOverlay = null;
@@ -203,6 +215,7 @@ public partial class MainWindow : Window
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
             _audioRouter.Dispose();
+            _discordRpc.Dispose();
             EtwPresentFpsMonitor.ShutdownShared();
             GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
         };
@@ -2223,6 +2236,9 @@ public partial class MainWindow : Window
 
         StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
         KeepRecordingWorkingToggle.IsChecked = _savedSettings.KeepRecordingWorking;
+        DiscordRpcEnabledToggle.IsChecked = _savedSettings.DiscordRpcEnabled;
+        DiscordAppIdInput.Text = _savedSettings.DiscordAppId;
+        DiscordRpcShowFpsToggle.IsChecked = _savedSettings.DiscordRpcShowFps;
         MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
         SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
         ForceHighPerfGpuToggle.IsChecked = _savedSettings.ForceHighPerfGpu;
@@ -2846,7 +2862,10 @@ public partial class MainWindow : Window
             AudioOutputDeviceName = _savedSettings.AudioOutputDeviceName,
             AudioInputDeviceId = _savedSettings.AudioInputDeviceId,
             AudioInputDeviceName = _savedSettings.AudioInputDeviceName,
-            AudioHighPriorityEnabled = _savedSettings.AudioHighPriorityEnabled
+            AudioHighPriorityEnabled = _savedSettings.AudioHighPriorityEnabled,
+            DiscordRpcEnabled = _savedSettings.DiscordRpcEnabled,
+            DiscordAppId = _savedSettings.DiscordAppId,
+            DiscordRpcShowFps = _savedSettings.DiscordRpcShowFps
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -2980,6 +2999,9 @@ public partial class MainWindow : Window
         public string AudioInputDeviceId { get; set; } = "";
         public string AudioInputDeviceName { get; set; } = "";
         public bool AudioHighPriorityEnabled { get; set; }
+        public bool DiscordRpcEnabled { get; set; }
+        public string DiscordAppId { get; set; } = "";
+        public bool DiscordRpcShowFps { get; set; } = true;
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -3905,5 +3927,93 @@ public partial class MainWindow : Window
     {
         try { Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); }
         catch { }
+    }
+
+    // ---------- DISCORD RICH PRESENCE ----------
+
+    private void DiscordRpcOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.DiscordRpcEnabled = DiscordRpcEnabledToggle.IsChecked == true;
+        _savedSettings.DiscordRpcShowFps = DiscordRpcShowFpsToggle.IsChecked == true;
+        _savedSettings.DiscordAppId = DiscordAppIdInput.Text.Trim();
+        SaveLocalSettings();
+
+        if (_savedSettings.DiscordRpcEnabled)
+        {
+            if (!_discordRpcTimer.IsEnabled) _discordRpcTimer.Start();
+            _ = SyncDiscordPresenceAsync();
+        }
+        else
+        {
+            _discordRpcTimer.Stop();
+            _ = Task.Run(_discordRpc.ClearAndDisconnect);
+            DiscordRpcStatusText.Text = "Discord Rich Presence is off.";
+            DiscordRpcStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+        }
+    }
+
+    private void DiscordAppIdInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.DiscordAppId = DiscordAppIdInput.Text.Trim();
+        SaveLocalSettings();
+        if (_savedSettings.DiscordRpcEnabled && _savedSettings.DiscordAppId.Length >= 16)
+            _ = SyncDiscordPresenceAsync();
+    }
+
+    private void DiscordCreateAppIdButton_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://discord.com/developers/applications") { UseShellExecute = true }); }
+        catch { }
+    }
+
+    private async Task SyncDiscordPresenceAsync()
+    {
+        if (!_savedSettings.DiscordRpcEnabled) return;
+        var appId = _savedSettings.DiscordAppId;
+        var showFps = _savedSettings.DiscordRpcShowFps;
+        var graphicsLabel = _savedSettings.CombatGraphics;
+        var fpsCap = _savedSettings.FrameRate;
+        var fgStats = _frameGenerationEngine.IsRunning ? _frameGenerationEngine.LatestStats : null;
+
+        var (ok, msg) = await Task.Run(() =>
+        {
+            bool playing = GameLoopSettingsBridge.IsGameLoopRunning(out _);
+            if (playing != _discordWasPlayingGame || _discordSessionStartUnix == 0)
+            {
+                _discordWasPlayingGame = playing;
+                _discordSessionStartUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            }
+
+            string details;
+            string state;
+            if (playing)
+            {
+                int? liveFps = null;
+                if (showFps)
+                {
+                    if (fgStats is { IsOverlayActive: true, GeneratedFps: > 0 })
+                        liveFps = fgStats.GeneratedFps;
+                    else
+                        liveFps = EtwPresentFpsMonitor.Shared.GetCurrentFps();
+                }
+
+                details = liveFps is int f ? $"Playing PUBG MOBILE · {f} FPS" : "Playing PUBG MOBILE";
+                state = $"{graphicsLabel} · {fpsCap} FPS · GfxStream Vulkan";
+            }
+            else
+            {
+                details = "Configuring GameLoop Beta v7.0";
+                state = "Simple Companion · Ready";
+            }
+
+            bool connected = _discordRpc.UpdatePresence(appId, details, state, _discordSessionStartUnix, out var status);
+            return (connected, status);
+        });
+
+        DiscordRpcStatusText.Text = msg;
+        DiscordRpcStatusText.Foreground = new SolidColorBrush(
+            ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
     }
 }
