@@ -1811,16 +1811,17 @@
                                                     <ColumnDefinition Width="310" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="3. Can you drive cars, bikes &amp; boats cleanly?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Fixes Drive steering, WASD clash, Shift boost &amp; seat switch." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
+                                                    <TextBlock Text="3. Which vehicle controls work with WASD?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
+                                                    <TextBlock Text="Makes WASD drive BOTH Joystick vehicles &amp; Up/Down Button cars." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
                                                 </StackPanel>
                                                 <ComboBox x:Name="KeymapQ3DriveInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Can you drive vehicles cleanly"
+                                                          AutomationProperties.Name="Which vehicle controls work with WASD"
                                                           Style="{StaticResource SettingsComboStyle}"
                                                           SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="No — inject Beta’s fixed Vehicles + WASD handoff" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Yes — Beta driving works great (keep Beta)" Tag="1" />
-                                                    <ComboBoxItem Content="Prefer Old GameLoop driving controls" Tag="2" />
+                                                    <ComboBoxItem Content="Neither / broken — fix BOTH Joystick &amp; Up/Down WASD" Tag="0" IsSelected="True" />
+                                                    <ComboBoxItem Content="Only Up/Down Buttons work — fix Joystick WASD" Tag="1" />
+                                                    <ComboBoxItem Content="Only Joystick works — fix Up/Down Buttons WASD" Tag="2" />
+                                                    <ComboBoxItem Content="Both Joystick &amp; Up/Down Buttons work fine" Tag="3" />
                                                 </ComboBox>
                                             </Grid>
 
@@ -1832,15 +1833,15 @@
                                                     <ColumnDefinition Width="310" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="4. Can you ride the Horse / joystick vehicles?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Calibrates WASD joystick for Horse &amp; hovercraft steering." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
+                                                    <TextBlock Text="4. Can you ride the Horse with WASD?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
+                                                    <TextBlock Text="Calibrates WASD joystick for Horse &amp; special mounts." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
                                                 </StackPanel>
                                                 <ComboBox x:Name="KeymapQ4HorseInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Can you ride the horse and joystick vehicles"
+                                                          AutomationProperties.Name="Can you ride the horse with WASD"
                                                           Style="{StaticResource SettingsComboStyle}"
                                                           SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="No — Horse won’t steer/gallop (Calibrate WASD)" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Yes — Horse works fine (keep my WASD spot)" Tag="1" />
+                                                    <ComboBoxItem Content="No — Horse won’t move/gallop (Calibrate WASD)" Tag="0" IsSelected="True" />
+                                                    <ComboBoxItem Content="Yes — Horse works fine (keep my on-foot WASD)" Tag="1" />
                                                 </ComboBox>
                                             </Grid>
 

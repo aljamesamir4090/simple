@@ -34,9 +34,10 @@ public enum KeymapMouseFeelChoice
 
 public enum KeymapDrivingChoice
 {
-    BrokenInjectBetaDrive = 0,
-    BetaDriveFineKeepBeta = 1,
-    PreferOldDrive = 2
+    BothBrokenFixBothWasd = 0,
+    OnlyButtonsWorkFixJoystickWasd = 1,
+    OnlyJoystickWorksFixButtonsWasd = 2,
+    BothWorkKeepCurrent = 3
 }
 
 public enum KeymapHorseChoice
@@ -862,7 +863,7 @@ public static class GameLoopKeymapConverter
             suggestedName = "Beta Smart Fixed";
             actions.Add("Base layout: GameLoop Beta official/current controls preserved.");
         }
-        else if (answers.BrokenChoice == KeymapBrokenChoice.BetaBrokenUsePureOld && answers.DrivingChoice == KeymapDrivingChoice.PreferOldDrive)
+        else if (answers.BrokenChoice == KeymapBrokenChoice.BetaBrokenUsePureOld && answers.DrivingChoice == KeymapDrivingChoice.BothWorkKeepCurrent)
         {
             mergeMode = KeymapMergeMode.PureOldExact;
             suggestedName = $"Old GameLoop ({oldMode!.Name})";
@@ -898,14 +899,21 @@ public static class GameLoopKeymapConverter
                 break;
         }
 
-        // Driving fix actions
-        if (answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive && hasBeta)
+        // Driving fix actions (Dual-Mode WASD: BOTH Joystick vehicles AND Up/Down Button vehicles!)
+        switch (answers.DrivingChoice)
         {
-            actions.Add("Vehicle Fix: Injects Beta’s fixed Drive block + WASD DriveMode1 handoff + Shift Nitro, Space Brake, C Seat Switch, Q/E Bike Tilt & LClick Horn.");
-        }
-        else if (answers.DrivingChoice == KeymapDrivingChoice.PreferOldDrive)
-        {
-            actions.Add("Vehicle Controls: Keeps Old GameLoop’s driving layout.");
+            case KeymapDrivingChoice.BothBrokenFixBothWasd:
+                actions.Add("Dual-Mode Vehicle WASD Fix: Enables WASD on BOTH Up/Down Buttons (Beta Drive) AND Joystick vehicles (GetOutCar/DriveSpeed/Whistle joystick handoff) + Shift Nitro, Space Brake, C Seat Switch & Q/E Bike Tilt.");
+                break;
+            case KeymapDrivingChoice.OnlyButtonsWorkFixJoystickWasd:
+                actions.Add("Joystick Vehicle WASD Fix: Keeps working Up/Down Drive buttons, and adds Vehicle-Joystick WASD targeting (0.161, 0.757 · Offset 0.082) on GetOutCar/DriveSpeed/Whistle so joystick vehicles steer with WASD (zero mouse steering).");
+                break;
+            case KeymapDrivingChoice.OnlyJoystickWorksFixButtonsWasd:
+                actions.Add("Up/Down Button Vehicle WASD Fix: Keeps working Joystick WASD, adds DriveMode1 handoff so WASD stops clashing, and injects Beta’s fixed Up/Down/Left/Right Drive block + Shift Boost & Space Brake.");
+                break;
+            case KeymapDrivingChoice.BothWorkKeepCurrent:
+                actions.Add("Vehicle Controls: Keeps your current working Joystick & Up/Down vehicle setup.");
+                break;
         }
 
         // Horse / joystick vehicle fix actions
@@ -945,7 +953,7 @@ public static class GameLoopKeymapConverter
         List<XElement> controls;
         string summaryNote;
 
-        bool useBetaVehicles = answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive && betaTemplate is not null;
+        bool useBetaVehicles = answers.DrivingChoice != KeymapDrivingChoice.BothWorkKeepCurrent && betaTemplate is not null;
 
         if (answers.BrokenChoice == KeymapBrokenChoice.RepairBetaOnly || oldMode is null)
         {
@@ -973,7 +981,7 @@ public static class GameLoopKeymapConverter
                 ? MergeHybridOldCombatPlusBetaVehicles(oldCtrls, betaCtrls, answers.AddMissingBetaUtilities, out var vCount, out var uCount)
                 : oldCtrls.Select(e => new XElement(e)).ToList();
             summaryNote = betaCtrls.Count > 0
-                ? $"Smart Hybrid ({oldCtrls.Count} Old + Beta Vehicles)"
+                ? $"Dual-WASD Hybrid ({oldCtrls.Count} Old + Beta Vehicles)"
                 : $"Old {oldMode.Name}";
         }
 
@@ -1061,29 +1069,77 @@ public static class GameLoopKeymapConverter
             }
         }
 
-        // 2. Horse & Joystick Vehicle Calibration on CrossKey (WASD)
-        if (crossKey is not null && answers.HorseChoice == KeymapHorseChoice.HorseBrokenCalibrateJoystick)
+        // 2. Dual-Mode Vehicle WASD (Joystick Vehicles + Up/Down Button Vehicles + Horse) on CrossKey (WASD)
+        if (crossKey is not null)
         {
-            // Horse & joystick-controlled vehicles spawn in PUBG's fixed lower-left joystick region (~0.161, 0.757).
-            // Aligning WASD here with slightly larger throw (Offset 0.082, ShiftOffset 0.115) steers BOTH
-            // on-foot walking/sprinting AND horses/hovercraft cleanly without mouse steering!
-            crossKey.SetAttributeValue("Point_X", "0.160938");
-            crossKey.SetAttributeValue("Point_Y", "0.756944");
-            crossKey.SetAttributeValue("Offset", "0.082000");
-            crossKey.SetAttributeValue("MoveRange", "78.720000");
-            crossKey.SetAttributeValue("ShiftOffset", "0.115000");
+            bool fixJoystickVehicles = answers.DrivingChoice is KeymapDrivingChoice.BothBrokenFixBothWasd
+                                                             or KeymapDrivingChoice.OnlyButtonsWorkFixJoystickWasd;
+            bool fixButtonHandoff = answers.DrivingChoice is KeymapDrivingChoice.BothBrokenFixBothWasd
+                                                          or KeymapDrivingChoice.OnlyButtonsWorkFixJoystickWasd
+                                                          or KeymapDrivingChoice.OnlyJoystickWorksFixButtonsWasd;
+            bool fixHorse = answers.HorseChoice == KeymapHorseChoice.HorseBrokenCalibrateJoystick;
 
-            if (answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive)
+            var footX = (string?)crossKey.Attribute("Point_X") ?? "0.160938";
+            var footY = (string?)crossKey.Attribute("Point_Y") ?? "0.756944";
+
+            if (fixHorse || fixJoystickVehicles)
             {
-                bool hasDriveDisable = crossKey.Elements("SwitchOperation")
-                    .Any(s => ((string?)s.Attribute("DisableSwitch") ?? "").Contains("DriveMode1", StringComparison.OrdinalIgnoreCase));
-                if (!hasDriveDisable)
+                // Wider joystick throw ensures full forward/reverse/turn lock on BOTH Horses & Joystick vehicles
+                crossKey.SetAttributeValue("Offset", "0.082000");
+                crossKey.SetAttributeValue("MoveRange", "78.720000");
+                crossKey.SetAttributeValue("ShiftOffset", "0.115000");
+            }
+
+            if (fixHorse)
+            {
+                // Horse uses PUBG's fixed lower-left joystick zone (0.160938, 0.756944) without a GetOutCar icon
+                crossKey.SetAttributeValue("Point_X", "0.160938");
+                crossKey.SetAttributeValue("Point_Y", "0.756944");
+                footX = "0.160938";
+                footY = "0.756944";
+            }
+
+            if (fixJoystickVehicles || fixButtonHandoff)
+            {
+                // Rebuild CrossKey SwitchOperations cleanly so WASD automatically adapts to EVERY mode:
+                //   - In Up/Down Button vehicles (DriveMode1 ON): CrossKey turns OFF so Type="Drive" drives W/S/A/D cleanly.
+                //   - In Joystick vehicles (DriveMode1 OFF, GetOutCar/DriveSpeed/Whistle ON): CrossKey snaps to vehicle joystick (0.161, 0.757).
+                //   - On Foot & Horse (DriveMode1 OFF, SetUp ON): CrossKey runs at foot/horse coordinates!
+                crossKey.Elements("SwitchOperation").Remove();
+
+                if (fixJoystickVehicles)
                 {
                     crossKey.Add(new XElement("SwitchOperation",
-                        new XAttribute("Description", "移动"),
-                        new XAttribute("EnableSwitch", "SetUp"),
-                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+                        new XAttribute("Description", "Joystick Vehicle (Exit Icon)"),
+                        new XAttribute("EnableSwitch", "GetOutCar"),
+                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
+                        new XAttribute("Point_X", "0.160938"),
+                        new XAttribute("Point_Y", "0.756944"),
+                        new XAttribute("HideTips", "1")));
+
+                    crossKey.Add(new XElement("SwitchOperation",
+                        new XAttribute("Description", "Joystick Vehicle (Boost Icon)"),
+                        new XAttribute("EnableSwitch", "DriveSpeed"),
+                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
+                        new XAttribute("Point_X", "0.160938"),
+                        new XAttribute("Point_Y", "0.756944"),
+                        new XAttribute("HideTips", "1")));
+
+                    crossKey.Add(new XElement("SwitchOperation",
+                        new XAttribute("Description", "Joystick Vehicle (Horn Icon)"),
+                        new XAttribute("EnableSwitch", "Whistle"),
+                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
+                        new XAttribute("Point_X", "0.160938"),
+                        new XAttribute("Point_Y", "0.756944"),
+                        new XAttribute("HideTips", "1")));
                 }
+
+                crossKey.Add(new XElement("SwitchOperation",
+                    new XAttribute("Description", "移动"),
+                    new XAttribute("EnableSwitch", "SetUp"),
+                    new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press"),
+                    new XAttribute("Point_X", footX),
+                    new XAttribute("Point_Y", footY)));
             }
         }
     }
