@@ -194,6 +194,11 @@ internal static class LucideIcons
                 yield return Dot(12, 18, .75);
                 break;
 
+            case "keyboard":
+                yield return Stroke("M4,4 H20 A2,2 0 0 1 22,6 V18 A2,2 0 0 1 20,20 H4 A2,2 0 0 1 2,18 V6 A2,2 0 0 1 4,4 Z");
+                yield return Stroke("M6,8 H6.01 M10,8 H10.01 M14,8 H14.01 M18,8 H18.01 M8,12 H8.01 M12,12 H12.01 M16,12 H16.01 M7,16 H17");
+                break;
+
             default:
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M12,16 V12 M12,8 H12.01");

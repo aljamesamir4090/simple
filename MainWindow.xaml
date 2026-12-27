@@ -1730,6 +1730,129 @@
                                     </Border>
                                 </StackPanel>
 
+                                <!-- KEYMAPPING CONVERTER (OLD GAMELOOP TVM_100.XML -> BETA CONFIGS.DB) -->
+                                <StackPanel x:Name="KeymappingSettingsPanel" Visibility="Collapsed">
+                                    <!-- Top Backup & Restore Vault -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,15">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="KeymapBackupButton" Content="Backup Beta"
+                                                            Click="KeymapBackupButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}"
+                                                            Margin="0,0,8,0" />
+                                                    <Button x:Name="KeymapRestoreButton" Content="Restore Original"
+                                                            Click="KeymapRestoreButton_Click"
+                                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Beta Keymap Backup Vault" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="100% Offline · Safe" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="KeymapBackupSummaryText" Margin="0,3,12,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Automatically saves your original GameLoop Beta keymaps before first import (Configs.db only — never touches PUBG files)." />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="OLD GAMELOOP SOURCE (ANDROIDTBOX / TVM_100.XML)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <Button x:Name="KeymapBrowseOldXmlButton" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                                        Content="Browse XML…"
+                                                        Click="KeymapBrowseOldXmlButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <Button x:Name="KeymapRescanButton" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                                        Content="Rescan"
+                                                        Click="KeymapRescanButton_Click"
+                                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Old GameLoop keymap file" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock x:Name="KeymapOldXmlPathText" Margin="0,3,0,0" FontSize="11.5" FontFamily="Consolas" Foreground="#8A94A3" TextTrimming="CharacterEllipsis"
+                                                               Text="Scanning %APPDATA%\AndroidTbox\TVM_100.xml…" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <Border Height="1" Background="#252A33" Margin="0,0,0,12" />
+
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="290" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Old GameLoop PUBG profile" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Pick the exact mode (Smart 1080P, Smart 720P, Smart 2K, Normal 720P) to convert with all coordinates, sensitivity &amp; smart switches."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <ComboBox x:Name="KeymapOldModeInput" Grid.Column="2" Width="290"
+                                                          AutomationProperties.Name="Old GameLoop keymap mode"
+                                                          Style="{StaticResource SettingsComboStyle}"
+                                                          SelectionChanged="KeymapOldModeInput_SelectionChanged" />
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="290" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Preset name inside GameLoop Beta" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Added as a separate selectable preset inside GameLoop Beta’s Keymapping dropdown — does not erase official(1080P)."
+                                                               Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <TextBox x:Name="KeymapPresetNameInput" Grid.Column="2" Width="290" Height="36"
+                                                         Style="{StaticResource SettingsInputStyle}"
+                                                         Text="Old GameLoop (Smart 1080P)" />
+                                            </Grid>
+
+                                            <DockPanel Margin="0,0,0,14">
+                                                <CheckBox x:Name="KeymapActivateImmediatelyToggle" DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                          IsChecked="True"
+                                                          AutomationProperties.Name="Activate converted keymap immediately"
+                                                          Style="{StaticResource SettingsToggleStyle}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Set as active keymap on next launch" FontSize="13" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                    <TextBlock Text="Automatically selects your converted Old GameLoop preset in GameLoop Beta when you launch PUBG MOBILE."
+                                                               Margin="0,2,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <DockPanel>
+                                                <Button x:Name="KeymapImportButton" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                        Content="Convert &amp; Add to Beta"
+                                                        Click="KeymapImportButton_Click"
+                                                        Style="{StaticResource SettingsActionButtonStyle}" />
+                                                <TextBlock x:Name="KeymapActionStatusText" VerticalAlignment="Center"
+                                                           FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Close GameLoop Beta before importing so Configs.db writes cleanly." />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="GAMELOOP BETA INSTALLED KEYMAP PRESETS (CONFIGS.DB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
+
+                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Current PUBG MOBILE presets detected in GameLoop Beta v7.0" FontSize="13" FontWeight="SemiBold" Foreground="#DCE1E8" Margin="0,0,0,8" />
+                                            <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="14,11">
+                                                <TextBlock x:Name="KeymapBetaPresetsText"
+                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
+                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
+                                                           Text="Open this tab to scan GameLoop Beta keymaps..." />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
                                 <!-- DEVICE / VM IDENTITY (READ-ONLY — BETA v7.0 HARDCODES ONE GAMELOOP) -->
                                 <StackPanel x:Name="DeviceSettingsPanel" Visibility="Collapsed">
                                     <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,16">

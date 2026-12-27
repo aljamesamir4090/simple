@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     private PerformanceOverlayWindow? _performanceOverlay;
     private readonly FrameGenerationEngine _frameGenerationEngine = new();
     private CleanerScanSummary? _lastStorageScan;
+    private string? _selectedOldKeymapPath;
+    private List<OldKeymapModeInfo> _loadedOldKeymapModes = [];
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
     private bool _benchmarkRunning;
@@ -58,6 +60,7 @@ public partial class MainWindow : Window
         ("EMULATOR", "Graphics", "palette"),
         ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
+        ("EMULATOR", "Keymapping", "keyboard"),
         ("EMULATOR", "Device", "smartphone"),
         ("EMULATOR", "Engine", "cpu"),
         ("EMULATOR", "Frame Generation", "layers"),
@@ -2259,6 +2262,7 @@ public partial class MainWindow : Window
         GraphicsSettingsPanel.Visibility = section == "Graphics" ? Visibility.Visible : Visibility.Collapsed;
         PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
+        KeymappingSettingsPanel.Visibility = section == "Keymapping" ? Visibility.Visible : Visibility.Collapsed;
         DeviceSettingsPanel.Visibility = section == "Device" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
         FrameGenerationSettingsPanel.Visibility = section == "Frame Generation" ? Visibility.Visible : Visibility.Collapsed;
@@ -2281,6 +2285,7 @@ public partial class MainWindow : Window
             "Graphics" => "PUBG MOBILE graphics quality, Android 13 Game Mode, and automatic ADB verification (no hidden settings needed).",
             "Picture" => "GPU priority & Windows Graphics boost for Beta v7.0.19.12, plus driver-only picture options.",
             "Window" => "GameLoop window dimensions, screen density (DPI), and fullscreen behavior.",
+            "Keymapping" => "Convert Old GameLoop (TVM_100.xml) keymappings 1:1 into GameLoop Beta v7.0 presets (Configs.db).",
             "Device" => "Live Android 13 VM identity & hardware check (read-only on GameLoop Beta v7.0).",
             "Engine" => "GfxStream renderer (Vulkan / OpenGL), VM cores & RAM (androws_vdi.abox), and launch recovery.",
             "Frame Generation" => "Native AndrowsFG whitelist status + Simple’s universal DirectX 11 motion interpolation layer.",
@@ -2291,6 +2296,7 @@ public partial class MainWindow : Window
             _ => $"{section} options for Simple."
         };
         if (section == "Storage") RefreshStorageScanAsync();
+        if (section == "Keymapping") RefreshKeymapStatus();
         if (section is "Graphics" or "Device") RefreshLocalVerificationOnly();
 
         SettingsContentScrollViewer?.ScrollToVerticalOffset(0);
@@ -3030,5 +3036,144 @@ public partial class MainWindow : Window
         }
 
         return false;
+    }
+
+    // ── OLD GAMELOOP -> GAMELOOP BETA KEYMAPPING CONVERTER ────────────────────────────────────
+
+    private void RefreshKeymapStatus()
+    {
+        var summary = GameLoopKeymapConverter.Inspect(_selectedOldKeymapPath);
+
+        KeymapOldXmlPathText.Text = summary.OldXmlFound
+            ? summary.OldXmlPath
+            : $"Not found at {summary.OldXmlPath}";
+        KeymapOldXmlPathText.Foreground = new SolidColorBrush(
+            summary.OldXmlFound ? Color.FromRgb(148, 210, 170) : Color.FromRgb(245, 158, 11));
+
+        _loadedOldKeymapModes = summary.OldModes.ToList();
+        KeymapOldModeInput.Items.Clear();
+        int preferredIndex = 0;
+        for (int i = 0; i < _loadedOldKeymapModes.Count; i++)
+        {
+            var m = _loadedOldKeymapModes[i];
+            KeymapOldModeInput.Items.Add(new ComboBoxItem { Content = m.DisplayLabel, Tag = m });
+            if (m.IsLastUsed) preferredIndex = i;
+        }
+
+        if (_loadedOldKeymapModes.Count > 0)
+        {
+            KeymapOldModeInput.SelectedIndex = preferredIndex;
+            KeymapImportButton.IsEnabled = summary.BetaDbFound;
+        }
+        else
+        {
+            KeymapImportButton.IsEnabled = false;
+        }
+
+        KeymapRestoreButton.IsEnabled = summary.HasOriginalBackup;
+        KeymapBackupSummaryText.Text = summary.HasOriginalBackup
+            ? "Original Beta keymap snapshot is safely stored in %LocalAppData%\\Simple\\KeymapBackups\\ — 1-click Restore ready."
+            : "Automatically saves your original GameLoop Beta keymaps before first import (Configs.db only — never touches PUBG files).";
+
+        if (!summary.BetaDbFound)
+        {
+            KeymapBetaPresetsText.Text = "GameLoop Beta Configs.db not found. Open GameLoop Beta once first.";
+        }
+        else if (summary.BetaPresets.Count == 0)
+        {
+            KeymapBetaPresetsText.Text = $"Account: {summary.BetaAccount} · Mode {summary.BetaModeId}\nNo custom presets yet (using built-in default).";
+        }
+        else
+        {
+            var lines = new List<string> { $"Account: {summary.BetaAccount}  ·  Mode ID: {summary.BetaModeId}" };
+            foreach (var p in summary.BetaPresets)
+            {
+                var activeTag = p.IsActive ? "  [ACTIVE]" : "";
+                lines.Add($"  • {p.Name}  ({p.ControlCount} controls · ID {p.SolutionId}){activeTag}");
+            }
+            KeymapBetaPresetsText.Text = string.Join("\n", lines);
+        }
+
+        KeymapActionStatusText.Text = summary.StatusMessage;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+    }
+
+    private void KeymapRescanButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshKeymapStatus();
+    }
+
+    private void KeymapBrowseOldXmlButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select Old GameLoop Keymapping XML (TVM_100.xml)",
+            Filter = "GameLoop Keymap XML (*.xml)|*.xml|All files (*.*)|*.*",
+            CheckFileExists = true
+        };
+        var defaultDir = Path.GetDirectoryName(GameLoopKeymapConverter.DefaultOldKeymapPath);
+        if (!string.IsNullOrEmpty(defaultDir) && Directory.Exists(defaultDir))
+            dlg.InitialDirectory = defaultDir;
+
+        if (dlg.ShowDialog() == true)
+        {
+            _selectedOldKeymapPath = dlg.FileName;
+            RefreshKeymapStatus();
+        }
+    }
+
+    private void KeymapOldModeInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (KeymapOldModeInput.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo mode } &&
+            KeymapPresetNameInput is not null)
+        {
+            KeymapPresetNameInput.Text = $"Old GameLoop ({mode.Name})";
+        }
+    }
+
+    private async void KeymapImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (KeymapOldModeInput.SelectedItem is not ComboBoxItem { Tag: OldKeymapModeInfo mode })
+        {
+            KeymapActionStatusText.Text = "Select an Old GameLoop PUBG mode first.";
+            KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+            return;
+        }
+
+        var presetName = KeymapPresetNameInput.Text;
+        var activateNow = KeymapActivateImmediatelyToggle.IsChecked == true;
+        KeymapImportButton.IsEnabled = false;
+        KeymapActionStatusText.Text = $"Converting {mode.Name} and writing into GameLoop Beta Configs.db…";
+        KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+
+        var result = await Task.Run(() => GameLoopKeymapConverter.ImportOldModeToBeta(mode, presetName, activateNow));
+
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+        if (result.Success) ShowToast(result.Message);
+    }
+
+    private async void KeymapBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        KeymapBackupButton.IsEnabled = false;
+        var result = await Task.Run(GameLoopKeymapConverter.CreateManualBackup);
+        KeymapBackupButton.IsEnabled = true;
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+    }
+
+    private async void KeymapRestoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        KeymapRestoreButton.IsEnabled = false;
+        var result = await Task.Run(GameLoopKeymapConverter.RestoreOriginalBackup);
+        RefreshKeymapStatus();
+        KeymapActionStatusText.Text = result.Message;
+        KeymapActionStatusText.Foreground = new SolidColorBrush(
+            result.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+        if (result.Success) ShowToast(result.Message);
     }
 }
