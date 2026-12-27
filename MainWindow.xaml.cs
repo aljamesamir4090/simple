@@ -2312,6 +2312,7 @@ public partial class MainWindow : Window
         };
         if (section == "Storage") RefreshStorageScanAsync();
         if (section == "Keymapping") RefreshKeymapStatus();
+        if (section == "Engine") RefreshRendererHealthStatus();
         if (section is "Graphics" or "Device") RefreshLocalVerificationOnly();
 
         SettingsContentScrollViewer?.ScrollToVerticalOffset(0);
@@ -3189,6 +3190,41 @@ public partial class MainWindow : Window
     {
         if (KeymapAdvancedPanel is not null)
             KeymapAdvancedPanel.Visibility = KeymapAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshRendererHealthStatus()
+    {
+        if (RendererHealthBadgeText is null || RendererHealthDetailsText is null) return;
+        var health = GameLoopSettingsBridge.CheckRendererHealth();
+        RendererHealthBadgeText.Text = health.BadgeText;
+        RendererHealthBadgeText.Foreground = new SolidColorBrush(
+            health.IsHealthy ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RendererHealthBadge.Background = new SolidColorBrush(
+            health.IsHealthy ? Color.FromArgb(40, 34, 197, 94) : Color.FromArgb(48, 245, 158, 11));
+        RendererHealthBadge.BorderBrush = new SolidColorBrush(
+            health.IsHealthy ? Color.FromArgb(140, 34, 197, 94) : Color.FromArgb(170, 245, 158, 11));
+        RendererHealthDetailsText.Text = health.DetailsText;
+        RendererHealthDetailsText.Foreground = new SolidColorBrush(
+            health.IsHealthy ? Color.FromRgb(138, 148, 163) : Color.FromRgb(251, 191, 36));
+        if (RepairGfxStreamButton is not null)
+            RepairGfxStreamButton.Content = health.IsHealthy ? "Re-verify Vulkan" : "Restore GfxStream / Vulkan";
+    }
+
+    private void RepairGfxStreamButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out var running))
+        {
+            RendererHealthDetailsText.Text = $"Close GameLoop completely first ({running}) — then click Restore GfxStream / Vulkan so GameLoop doesn’t overwrite the registry on exit.";
+            RendererHealthDetailsText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            return;
+        }
+
+        bool ok = GameLoopSettingsBridge.RepairGfxStreamVulkanRegistry(out var msg);
+        RefreshRendererHealthStatus();
+        RendererHealthDetailsText.Text = msg;
+        RendererHealthDetailsText.Foreground = new SolidColorBrush(
+            ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(248, 113, 113));
+        if (ok) ShowToast(msg);
     }
 
     private void KeymapLiveOverlayButton_Click(object sender, RoutedEventArgs e)

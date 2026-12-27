@@ -1,5 +1,6 @@
 // Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using Microsoft.Data.Sqlite;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -30,6 +31,15 @@ internal sealed record NativeFrameGenCheckResult(
     string VendorIdHex,
     string DeviceIdHex,
     string Summary);
+
+internal sealed record RendererHealthStatus(
+    bool IsHealthy,
+    bool VulkanSupportedReg,
+    bool IsGfxStreamReg,
+    bool HasPoisonedGdiGeneric,
+    string GpuSummary,
+    string BadgeText,
+    string DetailsText);
 
 internal static class GameLoopSettingsBridge
 {
@@ -212,6 +222,14 @@ internal static class GameLoopSettingsBridge
                 gameHost["vulkan_perfer"] = engineMode == "Vulkan";
             else if (engineMode != "GameLoop default")
                 throw new ArgumentOutOfRangeException(nameof(engineMode), "This renderer is not available in the current GameLoop Beta build.");
+
+            // If user picked Auto or Vulkan, also repair any poisoned Vulkan/GfxStream fallback flags in Registry
+            if (engineMode != "OpenGL")
+            {
+                var health = CheckRendererHealth();
+                if (!health.IsHealthy)
+                    RepairGfxStreamVulkanRegistry(out _);
+            }
 
             WriteJson(connection, transaction, GameUserKey, game);
             WriteJson(connection, transaction, GameHostKey, gameHost);
@@ -476,6 +494,163 @@ internal static class GameLoopSettingsBridge
             return new NativeFrameGenCheckResult(true, true, false, gpuInfo.GpuName, vendorHex, deviceHex,
                 $"AndrowsFG.exe found, could not parse fg_gpu_whitelist.json.");
         }
+    }
+
+    public static RendererHealthStatus CheckRendererHealth()
+    {
+        bool vulkanSupportOk = true;
+        bool isGfxStreamOk = true;
+        bool poisonedGdi = false;
+        string gpuSummary = "Unknown GPU";
+
+        try
+        {
+            using var hkcuEnv = Registry.CurrentUser.OpenSubKey(@"Software\Tencent\GameLoop\Env");
+            if (hkcuEnv is not null)
+            {
+                if (hkcuEnv.GetValue("vulkan_support") is object vkObj)
+                    vulkanSupportOk = Convert.ToInt64(vkObj) != 0;
+
+                if (hkcuEnv.GetValue("vulkan_info") is string vkInfo && !string.IsNullOrWhiteSpace(vkInfo))
+                {
+                    try
+                    {
+                        var node = JsonNode.Parse(vkInfo);
+                        var name = node?["name"]?.GetValue<string>();
+                        var ver = node?["driverVersion"]?.GetValue<string>();
+                        if (!string.IsNullOrWhiteSpace(name))
+                            gpuSummary = string.IsNullOrWhiteSpace(ver) ? name : $"{name} (driver {ver})";
+                    }
+                    catch { }
+                }
+            }
+
+            using var hkcuGfx = Registry.CurrentUser.OpenSubKey(@"Software\Tencent\GameLoop\Env\GraphicInfo\GameLoopAssistant.exe");
+            if (hkcuGfx?.GetValue("OpenglRenderer") is string rdr &&
+                rdr.Contains("GDI Generic", StringComparison.OrdinalIgnoreCase))
+            {
+                poisonedGdi = true;
+            }
+        }
+        catch { }
+
+        try
+        {
+            using var hklmGl = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Tencent\GameLoop");
+            if (hklmGl?.GetValue("IsGfxStream") is object gfxObj)
+            {
+                var s = gfxObj.ToString()?.Trim();
+                isGfxStreamOk = !string.Equals(s, "0", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(s, "false", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch { }
+
+        bool healthy = vulkanSupportOk && isGfxStreamOk && !poisonedGdi;
+        if (healthy)
+        {
+            return new RendererHealthStatus(
+                true,
+                vulkanSupportOk,
+                isGfxStreamOk,
+                poisonedGdi,
+                gpuSummary,
+                "GfxStream Vulkan Active",
+                $"Healthy ({gpuSummary}) — vulkan_support=1 · IsGfxStream=1 · Full sRGB, HDR water reflections & HD/HDR character shaders enabled.");
+        }
+
+        var issues = new List<string>();
+        if (!vulkanSupportOk) issues.Add("vulkan_support=0 (forced Legacy Host OpenGL)");
+        if (!isGfxStreamOk) issues.Add("IsGfxStream=0 (GfxStream Vulkan disabled)");
+        if (poisonedGdi) issues.Add("Cached 'GDI Generic 1.1.0' GPU probe");
+
+        return new RendererHealthStatus(
+            false,
+            vulkanSupportOk,
+            isGfxStreamOk,
+            poisonedGdi,
+            gpuSummary,
+            "Stuck on Legacy OpenGL!",
+            $"Detected: {string.Join(" · ", issues)}. Legacy OpenGL disables sRGB and causes HD/HDR invisible character bodies, blocky cyan HDR water, and matte flat water on AMD GPUs. Close GameLoop and click Restore GfxStream / Vulkan.");
+    }
+
+    public static bool RepairGfxStreamVulkanRegistry(out string message)
+    {
+        var fixedItems = new List<string>();
+        var errors = new List<string>();
+
+        try
+        {
+            using var hkcuEnv = Registry.CurrentUser.CreateSubKey(@"Software\Tencent\GameLoop\Env", writable: true);
+            hkcuEnv.SetValue("vulkan_support", 1L, RegistryValueKind.QWord);
+            fixedItems.Add("HKCU vulkan_support=1");
+        }
+        catch (Exception ex) { errors.Add($"HKCU vulkan_support: {ex.Message}"); }
+
+        try
+        {
+            using var hkcuDur = Registry.CurrentUser.CreateSubKey(@"Software\Tencent\GameLoop\Duration", writable: true);
+            hkcuDur.SetValue("UpdateVulkanSupport", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), RegistryValueKind.QWord);
+        }
+        catch { }
+
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\Tencent\GameLoop\Env\GraphicInfo\GameLoopAssistant.exe", throwOnMissingSubKey: false);
+            fixedItems.Add("cleared GDI Generic cache");
+        }
+        catch { }
+
+        try
+        {
+            using var hklmGl = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Tencent\GameLoop", writable: true);
+            if (hklmGl is not null)
+            {
+                hklmGl.SetValue("IsGfxStream", "1", RegistryValueKind.String);
+                fixedItems.Add("HKLM IsGfxStream=1");
+            }
+        }
+        catch (Exception ex) { errors.Add($"HKLM IsGfxStream (needs Admin): {ex.Message}"); }
+
+        try
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\Tencent\GameLoop\Env\GraphicInfo\GameLoopAssistant.exe", throwOnMissingSubKey: false);
+        }
+        catch { }
+
+        // Also update androws.com.tencent.ig.host_config vulkan_perfer = true if GameLoop is closed
+        if (!IsGameLoopRunning(out _))
+        {
+            try
+            {
+                var dbPath = FindDatabasePath();
+                if (dbPath is not null)
+                {
+                    using var conn = Open(dbPath, SqliteOpenMode.ReadWrite);
+                    using var tx = conn.BeginTransaction();
+                    var gameHost = ReadJson(conn, GameHostKey, tx);
+                    if (gameHost is not null)
+                    {
+                        gameHost["vulkan_perfer"] = true;
+                        WriteJson(conn, tx, GameHostKey, gameHost);
+                        tx.Commit();
+                        fixedItems.Add("Configs.db vulkan_perfer=true");
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (fixedItems.Count > 0 && errors.Count == 0)
+        {
+            message = $"Restored GfxStream Vulkan ({string.Join(", ", fixedItems)})! Restart GameLoop Beta to fix HD/HDR character & glassy water shaders.";
+            return true;
+        }
+
+        message = fixedItems.Count > 0
+            ? $"Partially repaired ({string.Join(", ", fixedItems)}), warnings: {string.Join("; ", errors)}"
+            : $"Repair failed: {string.Join("; ", errors)}";
+        return fixedItems.Count > 0;
     }
 
     private static void PruneBackups()

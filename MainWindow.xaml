@@ -2077,6 +2077,26 @@
 
                                 <!-- ENGINE SETTINGS -->
                                 <StackPanel x:Name="EngineSettingsPanel" Visibility="Collapsed">
+                                    <!-- GfxStream / Vulkan Fallback Health Guard -->
+                                    <Border x:Name="RendererHealthCard" Style="{StaticResource SettingsCardStyle}" Background="#13161D" BorderBrush="#263143" Padding="18,15">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <Button x:Name="RepairGfxStreamButton" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                                        Content="Restore GfxStream / Vulkan"
+                                                        Click="RepairGfxStreamButton_Click"
+                                                        Style="{StaticResource SettingsActionButtonStyle}" />
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="GfxStream / Vulkan Renderer Health" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border x:Name="RendererHealthBadge" Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock x:Name="RendererHealthBadgeText" FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Checking…" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock x:Name="RendererHealthDetailsText" FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                       Text="Checking GameLoop Beta’s Vulkan &amp; GfxStream registry state…" />
+                                        </StackPanel>
+                                    </Border>
+
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
                                             <ComboBox x:Name="EngineModeInput" Width="192"
