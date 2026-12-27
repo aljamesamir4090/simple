@@ -76,14 +76,12 @@ public partial class MainWindow : Window
     private static readonly Dictionary<string, string[]> SectionSearchKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Game"] = ["resolution", "720p", "1080p", "2k", "4k", "clarity", "render detail", "fps", "frame rate", "120", "90", "60"],
-        ["Graphics"] = ["active.sav", "combat", "lobby", "hdr", "uhdr", "ultra hdr", "smooth", "balanced", "colorful", "realistic", "adaptive", "usercustom", "reflection", "lighting", "shadow", "bloom", "water", "adb", "game mode", "backup", "restore"],
-        ["Picture"] = ["gpu", "priority", "high performance", "amd", "nvidia", "sharpening", "anti-aliasing", "vsync", "scaling"],
+        ["Graphics"] = ["active.sav", "combat", "lobby", "hdr", "uhdr", "ultra hdr", "smooth", "balanced", "colorful", "realistic", "adaptive", "usercustom", "reflection", "lighting", "shadow", "bloom", "water", "backup", "restore"],
         ["Window"] = ["width", "height", "dpi", "density", "fullscreen", "aspect ratio", "topbar", "toolbar"],
         ["Audio"] = ["sound", "speaker", "headset", "headphone", "mic", "microphone", "input", "output", "fxsound", "volume", "mute", "crack", "crackle", "audiodg", "wasapi"],
         ["Keymapping"] = ["keymap", "tvm", "old gameloop", "hybrid", "mouse", "heavy", "lock", "ctrl", "drive", "vehicle", "car", "bike", "horse", "joystick", "wasd", "hidden", "live keys", "f8", "drag", "library", "export", "import"],
-        ["Device"] = ["model", "samsung", "rog", "one gameloop", "system.vhd", "getprop", "android 13", "identity"],
-        ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "glitch", "character", "water", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "rx 580", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
-        ["Frame Generation"] = ["fg", "frame gen", "interpolation", "multiplier", "2x", "3x", "4x", "cas", "fsr", "motion blur", "dx11", "androwsfg"],
+        ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "gpu", "priority", "high performance", "amd", "nvidia", "intel", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
+        ["Frame Generation"] = ["fg", "frame gen", "interpolation", "multiplier", "2x", "3x", "4x", "cas", "fsr", "dx11"],
         ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner", "benchmark"],
         ["Streaming"] = ["obs", "discord", "rich presence", "rpc", "status", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
         ["Storage"] = ["backup", "restore", "recovery", "configs.db", "cleaner", "cache", "logs", "temp", "cef"],
@@ -94,11 +92,9 @@ public partial class MainWindow : Window
     {
         ("EMULATOR", "Game", "gamepad-2"),
         ("EMULATOR", "Graphics", "palette"),
-        ("EMULATOR", "Picture", "sliders"),
         ("EMULATOR", "Window", "monitor"),
         ("EMULATOR", "Audio", "volume-2"),
         ("EMULATOR", "Keymapping", "keyboard"),
-        ("EMULATOR", "Device", "smartphone"),
         ("EMULATOR", "Engine", "cpu"),
         ("EMULATOR", "Frame Generation", "layers"),
         ("APP", "Overlay", "activity"),
@@ -2557,11 +2553,9 @@ public partial class MainWindow : Window
             _savedSettings.OverlayPosition = "Top right";
 
         EngineModeInput.Items.Clear();
-        AddEngineMode("GameLoop default", "Keep GameLoop Beta v7.0.19.12 automatic renderer without overriding it.");
-        AddEngineMode("Vulkan", "Vulkan Mode (GfxStream) — supported in GameLoop Beta v7.0.19.12.");
-        AddEngineMode("OpenGL", "OpenGL backend — supported in GameLoop Beta v7.0.19.12.");
-        AddEngineMode("DirectX", "Not available in GameLoop Beta v7.0.19.12 (GfxStream build).", enabled: false);
-        AddEngineMode("DirectX Lite", "Not available in GameLoop Beta v7.0.19.12 (GfxStream build).", enabled: false);
+        AddEngineMode("GameLoop default", "Automatic renderer selected by GameLoop.");
+        AddEngineMode("Vulkan", "Vulkan renderer (recommended for most modern GPUs).");
+        AddEngineMode("OpenGL", "OpenGL fallback renderer.");
         DpiInput.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(Dpi_TextChanged), true);
 
         WindowWidthInput.Text = _savedSettings.WindowWidth;
@@ -2810,28 +2804,24 @@ public partial class MainWindow : Window
 
         SettingsSectionTitle.Text = section switch
         {
-            "Storage" => "Storage & Recovery",
-            "Picture" => "Picture & GPU",
+            "Storage" => "Storage & Backups",
             "Graphics" => "PUBG Graphics",
-            "Device" => "Device Model",
             _ => section
         };
         SettingsSectionDescription.Text = section switch
         {
-            "Game" => "PUBG MOBILE resolution (Auto / 720p–4K), render detail, and FPS cap in Beta v7.0.19.12.",
-            "Graphics" => "Offline Active.sav Combat/Lobby Graphics & FPS (zero ADB), plus optional UE4 Effects & Android 13 verify.",
-            "Picture" => "GPU priority & Windows Graphics boost for Beta v7.0.19.12, plus driver-only picture options.",
-            "Window" => "GameLoop window dimensions, screen density (DPI), and fullscreen behavior.",
-            "Audio" => "Live per-app Output (speakers/FxSound) & Input (mic) switcher for GameLoop with Zero-Crack crossfade.",
-            "Keymapping" => "Smart Keymap Troubleshooter (Mouse, Cars, Horse), Hybrid Merge Library & Live Keys Overlay (F8).",
-            "Device" => "Live Android 13 VM identity & hardware check (read-only on GameLoop Beta v7.0).",
-            "Engine" => "GfxStream Vulkan Health Repair, GPU Black-Screen Crash Guard, VM Cores/RAM & launch stability.",
-            "Frame Generation" => "Native AndrowsFG whitelist status + Simple’s universal DirectX 11 motion interpolation layer.",
-            "Overlay" => "Live FPS, CPU and RAM telemetry shown exclusively over the active GameLoop / PUBG window.",
-            "Streaming" => "Stream or record fullscreen GameLoop cleanly with OBS or Discord.",
-            "Storage" => "Manage Configs.db recovery backups and safely clean GameLoop Beta cache & log files.",
-            "About" => "Installed GameLoop Beta v7.0.19.12 details, database bridge status, and backup shortcuts.",
-            _ => $"{section} options for Simple."
+            "Game" => "Resolution, render quality, and FPS limit.",
+            "Graphics" => "In-game combat & lobby graphics, FPS, and visual effects.",
+            "Window" => "Window size, DPI scaling, and fullscreen options.",
+            "Audio" => "Live speaker, microphone, and volume control for GameLoop.",
+            "Keymapping" => "Live on-screen keys (Alt+F8) and hybrid keymap repair.",
+            "Engine" => "Renderer, GPU/CPU priority, VM allocation, and crash protection.",
+            "Frame Generation" => "Smooths gameplay by generating extra frames on DirectX 11 GPUs.",
+            "Overlay" => "Live FPS, CPU, and RAM display over GameLoop.",
+            "Streaming" => "Discord status, OBS/Discord screen capture, and recording fixes.",
+            "Storage" => "Manage backups and clean GameLoop cache & temporary files.",
+            "About" => "App version and GameLoop status.",
+            _ => $"{section} options."
         };
         if (section == "Storage") RefreshStorageScanAsync();
         if (section == "Audio") _ = RefreshAudioSectionAsync(applyRoutingIfRunning: false);
