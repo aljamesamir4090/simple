@@ -6,7 +6,7 @@
         Title="Simple"
         Icon="Assets/SimpleLogo.png"
         Width="1280"
-        Height="720"
+        Height="900"
         MinWidth="820"
         MinHeight="520"
         WindowStartupLocation="CenterScreen"
