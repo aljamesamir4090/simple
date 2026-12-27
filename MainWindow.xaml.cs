@@ -4968,7 +4968,7 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
                 }
 
                 details = liveFps is int f ? $"Playing PUBG MOBILE · {f} FPS" : "Playing PUBG MOBILE";
-                state = $"{graphicsLabel} · {fpsCap} FPS · GfxStream Vulkan";
+                state = $"{graphicsLabel} · {fpsCap} FPS";
                 largeKey = "simple_logo";
                 largeText = isBeta ? "Simple beta" : "Simple";
                 smallKey = "pubg_logo";
@@ -4976,10 +4976,10 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
             }
             else
             {
-                details = "Configuring GameLoop Beta v7.0";
-                state = isBeta ? "Simple Beta · Ready" : "Simple Companion · Ready";
+                details = "Ready to play";
+                state = isBeta ? "Simple beta" : "Simple";
                 largeKey = "simple_logo";
-                largeText = isBeta ? "Simple Beta" : "Simple for GameLoop Beta";
+                largeText = isBeta ? "Simple beta" : "Simple";
             }
 
             bool connected = _discordRpc.UpdatePresence(
