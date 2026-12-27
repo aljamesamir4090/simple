@@ -34,6 +34,8 @@ public partial class MainWindow : Window
     private CleanerScanSummary? _lastStorageScan;
     private string? _selectedOldKeymapPath;
     private List<OldKeymapModeInfo> _loadedOldKeymapModes = [];
+    private KeymapStatusSummary? _lastKeymapSummary;
+    private bool _refreshingKeymapUi;
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
     private bool _benchmarkRunning;
@@ -3038,103 +3040,142 @@ public partial class MainWindow : Window
         return false;
     }
 
-    // ── OLD GAMELOOP + GAMELOOP BETA HYBRID KEYMAPPING CONVERTER & LIBRARY ────────────────────
+    // ── SMART KEYMAP TROUBLESHOOTER, HYBRID MERGE & LIBRARY ──────────────────────────────────
 
-    private KeymapMergeMode GetSelectedKeymapMergeMode()
-    {
-        if (KeymapMergeModeInput?.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var val))
-            return (KeymapMergeMode)val;
-        return KeymapMergeMode.HybridOldCombatBetaVehicles;
-    }
+    private static int GetSelectedTagInt(ComboBox? box, int fallback = 0) =>
+        box?.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var v) ? v : fallback;
 
-    private void UpdateDefaultKeymapPresetName()
+    private KeymapDiagnosticAnswers ReadDiagnosticAnswers() => new(
+        (KeymapBrokenChoice)GetSelectedTagInt(KeymapQ1BrokenInput, 0),
+        (KeymapMouseFeelChoice)GetSelectedTagInt(KeymapQ2MouseInput, 0),
+        (KeymapDrivingChoice)GetSelectedTagInt(KeymapQ3DriveInput, 0),
+        (KeymapHorseChoice)GetSelectedTagInt(KeymapQ4HorseInput, 0),
+        GetSelectedTagInt(KeymapQ5UtilInput, 1) == 1);
+
+    private void UpdateLiveKeymapDiagnosis()
     {
-        if (KeymapPresetNameInput is null) return;
-        if (KeymapOldModeInput?.SelectedItem is not ComboBoxItem { Tag: OldKeymapModeInfo mode }) return;
-        var mergeMode = GetSelectedKeymapMergeMode();
-        KeymapPresetNameInput.Text = mergeMode switch
+        if (_refreshingKeymapUi || _lastKeymapSummary is null || KeymapDiagnosisPlanText is null) return;
+
+        var oldMode = KeymapOldModeInput?.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo m } ? m : null;
+        var betaTpl = KeymapBetaTemplateInput?.SelectedItem is ComboBoxItem { Tag: BetaKeymapTemplateInfo t } ? t : null;
+        var answers = ReadDiagnosticAnswers();
+
+        var plan = GameLoopKeymapConverter.AnalyzeDiagnostic(_lastKeymapSummary, oldMode, betaTpl, answers);
+
+        KeymapDiagnosisHeadlineText.Text = plan.Headline;
+        KeymapImportButton.IsEnabled = plan.CanApply;
+        if (KeymapPresetNameInput is not null)
+            KeymapPresetNameInput.Text = plan.SuggestedPresetName;
+
+        var lines = new List<string>();
+        if (plan.Findings.Count > 0)
         {
-            KeymapMergeMode.HybridOldCombatBetaVehicles => $"Hybrid ({mode.Name} + Beta Drive)",
-            KeymapMergeMode.BetaBaseOldOverride => $"Beta + Old Combat ({mode.Name})",
-            _ => $"Old GameLoop ({mode.Name})"
-        };
+            lines.Add("DETECTED ON YOUR PC:");
+            foreach (var f in plan.Findings)
+                lines.Add($"  ! {f}");
+            lines.Add("");
+        }
+
+        if (plan.Actions.Count > 0)
+        {
+            lines.Add("AUTO-FIX PLAN:");
+            foreach (var a in plan.Actions)
+                lines.Add($"  ✓ {a}");
+        }
+
+        KeymapDiagnosisPlanText.Text = lines.Count > 0 ? string.Join("\n", lines) : _lastKeymapSummary.StatusMessage;
     }
 
     private void RefreshKeymapStatus()
     {
-        var summary = GameLoopKeymapConverter.Inspect(_selectedOldKeymapPath);
-
-        KeymapOldXmlPathText.Text = summary.OldXmlFound
-            ? summary.OldXmlPath
-            : $"Not found at {summary.OldXmlPath}";
-        KeymapOldXmlPathText.Foreground = new SolidColorBrush(
-            summary.OldXmlFound ? Color.FromRgb(148, 210, 170) : Color.FromRgb(245, 158, 11));
-
-        _loadedOldKeymapModes = summary.OldModes.ToList();
-        KeymapOldModeInput.Items.Clear();
-        int preferredIndex = 0;
-        for (int i = 0; i < _loadedOldKeymapModes.Count; i++)
+        _refreshingKeymapUi = true;
+        try
         {
-            var m = _loadedOldKeymapModes[i];
-            KeymapOldModeInput.Items.Add(new ComboBoxItem { Content = m.DisplayLabel, Tag = m });
-            if (m.IsLastUsed) preferredIndex = i;
-        }
+            var summary = GameLoopKeymapConverter.Inspect(_selectedOldKeymapPath);
+            _lastKeymapSummary = summary;
 
-        if (_loadedOldKeymapModes.Count > 0)
-        {
-            KeymapOldModeInput.SelectedIndex = preferredIndex;
-            KeymapImportButton.IsEnabled = summary.BetaDbFound;
-        }
-        else
-        {
-            KeymapImportButton.IsEnabled = false;
-        }
+            KeymapOldXmlPathText.Text = summary.OldXmlFound
+                ? summary.OldXmlPath
+                : $"Not found at {summary.OldXmlPath}";
+            KeymapOldXmlPathText.Foreground = new SolidColorBrush(
+                summary.OldXmlFound ? Color.FromRgb(148, 210, 170) : Color.FromRgb(245, 158, 11));
 
-        // Populate Beta Vehicle & Smart Source templates (prefers Beta Official 1080P #80534 first)
-        KeymapBetaTemplateInput.Items.Clear();
-        foreach (var tpl in summary.BetaTemplates)
-            KeymapBetaTemplateInput.Items.Add(new ComboBoxItem { Content = tpl.Label, Tag = tpl });
-        if (summary.BetaTemplates.Count > 0)
-            KeymapBetaTemplateInput.SelectedIndex = 0;
-
-        // Populate Saved Keymap Library dropdown
-        KeymapLibraryInput.Items.Clear();
-        foreach (var entry in summary.LibraryEntries)
-            KeymapLibraryInput.Items.Add(new ComboBoxItem { Content = entry.DisplayLabel, Tag = entry });
-        bool hasLib = summary.LibraryEntries.Count > 0;
-        if (hasLib) KeymapLibraryInput.SelectedIndex = 0;
-        KeymapLibraryApplyButton.IsEnabled = hasLib && summary.BetaDbFound;
-        KeymapLibraryExportFileButton.IsEnabled = hasLib;
-        KeymapLibraryDeleteButton.IsEnabled = hasLib;
-
-        UpdateDefaultKeymapPresetName();
-
-        KeymapRestoreButton.IsEnabled = summary.HasOriginalBackup;
-        KeymapBackupSummaryText.Text = summary.HasOriginalBackup
-            ? "Original Beta keymap snapshot is safely stored in %LocalAppData%\\Simple\\KeymapBackups\\ — 1-click Restore ready."
-            : "Automatically saves your original GameLoop Beta keymaps before first import (Configs.db only — never touches PUBG files).";
-
-        if (!summary.BetaDbFound)
-        {
-            KeymapBetaPresetsText.Text = "GameLoop Beta Configs.db not found. Open GameLoop Beta once first.";
-        }
-        else if (summary.BetaPresets.Count == 0)
-        {
-            KeymapBetaPresetsText.Text = $"Account: {summary.BetaAccount} · Mode {summary.BetaModeId}\nNo custom presets yet (using built-in default).";
-        }
-        else
-        {
-            var lines = new List<string> { $"Account: {summary.BetaAccount}  ·  Mode ID: {summary.BetaModeId}" };
-            foreach (var p in summary.BetaPresets)
+            _loadedOldKeymapModes = summary.OldModes.ToList();
+            KeymapOldModeInput.Items.Clear();
+            int preferredIndex = 0;
+            for (int i = 0; i < _loadedOldKeymapModes.Count; i++)
             {
-                var activeTag = p.IsActive ? "  [ACTIVE]" : "";
-                lines.Add($"  • {p.Name}  ({p.ControlCount} controls · ID {p.SolutionId}){activeTag}");
+                var m = _loadedOldKeymapModes[i];
+                KeymapOldModeInput.Items.Add(new ComboBoxItem { Content = m.DisplayLabel, Tag = m });
+                if (m.IsLastUsed) preferredIndex = i;
             }
-            KeymapBetaPresetsText.Text = string.Join("\n", lines);
+            if (_loadedOldKeymapModes.Count > 0)
+                KeymapOldModeInput.SelectedIndex = preferredIndex;
+
+            KeymapBetaTemplateInput.Items.Clear();
+            foreach (var tpl in summary.BetaTemplates)
+                KeymapBetaTemplateInput.Items.Add(new ComboBoxItem { Content = tpl.Label, Tag = tpl });
+            if (summary.BetaTemplates.Count > 0)
+                KeymapBetaTemplateInput.SelectedIndex = 0;
+
+            KeymapLibraryInput.Items.Clear();
+            foreach (var entry in summary.LibraryEntries)
+                KeymapLibraryInput.Items.Add(new ComboBoxItem { Content = entry.DisplayLabel, Tag = entry });
+            bool hasLib = summary.LibraryEntries.Count > 0;
+            if (hasLib) KeymapLibraryInput.SelectedIndex = 0;
+            KeymapLibraryApplyButton.IsEnabled = hasLib && summary.BetaDbFound;
+            KeymapLibraryExportFileButton.IsEnabled = hasLib;
+            KeymapLibraryDeleteButton.IsEnabled = hasLib;
+
+            KeymapRestoreButton.IsEnabled = summary.HasOriginalBackup;
+            KeymapBackupSummaryText.Text = summary.HasOriginalBackup
+                ? "Original Beta backup is safely stored — Restore Original anytime. Toggle to pick custom XML/templates."
+                : "Auto-backs up Beta keymaps before first fix. Toggle to pick custom XML/templates or view Beta presets.";
+
+            if (!summary.BetaDbFound)
+            {
+                KeymapBetaPresetsText.Text = "GameLoop Beta Configs.db not found. Open GameLoop Beta once first.";
+            }
+            else if (summary.BetaPresets.Count == 0)
+            {
+                KeymapBetaPresetsText.Text = $"Account: {summary.BetaAccount} · Mode {summary.BetaModeId}\nNo custom presets yet.";
+            }
+            else
+            {
+                var lines = new List<string> { $"Installed Beta Presets ({summary.BetaAccount} · Mode {summary.BetaModeId}):" };
+                foreach (var p in summary.BetaPresets)
+                {
+                    var activeTag = p.IsActive ? "  [ACTIVE]" : "";
+                    lines.Add($"  • {p.Name}  ({p.ControlCount} controls){activeTag}");
+                }
+                KeymapBetaPresetsText.Text = string.Join("\n", lines);
+            }
+
+            KeymapActionStatusText.Text = "Close GameLoop Beta before applying — auto-backs up original keymaps & saves to Library.";
+            KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+        }
+        finally
+        {
+            _refreshingKeymapUi = false;
         }
 
-        KeymapActionStatusText.Text = summary.StatusMessage;
-        KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+        UpdateLiveKeymapDiagnosis();
+    }
+
+    private void KeymapDiagnosticQuestion_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateLiveKeymapDiagnosis();
+    }
+
+    private void KeymapSourceSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateLiveKeymapDiagnosis();
+    }
+
+    private void KeymapAdvancedToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (KeymapAdvancedPanel is not null)
+            KeymapAdvancedPanel.Visibility = KeymapAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void KeymapRescanButton_Click(object sender, RoutedEventArgs e)
@@ -3161,40 +3202,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private void KeymapOldModeInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateDefaultKeymapPresetName();
-    }
-
-    private void KeymapMergeOption_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        var isPureOld = GetSelectedKeymapMergeMode() == KeymapMergeMode.PureOldExact;
-        if (KeymapBetaTemplateInput is not null) KeymapBetaTemplateInput.IsEnabled = !isPureOld;
-        if (KeymapIncludeUtilitiesToggle is not null) KeymapIncludeUtilitiesToggle.IsEnabled = GetSelectedKeymapMergeMode() == KeymapMergeMode.HybridOldCombatBetaVehicles;
-        UpdateDefaultKeymapPresetName();
-    }
-
     private async void KeymapImportButton_Click(object sender, RoutedEventArgs e)
     {
-        if (KeymapOldModeInput.SelectedItem is not ComboBoxItem { Tag: OldKeymapModeInfo mode })
-        {
-            KeymapActionStatusText.Text = "Select an Old GameLoop PUBG mode first.";
-            KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-            return;
-        }
-
+        var oldMode = KeymapOldModeInput.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo m } ? m : null;
         var betaTpl = KeymapBetaTemplateInput.SelectedItem is ComboBoxItem { Tag: BetaKeymapTemplateInfo t } ? t : null;
-        var mergeMode = GetSelectedKeymapMergeMode();
-        var includeUtils = KeymapIncludeUtilitiesToggle.IsChecked == true;
+        var answers = ReadDiagnosticAnswers();
         var presetName = KeymapPresetNameInput.Text;
         var activateNow = KeymapActivateImmediatelyToggle.IsChecked == true;
 
         KeymapImportButton.IsEnabled = false;
-        KeymapActionStatusText.Text = $"Building {GameLoopKeymapConverter.GetMergeModeLabel(mergeMode)} & saving to Beta + Library…";
+        KeymapActionStatusText.Text = "Applying your tailored keymap fix to Beta Configs.db & saving to Library…";
         KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
 
-        var result = await Task.Run(() => GameLoopKeymapConverter.ImportMergedToBeta(
-            mode, betaTpl, mergeMode, includeUtils, presetName, activateNow, alsoSaveToLibrary: true));
+        var result = await Task.Run(() => GameLoopKeymapConverter.ApplyDiagnosticFix(
+            oldMode, betaTpl, answers, presetName, activateNow));
 
         RefreshKeymapStatus();
         KeymapActionStatusText.Text = result.Message;

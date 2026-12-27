@@ -16,6 +16,50 @@ public enum KeymapMergeMode
     BetaBaseOldOverride = 2
 }
 
+public enum KeymapBrokenChoice
+{
+    BetaFeelsOffUseHybrid = 0,
+    BetaBrokenUsePureOld = 1,
+    OldMissingNewUseBetaBase = 2,
+    RepairBetaOnly = 3
+}
+
+public enum KeymapMouseFeelChoice
+{
+    HeavySlowFix = 0,
+    SlightlyHeavyBoost = 1,
+    MouseLockStuck = 2,
+    MouseFine = 3
+}
+
+public enum KeymapDrivingChoice
+{
+    BrokenInjectBetaDrive = 0,
+    BetaDriveFineKeepBeta = 1,
+    PreferOldDrive = 2
+}
+
+public enum KeymapHorseChoice
+{
+    HorseBrokenCalibrateJoystick = 0,
+    HorseFineKeepCustomWasd = 1
+}
+
+public sealed record KeymapDiagnosticAnswers(
+    KeymapBrokenChoice BrokenChoice,
+    KeymapMouseFeelChoice MouseChoice,
+    KeymapDrivingChoice DrivingChoice,
+    KeymapHorseChoice HorseChoice,
+    bool AddMissingBetaUtilities);
+
+public sealed record KeymapDiagnosticPlan(
+    bool CanApply,
+    string Headline,
+    IReadOnlyList<string> Findings,
+    IReadOnlyList<string> Actions,
+    KeymapMergeMode EffectiveMergeMode,
+    string SuggestedPresetName);
+
 public sealed record OldKeymapModeInfo(
     string ModeId,
     string Name,
@@ -747,6 +791,301 @@ public static class GameLoopKeymapConverter
         }
 
         return WriteSolutionXmlToBeta(cleanName, xml, controlCount, mergeReport, activateImmediately);
+    }
+
+    // ── SMART DIAGNOSTIC ANALYZER & PRECISION AUTO-FIXER ─────────────────────────────────────
+
+    public static KeymapDiagnosticPlan AnalyzeDiagnostic(
+        KeymapStatusSummary summary,
+        OldKeymapModeInfo? oldMode,
+        BetaKeymapTemplateInfo? betaTemplate,
+        KeymapDiagnosticAnswers answers)
+    {
+        var findings = new List<string>();
+        var actions = new List<string>();
+
+        bool needsOld = answers.BrokenChoice != KeymapBrokenChoice.RepairBetaOnly;
+        bool hasOld = oldMode is not null;
+        bool hasBeta = betaTemplate is not null;
+
+        if (!summary.BetaDbFound)
+        {
+            return new KeymapDiagnosticPlan(
+                false,
+                "GameLoop Beta Configs.db not found",
+                ["Launch GameLoop Beta once so its keymap database is initialized."],
+                [],
+                KeymapMergeMode.HybridOldCombatBetaVehicles,
+                "Simple Smart Fix");
+        }
+
+        if (needsOld && !hasOld)
+        {
+            findings.Add("Old GameLoop TVM_100.xml was not found — use Advanced Sources → Browse XML, or switch Question 1 to \"Repair my current Beta keymap\".");
+        }
+
+        // Inspect actual XML issues in Old & Beta right now!
+        if (hasOld)
+        {
+            var oldCtrls = ParseControlElements(oldMode!.RawInnerXml);
+            var oldWasd = oldCtrls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" && string.Equals((string?)e.Attribute("Type"), "CrossKey", StringComparison.OrdinalIgnoreCase));
+            var hasWasdDriveDisable = oldWasd?.Elements("SwitchOperation")
+                .Any(s => ((string?)s.Attribute("DisableSwitch") ?? "").Contains("DriveMode1", StringComparison.OrdinalIgnoreCase)) == true;
+            var hasShift = oldCtrls.Any(e => e.Name.LocalName == "KeyMapping" && (string?)e.Attribute("AsciiCode") == "16");
+
+            if (!hasWasdDriveDisable)
+                findings.Add($"Old {oldMode.Name} WASD is missing DriveMode1 handoff → causes car steering conflict.");
+            if (!hasShift)
+                findings.Add($"Old {oldMode.Name} is missing Shift (Vehicle Nitro / Horse Sprint).");
+        }
+
+        if (hasBeta)
+        {
+            var betaCtrls = ParseControlElements(betaTemplate!.RawXml);
+            var betaRClick = betaCtrls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" && string.Equals((string?)e.Attribute("Type"), "RClick", StringComparison.OrdinalIgnoreCase));
+            if (betaRClick is not null)
+            {
+                var off = (string?)betaRClick.Attribute("Offset") ?? "";
+                var rst = (string?)betaRClick.Attribute("MouseResetTime") ?? "";
+                if (off.StartsWith("0.45", StringComparison.Ordinal) || rst == "1000")
+                    findings.Add($"Beta RClick uses wide Offset ({off}) + slow MouseResetTime ({rst}ms) → makes mouse feel heavy/sticky.");
+            }
+        }
+
+        // Determine effective merge strategy
+        KeymapMergeMode mergeMode;
+        string suggestedName;
+
+        if (answers.BrokenChoice == KeymapBrokenChoice.RepairBetaOnly || !hasOld)
+        {
+            mergeMode = KeymapMergeMode.BetaBaseOldOverride;
+            suggestedName = "Beta Smart Fixed";
+            actions.Add("Base layout: GameLoop Beta official/current controls preserved.");
+        }
+        else if (answers.BrokenChoice == KeymapBrokenChoice.BetaBrokenUsePureOld && answers.DrivingChoice == KeymapDrivingChoice.PreferOldDrive)
+        {
+            mergeMode = KeymapMergeMode.PureOldExact;
+            suggestedName = $"Old GameLoop ({oldMode!.Name})";
+            actions.Add($"Base layout: 1:1 Old GameLoop ({oldMode.Name}) combat & controls.");
+        }
+        else if (answers.BrokenChoice == KeymapBrokenChoice.OldMissingNewUseBetaBase)
+        {
+            mergeMode = KeymapMergeMode.BetaBaseOldOverride;
+            suggestedName = $"Beta + Old ({oldMode!.Name})";
+            actions.Add($"Base layout: Full Beta template ({betaTemplate?.ControlCount ?? 0} keys) + Old {oldMode.Name} overrides.");
+        }
+        else
+        {
+            mergeMode = KeymapMergeMode.HybridOldCombatBetaVehicles;
+            suggestedName = $"Smart Hybrid ({oldMode!.Name})";
+            actions.Add($"On-foot combat: Keeps all {oldMode.SimpleKeyCount + oldMode.ExtendedKeyCount} Old {oldMode.Name} keys, positions & custom mouse buttons.");
+        }
+
+        // Mouse heavy / lock fix actions
+        switch (answers.MouseChoice)
+        {
+            case KeymapMouseFeelChoice.HeavySlowFix:
+                actions.Add("Mouse Heavy Fix: Sets Raw=1, tightens RClick Offset → 0.25, speeds up MouseResetTime 1000ms → 220ms, centers camera anchor away from top HUD.");
+                break;
+            case KeymapMouseFeelChoice.SlightlyHeavyBoost:
+                actions.Add("Snappy Aim Boost: Raw=1, MouseResetTime → 220ms, Offset → 0.25, boosts Sensi_X/Y by +15% (1.15×).");
+                break;
+            case KeymapMouseFeelChoice.MouseLockStuck:
+                actions.Add("Mouse Lock Fix: Syncs RClick & LClick lock key + AutoActive=1 + clean Map/Bag/Settings auto-unlock SwitchOperation.");
+                break;
+            case KeymapMouseFeelChoice.MouseFine:
+                actions.Add("Mouse Aim: Keeps your exact existing RClick anchor & sensitivity untouched.");
+                break;
+        }
+
+        // Driving fix actions
+        if (answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive && hasBeta)
+        {
+            actions.Add("Vehicle Fix: Injects Beta’s fixed Drive block + WASD DriveMode1 handoff + Shift Nitro, Space Brake, C Seat Switch, Q/E Bike Tilt & LClick Horn.");
+        }
+        else if (answers.DrivingChoice == KeymapDrivingChoice.PreferOldDrive)
+        {
+            actions.Add("Vehicle Controls: Keeps Old GameLoop’s driving layout.");
+        }
+
+        // Horse / joystick vehicle fix actions
+        if (answers.HorseChoice == KeymapHorseChoice.HorseBrokenCalibrateJoystick)
+        {
+            actions.Add("Horse & Joystick Vehicle Fix: Calibrates WASD joystick to universal Horse+Foot zone (0.161, 0.757 · Offset 0.082 · ShiftOffset 0.115) + adds Shift gallop/sprint & Space jump.");
+        }
+        else
+        {
+            actions.Add("WASD Joystick: Keeps your exact custom WASD screen position.");
+        }
+
+        if (answers.AddMissingBetaUtilities && hasBeta)
+            actions.Add("Utilities: Adds missing Beta Scroll Loot, Map Zoom, 8× Scope Zoom, Map (M) & Esc without overwriting any combat key.");
+
+        bool canApply = hasBeta && (hasOld || answers.BrokenChoice == KeymapBrokenChoice.RepairBetaOnly);
+        string headline = canApply
+            ? $"Diagnosis ready — {actions.Count} targeted fix(es) queued"
+            : "Waiting for Old XML file (or switch Question 1 to Beta Repair)";
+
+        return new KeymapDiagnosticPlan(canApply, headline, findings, actions, mergeMode, suggestedName);
+    }
+
+    public static KeymapOperationResult ApplyDiagnosticFix(
+        OldKeymapModeInfo? oldMode,
+        BetaKeymapTemplateInfo? betaTemplate,
+        KeymapDiagnosticAnswers answers,
+        string presetName,
+        bool activateImmediately)
+    {
+        if (betaTemplate is null && oldMode is null)
+            return new KeymapOperationResult(false, "No Old XML or Beta template available to build a fix.");
+
+        var cleanName = string.IsNullOrWhiteSpace(presetName) ? "Simple Smart Fix" : presetName.Trim();
+        var placeholderId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+
+        List<XElement> controls;
+        string summaryNote;
+
+        bool useBetaVehicles = answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive && betaTemplate is not null;
+
+        if (answers.BrokenChoice == KeymapBrokenChoice.RepairBetaOnly || oldMode is null)
+        {
+            controls = ParseControlElements(betaTemplate!.RawXml).Select(e => new XElement(e)).ToList();
+            summaryNote = "Beta Smart Repair";
+        }
+        else if (!useBetaVehicles && answers.BrokenChoice == KeymapBrokenChoice.BetaBrokenUsePureOld)
+        {
+            controls = ParseControlElements(oldMode.RawInnerXml).Select(e => new XElement(e)).ToList();
+            summaryNote = $"Old {oldMode.Name} 1:1";
+        }
+        else if (answers.BrokenChoice == KeymapBrokenChoice.OldMissingNewUseBetaBase && betaTemplate is not null)
+        {
+            controls = MergeBetaBaseWithOldOverride(
+                ParseControlElements(oldMode.RawInnerXml),
+                ParseControlElements(betaTemplate.RawXml),
+                out var ov);
+            summaryNote = $"Beta Base + {ov} Old overrides";
+        }
+        else
+        {
+            var oldCtrls = ParseControlElements(oldMode.RawInnerXml);
+            var betaCtrls = useBetaVehicles ? ParseControlElements(betaTemplate!.RawXml) : [];
+            controls = betaCtrls.Count > 0
+                ? MergeHybridOldCombatPlusBetaVehicles(oldCtrls, betaCtrls, answers.AddMissingBetaUtilities, out var vCount, out var uCount)
+                : oldCtrls.Select(e => new XElement(e)).ToList();
+            summaryNote = betaCtrls.Count > 0
+                ? $"Smart Hybrid ({oldCtrls.Count} Old + Beta Vehicles)"
+                : $"Old {oldMode.Name}";
+        }
+
+        // Apply precision diagnostic patches (Mouse Heavy, Mouse Lock, Horse/Joystick)
+        ApplyDiagnosticControlPatches(controls, answers);
+
+        var solutionEl = new XElement("KeyMapSolution",
+            new XAttribute("SolutionID", $"{{\"id\":\"{EscapeJson(placeholderId)}\",\"type\":0}}"),
+            new XAttribute("SolutionName", cleanName),
+            new XAttribute("InputType", "1"),
+            new XAttribute("SilentUpdate", "0"));
+
+        int previewId = 71000001;
+        foreach (var ctrl in controls)
+        {
+            NormalizeBetaControlElement(ctrl, previewId++);
+            solutionEl.Add(ctrl);
+        }
+
+        var xml = FormatSolutionXml(solutionEl);
+        SaveProfileToLibrary(
+            cleanName,
+            summaryNote,
+            $"Mouse={answers.MouseChoice} · Drive={answers.DrivingChoice} · Horse={answers.HorseChoice}",
+            controls.Count,
+            xml);
+
+        return WriteSolutionXmlToBeta(cleanName, xml, controls.Count, summaryNote, activateImmediately);
+    }
+
+    private static void ApplyDiagnosticControlPatches(List<XElement> controls, KeymapDiagnosticAnswers answers)
+    {
+        var rClick = controls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
+            string.Equals((string?)e.Attribute("Type"), "RClick", StringComparison.OrdinalIgnoreCase));
+        var lClick = controls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
+            string.Equals((string?)e.Attribute("Type"), "LClick", StringComparison.OrdinalIgnoreCase));
+        var crossKey = controls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
+            string.Equals((string?)e.Attribute("Type"), "CrossKey", StringComparison.OrdinalIgnoreCase));
+
+        // 1. Mouse Heavy / Floaty / Lock Fix on RClick
+        if (rClick is not null)
+        {
+            if (answers.MouseChoice is KeymapMouseFeelChoice.HeavySlowFix or KeymapMouseFeelChoice.SlightlyHeavyBoost)
+            {
+                rClick.SetAttributeValue("Raw", "1");
+                rClick.SetAttributeValue("Offset", "0.250000");
+                rClick.SetAttributeValue("MouseResetTime", "220");
+
+                // Beta official places RClick near top HUD (Y=0.268), which clips upward drags & feels heavy.
+                // Move to clean open camera zone (Y=0.58) if it was sitting in the top 35% of screen.
+                if (double.TryParse((string?)rClick.Attribute("Point_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var py) && py < 0.38)
+                {
+                    rClick.SetAttributeValue("Point_X", "0.625000");
+                    rClick.SetAttributeValue("Point_Y", "0.585000");
+                }
+
+                if (answers.MouseChoice == KeymapMouseFeelChoice.SlightlyHeavyBoost)
+                {
+                    double sx = double.TryParse((string?)rClick.Attribute("Sensi_X"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curX) ? curX : 1.0;
+                    double sy = double.TryParse((string?)rClick.Attribute("Sensi_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var curY) ? curY : 1.0;
+                    rClick.SetAttributeValue("Sensi_X", Math.Min(2.5, sx * 1.15).ToString("F6", CultureInfo.InvariantCulture));
+                    rClick.SetAttributeValue("Sensi_Y", Math.Min(2.5, sy * 1.15).ToString("F6", CultureInfo.InvariantCulture));
+                }
+            }
+            else if (answers.MouseChoice == KeymapMouseFeelChoice.MouseLockStuck)
+            {
+                rClick.SetAttributeValue("Raw", "1");
+                rClick.SetAttributeValue("AutoActive", "1");
+                rClick.SetAttributeValue("MouseResetTime", "250");
+                var lockAscii = (string?)rClick.Attribute("AsciiCode") ?? (string?)rClick.Attribute("LOCK_AsciiCode") ?? "17";
+                rClick.SetAttributeValue("AsciiCode", lockAscii);
+                rClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
+                if (lClick is not null)
+                {
+                    lClick.SetAttributeValue("LOCK_AsciiCode", lockAscii);
+                    lClick.SetAttributeValue("AsciiCode", lockAscii);
+                }
+
+                // Ensure clean auto-unlock when Bag / Map / Settings / Shop opens
+                rClick.Elements("SwitchOperation").Remove();
+                rClick.Add(new XElement("SwitchOperation",
+                    new XAttribute("Description", "视角"),
+                    new XAttribute("EnableSwitch", "SetUp"),
+                    new XAttribute("DisableSwitch", "MapOpenFlag|XBtn|InSetUp|EmojiPressed|Shop1")));
+            }
+        }
+
+        // 2. Horse & Joystick Vehicle Calibration on CrossKey (WASD)
+        if (crossKey is not null && answers.HorseChoice == KeymapHorseChoice.HorseBrokenCalibrateJoystick)
+        {
+            // Horse & joystick-controlled vehicles spawn in PUBG's fixed lower-left joystick region (~0.161, 0.757).
+            // Aligning WASD here with slightly larger throw (Offset 0.082, ShiftOffset 0.115) steers BOTH
+            // on-foot walking/sprinting AND horses/hovercraft cleanly without mouse steering!
+            crossKey.SetAttributeValue("Point_X", "0.160938");
+            crossKey.SetAttributeValue("Point_Y", "0.756944");
+            crossKey.SetAttributeValue("Offset", "0.082000");
+            crossKey.SetAttributeValue("MoveRange", "78.720000");
+            crossKey.SetAttributeValue("ShiftOffset", "0.115000");
+
+            if (answers.DrivingChoice != KeymapDrivingChoice.PreferOldDrive)
+            {
+                bool hasDriveDisable = crossKey.Elements("SwitchOperation")
+                    .Any(s => ((string?)s.Attribute("DisableSwitch") ?? "").Contains("DriveMode1", StringComparison.OrdinalIgnoreCase));
+                if (!hasDriveDisable)
+                {
+                    crossKey.Add(new XElement("SwitchOperation",
+                        new XAttribute("Description", "移动"),
+                        new XAttribute("EnableSwitch", "SetUp"),
+                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+                }
+            }
+        }
     }
 
     public static KeymapOperationResult WriteSolutionXmlToBeta(
