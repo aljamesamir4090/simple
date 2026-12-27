@@ -4969,10 +4969,10 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
 
                 details = liveFps is int f ? $"Playing PUBG MOBILE · {f} FPS" : "Playing PUBG MOBILE";
                 state = $"{graphicsLabel} · {fpsCap} FPS · GfxStream Vulkan";
-                largeKey = "pubg_logo";
-                largeText = "PUBG MOBILE on GameLoop Beta";
-                smallKey = "simple_logo";
-                smallText = isBeta ? "Simple Beta" : "Simple Companion";
+                largeKey = "simple_logo";
+                largeText = isBeta ? "Simple beta" : "Simple";
+                smallKey = "pubg_logo";
+                smallText = "PUBG MOBILE";
             }
             else
             {
