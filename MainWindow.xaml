@@ -189,11 +189,45 @@
             </Setter>
         </Style>
 
-        <!-- Lina-style adaptive ultra-thin pill ScrollBar -->
-        <Style x:Key="LinaScrollBarStyle" TargetType="ScrollBar">
-            <Setter Property="Width" Value="10" />
+        <!-- Ultra-subtle footer status link button -->
+        <Style x:Key="StatusFooterLinkStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#8E98A8" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Opacity" Value="0.18" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PillSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PillSurface" Property="Background" Value="#181C24" />
+                                <Setter Property="Foreground" Value="#E2E8F0" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PillSurface" Property="Background" Value="#202530" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Lina-style adaptive ultra-thin pill ScrollBar (20% subtle white, right-aligned) -->
+        <Style x:Key="LinaScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.20" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
@@ -210,22 +244,20 @@
                                             <ControlTemplate TargetType="Thumb">
                                                 <Grid Background="Transparent">
                                                     <Border x:Name="ThumbSurface"
-                                                            Width="4"
+                                                            Width="3.5"
                                                             HorizontalAlignment="Right"
-                                                            Margin="0,2,2,2"
-                                                            Background="#8896A6"
+                                                            Margin="0,2,0,2"
+                                                            Background="#FFFFFF"
                                                             CornerRadius="2" />
                                                 </Grid>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="6" />
-                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="3" />
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#B4C0CE" />
+                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="4.5" />
+                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="2.25" />
                                                     </Trigger>
                                                     <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="6" />
-                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="3" />
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#DCE4EE" />
+                                                        <Setter TargetName="ThumbSurface" Property="Width" Value="4.5" />
+                                                        <Setter TargetName="ThumbSurface" Property="CornerRadius" Value="2.25" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -336,12 +368,12 @@
                                 </Border.Background>
                             </Border>
 
-                            <!-- Floating adaptive vertical scrollbar -->
+                            <!-- Floating adaptive vertical scrollbar (far right edge, subtle 20% opacity) -->
                             <ScrollBar x:Name="PART_VerticalScrollBar"
                                        HorizontalAlignment="Right"
-                                       Margin="0,6,2,6"
+                                       Margin="0,4,0,4"
                                        Orientation="Vertical"
-                                       Width="10"
+                                       Width="6"
                                        Maximum="{TemplateBinding ScrollableHeight}"
                                        ViewportSize="{TemplateBinding ViewportHeight}"
                                        Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
@@ -355,7 +387,7 @@
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
                                                              Storyboard.TargetProperty="Opacity"
-                                                             To="0.92" Duration="0:0:0.18" />
+                                                             To="0.22" Duration="0:0:0.18" />
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -364,7 +396,7 @@
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
                                                              Storyboard.TargetProperty="Opacity"
-                                                             To="0.16" Duration="0:0:0.35" />
+                                                             To="0.20" Duration="0:0:0.25" />
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -962,7 +994,12 @@
             <!-- HOME / LIBRARY PAGE -->
             <Grid x:Name="HomePage">
                 <Grid x:Name="GameLoopFoundPanel" Visibility="Collapsed">
-                    <StackPanel Margin="48,28,36,24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="48,28,36,24">
                         <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#F2F4F7" Text="My Games" />
                         <TextBlock Margin="0,4,0,22" FontSize="12.5" Foreground="#8892A0"
                                    Text="Launch PUBG MOBILE directly through your configured GameLoop Beta profile." />
@@ -1036,60 +1073,48 @@
                                    Foreground="#8F9AA8"
                                    FontSize="12"
                                    TextWrapping="Wrap" />
-
-                        <!-- Home Mission Control Strip: Live Renderer Health, GPU Stability & Quick Actions -->
-                        <Border Margin="0,18,0,0"
-                                MaxWidth="660"
-                                HorizontalAlignment="Left"
-                                Background="#13161C"
-                                BorderBrush="#242A36"
-                                BorderThickness="1"
-                                CornerRadius="14"
-                                Padding="16,14">
-                            <StackPanel>
-                                <TextBlock Text="SYSTEM HEALTH &amp; QUICK ACTIONS" FontSize="10" FontWeight="SemiBold" Foreground="#707A88" Margin="0,0,0,10" />
-                                <WrapPanel Orientation="Horizontal">
-                                    <Button x:Name="HomeRendererPillButton"
-                                            Click="HomeRendererPillButton_Click"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Margin="0,0,8,8">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="HomeRendererDot" Width="7" Height="7" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="HomeRendererPillText" Text="Checking Renderer…" FontSize="12" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button x:Name="HomeGpuGuardPillButton"
-                                            Click="HomeGpuGuardPillButton_Click"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Margin="0,0,8,8">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="HomeGpuGuardDot" Width="7" Height="7" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="HomeGpuGuardPillText" Text="Checking GPU Guard…" FontSize="12" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button x:Name="HomeLiveKeysButton"
-                                            Content="Live Keys (F8)"
-                                            Click="HomeLiveKeysButton_Click"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Margin="0,0,8,8" />
-
-                                    <Button x:Name="HomeCloseTacButton"
-                                            Content="Close TAC Safely"
-                                            Click="HomeCloseTacButton_Click"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Margin="0,0,0,8" />
-                                </WrapPanel>
-                                <TextBlock x:Name="HomeHealthDetailText"
-                                           Margin="2,2,0,0"
-                                           FontSize="11.5"
-                                           Foreground="#7E8898"
-                                           TextWrapping="Wrap"
-                                           Text="Scanning GfxStream Vulkan status and Windows GPU stability…" />
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
+
+                    <!-- Minimal Bottom Status Bar (clean, single-line, zero clutter) -->
+                    <Border Grid.Row="1"
+                            Height="38"
+                            Background="#0E1014"
+                            BorderBrush="#1A1E26"
+                            BorderThickness="0,1,0,0"
+                            Padding="40,0,28,0">
+                        <DockPanel LastChildFill="False">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="HomeRendererPillButton"
+                                        Click="HomeRendererPillButton_Click"
+                                        Style="{StaticResource StatusFooterLinkStyle}"
+                                        ToolTip="Click to open Engine · GfxStream / Vulkan health">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="HomeRendererDot" Width="6" Height="6" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="HomeRendererPillText" Text="GfxStream Vulkan" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <TextBlock Text="·" Foreground="#323846" FontSize="12" VerticalAlignment="Center" Margin="4,0" />
+
+                                <Button x:Name="HomeGpuGuardPillButton"
+                                        Click="HomeGpuGuardPillButton_Click"
+                                        Style="{StaticResource StatusFooterLinkStyle}"
+                                        ToolTip="Click to open Engine · GPU Black-Screen Crash Guard">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="HomeGpuGuardDot" Width="6" Height="6" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="HomeGpuGuardPillText" Text="GPU Guard" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <Button x:Name="HomeLiveKeysButton"
+                                    DockPanel.Dock="Right"
+                                    Content="Live Keys (F8)"
+                                    Click="HomeLiveKeysButton_Click"
+                                    Style="{StaticResource StatusFooterLinkStyle}"
+                                    ToolTip="Toggle transparent Live Keymap Overlay on top of PUBG (F8)" />
+                        </DockPanel>
+                    </Border>
                 </Grid>
 
                 <Grid x:Name="GameLoopMissingPanel" Visibility="Collapsed" Margin="48,28,36,24">
@@ -1119,24 +1144,24 @@
 
             <!-- SETTINGS PAGE -->
             <Grid x:Name="SettingsPage" Visibility="Collapsed">
-                <Grid Margin="22,12,18,16">
+                <Grid Margin="22,12,4,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="244" />
                         <ColumnDefinition Width="1" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left Navigation Rail -->
-                    <Grid Grid.Column="0" Margin="0,0,18,0">
+                    <!-- Left Navigation Rail (scrollbar sits flush on right edge beside divider) -->
+                    <Grid Grid.Column="0" Margin="0,0,3,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Margin="8,4,0,14" FontSize="20" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Settings" />
+                        <TextBlock Margin="8,4,15,14" FontSize="20" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Settings" />
 
-                        <Border Grid.Row="1" Margin="0,0,0,12"
+                        <Border Grid.Row="1" Margin="0,0,15,12"
                                 Background="#15171B"
                                 BorderBrush="#272C35"
                                 BorderThickness="1"
@@ -1174,7 +1199,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       Style="{StaticResource LinaScrollViewerStyle}">
-                            <StackPanel x:Name="SettingsNavigationList" Margin="0,2,8,16" />
+                            <StackPanel x:Name="SettingsNavigationList" Margin="0,2,15,16" />
                         </ScrollViewer>
                     </Grid>
 
@@ -1193,7 +1218,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       Style="{StaticResource LinaScrollViewerStyle}">
-                            <StackPanel x:Name="SettingsContentStack" HorizontalAlignment="Stretch" Margin="0,4,18,28">
+                            <StackPanel x:Name="SettingsContentStack" HorizontalAlignment="Stretch" Margin="0,4,24,28">
                                 <TextBlock x:Name="SettingsSectionTitle"
                                            Margin="0,0,0,4"
                                            FontSize="22"
@@ -2907,7 +2932,7 @@
                         <Border x:Name="SaveSettingsBar"
                                 Grid.Row="1"
                                 HorizontalAlignment="Stretch"
-                                Margin="0,10,18,0"
+                                Margin="0,10,24,0"
                                 Background="#171A20"
                                 BorderBrush="#2D333E"
                                 BorderThickness="1"

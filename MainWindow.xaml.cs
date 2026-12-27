@@ -3244,17 +3244,11 @@ public partial class MainWindow : Window
         var rHealth = GameLoopSettingsBridge.CheckRendererHealth();
         var gGuard = WindowsGpuStabilityGuard.Inspect();
 
-        HomeRendererPillText.Text = rHealth.IsHealthy ? "GfxStream Vulkan ✓" : "Legacy OpenGL! Fix";
+        HomeRendererPillText.Text = rHealth.IsHealthy ? "GfxStream Vulkan" : "Legacy OpenGL · Fix";
         HomeRendererDot.Fill = new SolidColorBrush(rHealth.IsHealthy ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
 
-        HomeGpuGuardPillText.Text = gGuard.AllRecommendedApplied ? "GPU Guard ✓" : $"GPU Guard: {gGuard.SummaryBadge}";
+        HomeGpuGuardPillText.Text = gGuard.AllRecommendedApplied ? "GPU Guard OK" : $"GPU Guard · {gGuard.SummaryBadge}";
         HomeGpuGuardDot.Fill = new SolidColorBrush(gGuard.AllRecommendedApplied ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
-
-        var notes = new List<string>();
-        if (!rHealth.IsHealthy) notes.Add("GameLoop fell back to Legacy OpenGL (click Fix to restore HD/HDR character & glassy water)");
-        if (!gGuard.AllRecommendedApplied) notes.Add("Windows MPO / ULPS / Fast Startup active (click GPU Guard to prevent RX 580 black screens)");
-        if (notes.Count == 0) notes.Add($"{rHealth.GpuSummary} · GfxStream Vulkan healthy · GPU Crash Guard active.");
-        HomeHealthDetailText.Text = string.Join("  ·  ", notes);
     }
 
     private void HomeRendererPillButton_Click(object sender, RoutedEventArgs e)
@@ -3274,8 +3268,6 @@ public partial class MainWindow : Window
         KeymapLiveOverlayButton_Click(sender, e);
         HomeLiveKeysButton.Content = _liveKeymapOverlay is { IsOpen: true } ? "Hide Live Keys (F8)" : "Live Keys (F8)";
     }
-
-    private async void HomeCloseTacButton_Click(object sender, RoutedEventArgs e) => await CloseTacSafelyAsync();
 
     private void RefreshGpuStabilityGuardStatus()
     {
