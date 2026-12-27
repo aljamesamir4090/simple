@@ -1409,8 +1409,8 @@
                                                 <DockPanel>
                                                     <CheckBox x:Name="UeRealReflectionsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Real Planar Reflections &amp; Glossy Materials" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="r.Mobile.EnablePPR=1.0, RefractionQuality=2 &amp; Anisotropy=8." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Glossy Water, Refraction &amp; Super-High Materials" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="MaterialQualitySuperHigh=1.0, RefractionQuality=2 &amp; Anisotropy=8 (PPR kept Off for clean water)." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
                                                     </StackPanel>
                                                 </DockPanel>
                                                 <Border Height="1" Background="#232832" Margin="0,10" />

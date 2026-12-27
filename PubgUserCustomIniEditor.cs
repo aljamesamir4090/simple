@@ -49,7 +49,8 @@ internal static class PubgUserCustomIniEditor
 
         if (profile.RealReflections)
         {
-            desiredMap["r.Mobile.EnablePPR"] = "1.0";
+            // Keep Mobile PPR (Pixel Projected Reflections) OFF: its R32UI atomic compute pass causes cyan tile/grid lines on water under AMD GfxStream/Vulkan.
+            desiredMap["r.Mobile.EnablePPR"] = "0.0";
             desiredMap["r.MaterialQualitySuperHigh"] = "1.0";
             desiredMap["r.MaterialQualityLevel"] = "2";
             desiredMap["r.RefractionQuality"] = "2";
