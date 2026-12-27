@@ -1007,11 +1007,14 @@ public partial class MainWindow : Window
     private void FrameGenerationOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingSettings) return;
-        _savedSettings.FrameGenerationMultiplier = FrameGenerationMultiplierInput.SelectedItem?.ToString() switch
+        var modeText = FrameGenerationMultiplierInput.SelectedItem?.ToString() ?? "Adaptive 90 FPS";
+        (_savedSettings.FrameGenerationMultiplier, _savedSettings.FrameGenerationAdaptiveTarget) = modeText switch
         {
-            "3×" => 3,
-            "4×" => 4,
-            _ => 2
+            "Adaptive 90 FPS" => (2, 90),
+            "Adaptive 120 FPS" => (2, 120),
+            "3×" => (3, 0),
+            "4×" => (4, 0),
+            _ => (2, 0)
         };
         _savedSettings.FrameGenerationPerformanceMode = FrameGenerationModeInput.SelectedItem?.ToString() != "Quality";
         _savedSettings.FrameGenerationFsrSharpen = FrameGenerationFsrSharpenToggle.IsChecked == true;
@@ -1031,7 +1034,8 @@ public partial class MainWindow : Window
                 motionBlur: _savedSettings.FrameGenerationMotionBlur,
                 vSync: _savedSettings.FrameGenerationVSync,
                 fsrSharpen: _savedSettings.FrameGenerationFsrSharpen,
-                performanceMode: _savedSettings.FrameGenerationPerformanceMode);
+                performanceMode: _savedSettings.FrameGenerationPerformanceMode,
+                adaptiveTargetFps: _savedSettings.FrameGenerationAdaptiveTarget);
         }
         else
         {
@@ -2129,7 +2133,7 @@ public partial class MainWindow : Window
             AddFrameRateChoice(_savedSettings.FrameRate, enabled: false);
 
         OverlayPositionInput.ItemsSource = new[] { "Top right", "Top left", "Bottom right", "Bottom left" };
-        FrameGenerationMultiplierInput.ItemsSource = new[] { "2×", "3×", "4×" };
+        FrameGenerationMultiplierInput.ItemsSource = new[] { "Adaptive 90 FPS", "Adaptive 120 FPS", "2×", "3×", "4×" };
         FrameGenerationModeInput.ItemsSource = new[] { "Performance", "Quality" };
         try { FrameGenerationGpuText.Text = FrameGenerationEngine.DetectPrimaryGpuSummary(); }
         catch { FrameGenerationGpuText.Text = "DirectX 11 GPU"; }
@@ -2153,7 +2157,12 @@ public partial class MainWindow : Window
         HideFullscreenTopbarToggle.IsChecked = _savedSettings.HideFullscreenTopbar;
         OverlayEnabledToggle.IsChecked = _savedSettings.OverlayEnabled;
         FrameGenerationEnabledToggle.IsChecked = _savedSettings.FrameGenerationEnabled;
-        FrameGenerationMultiplierInput.SelectedItem = $"{Math.Clamp(_savedSettings.FrameGenerationMultiplier, 2, 4)}×";
+        FrameGenerationMultiplierInput.SelectedItem = _savedSettings.FrameGenerationAdaptiveTarget switch
+        {
+            90 => "Adaptive 90 FPS",
+            120 => "Adaptive 120 FPS",
+            _ => $"{Math.Clamp(_savedSettings.FrameGenerationMultiplier, 2, 4)}×"
+        };
         FrameGenerationModeInput.SelectedItem = _savedSettings.FrameGenerationPerformanceMode ? "Performance" : "Quality";
         FrameGenerationFsrSharpenToggle.IsChecked = _savedSettings.FrameGenerationFsrSharpen;
         FrameGenerationMotionBlurToggle.IsChecked = _savedSettings.FrameGenerationMotionBlur;
@@ -2819,6 +2828,7 @@ public partial class MainWindow : Window
             HighPriorityEnabled = _savedSettings.HighPriorityEnabled,
             FrameGenerationEnabled = _savedSettings.FrameGenerationEnabled,
             FrameGenerationMultiplier = _savedSettings.FrameGenerationMultiplier,
+            FrameGenerationAdaptiveTarget = _savedSettings.FrameGenerationAdaptiveTarget,
             FrameGenerationPerformanceMode = _savedSettings.FrameGenerationPerformanceMode,
             FrameGenerationFsrSharpen = _savedSettings.FrameGenerationFsrSharpen,
             FrameGenerationMotionBlur = _savedSettings.FrameGenerationMotionBlur,
@@ -2951,6 +2961,7 @@ public partial class MainWindow : Window
         public bool PendingAndroidAdbApply { get; set; }
         public bool FrameGenerationEnabled { get; set; }
         public int FrameGenerationMultiplier { get; set; } = 2;
+        public int FrameGenerationAdaptiveTarget { get; set; } = 90;
         public bool FrameGenerationPerformanceMode { get; set; } = true;
         public bool FrameGenerationFsrSharpen { get; set; }
         public bool FrameGenerationMotionBlur { get; set; }

@@ -2407,7 +2407,7 @@
                                                           Checked="FrameGenerationToggle_Changed" Unchecked="FrameGenerationToggle_Changed" />
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="Frame Generation" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Zero-stall DX11 Pyramid Optical Flow (v6) — turns 40–50 FPS drops into smooth 80–100 FPS."
+                                                    <TextBlock Text="AFMF 2 + LSFG 3 style DX11 Engine (v7) — 8-bit Luma Pyramid, Persistent HUD Lock &amp; Adaptive Target FPS."
                                                                Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </DockPanel>
@@ -2419,7 +2419,7 @@
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="Multiplier" FontSize="11.5" FontWeight="SemiBold" Foreground="#AEB8C6" Margin="0,0,0,5" />
+                                                    <TextBlock Text="Target / Multiplier" FontSize="11.5" FontWeight="SemiBold" Foreground="#AEB8C6" Margin="0,0,0,5" />
                                                     <ComboBox x:Name="FrameGenerationMultiplierInput"
                                                               AutomationProperties.Name="Frame generation multiplier"
                                                               Style="{StaticResource SettingsComboStyle}"
