@@ -3450,7 +3450,10 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   PreviewMouseWheel="SettingsScrollViewer_PreviewMouseWheel">
-                        <StackPanel Margin="10,10,10,10">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource DropdownScrollBarStyle}" />
+                        </ScrollViewer.Resources>
+                        <StackPanel>
                             <StackPanel x:Name="NotificationListPanel" />
                             <StackPanel x:Name="NotificationEmptyState" Margin="0,28,0,28" HorizontalAlignment="Center">
                                 <TextBlock Text="You’re all caught up" HorizontalAlignment="Center" FontSize="13" FontWeight="Medium" Foreground="#9AA5B8" />

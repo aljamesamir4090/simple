@@ -204,11 +204,7 @@ public partial class MainWindow : Window
             _audioWatchTimer.Start();
             if (!_savedSettings.HasCompletedOnboarding)
                 Dispatcher.InvokeAsync(ShowOnboardingWizard, DispatcherPriority.ApplicationIdle);
-            AddAppNotification(
-                _savedSettings.BetaProgramEnabled ? "Simple beta Ready" : "Simple Ready",
-                "All systems normal · GameLoop Beta companion active.",
-                _savedSettings.BetaProgramEnabled ? Color.FromRgb(251, 113, 133) : Color.FromRgb(79, 142, 247),
-                markUnread: true);
+            SeedTestNotifications();
             _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
             if (_savedSettings.DiscordRpcEnabled)
             {
@@ -3213,6 +3209,51 @@ public partial class MainWindow : Window
         RefreshNotificationCenterUi();
     }
 
+    private void SeedTestNotifications()
+    {
+        var green = Color.FromRgb(74, 222, 128);
+        var blue = Color.FromRgb(79, 142, 247);
+        var rose = Color.FromRgb(251, 113, 133);
+        var amber = Color.FromRgb(251, 191, 36);
+
+        var samples = new (string Title, string Msg, int MinsAgo, Color Color)[]
+        {
+            ("Simple beta v0.4.0", "Welcome to the Beta Program · Discord Beta presence active.", 0, rose),
+            ("GameLoop Beta Connected", "Detected GameLoop v7.0.19.12 with Vulkan enabled.", 2, green),
+            ("Protected Backup Saved", "[ORIGINAL] Active.sav backup verified safely.", 5, green),
+            ("Discord Rich Presence", "Connected to Discord desktop client as Simple beta.", 8, blue),
+            ("GPU Crash Guard OK", "MPO off · ULPS off · TDR 10s verified healthy.", 11, green),
+            ("Audio Router Ready", "Zero-crack live switching armed for GameLoop.", 14, blue),
+            ("Smart Preset Loaded", "Balanced preset applied (1080p · HD · 90 FPS).", 18, blue),
+            ("Live Keys Ready", "Press Alt+F8 in PUBG to toggle on-screen keybindings.", 22, blue),
+            ("Vulkan Health Check", "GfxStream Vulkan active · shaders ready.", 26, green),
+            ("Update Check Complete", "You’re running the latest Beta build (v0.4.0).", 31, green),
+            ("Keymap Backup Verified", "Original GameLoop Beta keymaps safely backed up.", 36, green),
+            ("Audio Priority Active", "Windows Audio Engine boosted to prevent crackling.", 42, blue),
+            ("Storage Scan Complete", "Found 142 MB of cleanable GameLoop cache files.", 48, amber),
+            ("Streamer Mode Ready", "Borderless capture ready for OBS & Discord.", 55, blue),
+            ("VM Allocation Tuned", "Allocated 4 physical cores and 8 GB RAM.", 61, green),
+            ("Active.sav Patched", "Combat HDR / 120 FPS applied offline to data.vhd.", 68, green),
+            ("Frame Generation Standby", "DirectX 11 engine ready when enabled.", 74, blue),
+            ("Multi-Thread Enabled", "VM scheduling tuned for smoother 1% low FPS.", 80, green),
+            ("Auto-Close Store Active", "GameLoop Store will close automatically after launch.", 88, blue),
+            ("TAC Shutdown Complete", "All emulator & TAC processes closed cleanly.", 95, green),
+            ("Mic Sample Rate Tip", "48 kHz recommended in Windows Sound for best clarity.", 104, amber),
+            ("Desktop Shortcut Synced", "Updated Simple shortcut icon to Simple Beta logo.", 112, rose),
+            ("Performance Overlay", "ETW zero-ADB FPS monitor ready on GameLoop launch.", 120, blue),
+            ("First-Run Check Complete", "Hardware profile detected and saved locally.", 135, green),
+            ("Simple Beta Channel", "Invite-only early features enabled on this PC.", 150, rose),
+        };
+
+        _notifications.Clear();
+        var now = DateTime.Now;
+        foreach (var s in samples)
+            _notifications.Add(new AppNotificationItem(s.Title, s.Msg, now.AddMinutes(-s.MinsAgo), s.Color));
+
+        _unreadNotificationCount = _notifications.Count;
+        RefreshNotificationCenterUi();
+    }
+
     private void RefreshNotificationCenterUi()
     {
         if (NotificationListPanel is null) return;
@@ -3225,17 +3266,16 @@ public partial class MainWindow : Window
         NotificationCountBadge.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
         NotificationCountText.Text = _notifications.Count.ToString();
 
+        var rowStyle = (Style)FindResource("GroupedRowStyle");
+        var dividerStyle = (Style)FindResource("GroupedRowDividerStyle");
+
         for (int i = 0; i < _notifications.Count; i++)
         {
             var item = _notifications[i];
-            var card = new Border
+            var row = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(26, 30, 39)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(38, 44, 56)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 0, i == _notifications.Count - 1 ? 0 : 7)
+                Style = rowStyle,
+                Padding = new Thickness(15, 10, 15, 10)
             };
 
             var stack = new StackPanel();
@@ -3244,7 +3284,7 @@ public partial class MainWindow : Window
             {
                 Text = item.Timestamp.ToString("HH:mm"),
                 FontSize = 10.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(108, 118, 136)),
+                Foreground = new SolidColorBrush(Color.FromRgb(104, 114, 132)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             DockPanel.SetDock(timeText, Dock.Right);
@@ -3256,15 +3296,15 @@ public partial class MainWindow : Window
                 Width = 6,
                 Height = 6,
                 Fill = new SolidColorBrush(item.AccentColor),
-                Margin = new Thickness(0, 0, 7, 0),
+                Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             });
             titleStack.Children.Add(new TextBlock
             {
                 Text = item.Title,
-                FontSize = 12,
+                FontSize = 12.2,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(236, 240, 246)),
+                Foreground = new SolidColorBrush(Color.FromRgb(238, 242, 248)),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             topRow.Children.Add(titleStack);
@@ -3273,14 +3313,17 @@ public partial class MainWindow : Window
             stack.Children.Add(new TextBlock
             {
                 Text = item.Message,
-                FontSize = 11.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(142, 152, 168)),
-                Margin = new Thickness(13, 3, 0, 0),
+                FontSize = 11.3,
+                Foreground = new SolidColorBrush(Color.FromRgb(136, 146, 164)),
+                Margin = new Thickness(14, 2.5, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
-            card.Child = stack;
-            NotificationListPanel.Children.Add(card);
+            row.Child = stack;
+            NotificationListPanel.Children.Add(row);
+
+            if (i < _notifications.Count - 1)
+                NotificationListPanel.Children.Add(new Border { Style = dividerStyle });
         }
     }
 
