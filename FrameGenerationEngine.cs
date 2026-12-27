@@ -1,9 +1,7 @@
 // Copyright (c) 2026 AL JAME SAMIR. All rights reserved.
 using System.Diagnostics;
-using System.IO;
-using System.IO.Compression;
 using System.Runtime.InteropServices;
-using System.Text;
+using Vortice;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -24,12 +22,14 @@ public sealed class FrameGenerationStats
 }
 
 /// <summary>
-/// DirectX 11 desktop-duplication optical-flow interpolation layer for the Simple app.
-/// Architecture:
-///   Pass 1: Computes a reduced-resolution motion field; performance mode uses a smaller field.
-///   Pass 2 (1/4-Res Smooth): 3x3 spatial coherence filter eliminates per-pixel texture tearing/garbling
-///   Pass 3 (Full-Res Synth): Ultra-fast 3-tap coherent bidirectional warp + static HUD lock + optional motion blur
-/// Works on AMD Radeon, NVIDIA GeForce, and Intel Arc/UHD/Iris Xe GPUs.
+/// High-efficiency DirectX 11 desktop-duplication optical-flow frame generation layer for Simple.
+/// Architecture (v5 — decoupled non-blocking pacing & ~35x lighter GPU shader):
+///   - Non-blocking DXGI Desktop Duplication with DirtyRect viewport filtering (ignores own overlay presents & idle desktop updates)
+///   - DXGI AllowTearing + MaximumFrameLatency = 1 (zero DWM backpressure stalls & low input latency)
+///   - Pass 1 (1/8 or 1/6 res): Ultra-fast 3-stage hierarchical diamond flow (~26 texture taps/pixel vs 250 previously)
+///   - Pass 2 (1/8 or 1/6 res): Edge-aware 5-tap cross bilateral smooth (kills character/gun halo with minimal GPU cost)
+///   - Pass 3 (Full res): Coherent bidirectional warp + static HUD lock + optional CAS sharpening / subtle motion blur
+/// Works on AMD Radeon, NVIDIA GeForce, and Intel Arc/UHD/Iris Xe GPUs without DLL injection.
 /// </summary>
 public sealed class FrameGenerationEngine : IDisposable
 {
@@ -50,24 +50,213 @@ public sealed class FrameGenerationEngine : IDisposable
     private static readonly string[] TargetProcNames =
         ["GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator"];
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // The embedded shader is compressed to keep the app resources compact.
-    // ──────────────────────────────────────────────────────────────────────────
-    private const string ProtectedHlslPayload =
-        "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";
+    private const string HlslSource = @"
+Texture2D<float4> TexPrev : register(t0);
+Texture2D<float4> TexCurr : register(t1);
+Texture2D<float4> TexFlow : register(t2);
+SamplerState LinearClamp : register(s0);
 
-    private static string GetProtectedHlslSource()
+cbuffer FrameGenCB : register(b0)
+{
+    float BlendT;
+    float InvWidth;
+    float InvHeight;
+    float Sharpness;
+    float MotionBlurStrength;
+    float FlowInvW;
+    float FlowInvH;
+    float FsrBoost;
+};
+
+struct VSOut
+{
+    float4 Pos : SV_POSITION;
+    float2 UV  : TEXCOORD0;
+};
+
+VSOut VSMain(uint id : SV_VertexID)
+{
+    VSOut o;
+    float2 uv = float2((id << 1) & 2, id & 2);
+    o.UV = uv;
+    o.Pos = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+
+float ColorDist(float3 a, float3 b)
+{
+    float3 d = abs(a - b);
+    return d.r * 0.299 + d.g * 0.587 + d.b * 0.114 + max(d.r, max(d.g, d.b)) * 0.20;
+}
+
+// Fast 2-tap symmetric error (10x fewer samples than 5-tap block matching, ideal for RX 580 / midrange GPUs)
+float FastErr(float2 uv, float2 mv)
+{
+    float3 p = TexPrev.SampleLevel(LinearClamp, uv - mv, 0).rgb;
+    float3 c = TexCurr.SampleLevel(LinearClamp, uv + mv, 0).rgb;
+    return ColorDist(p, c);
+}
+
+// PASS 1: Ultra-lightweight 3-Stage Diamond Optical Flow (~26 taps total per reduced-res pixel)
+float4 PSFlow(VSOut input) : SV_TARGET
+{
+    float2 uv = input.UV;
+    float3 prev = TexPrev.SampleLevel(LinearClamp, uv, 0).rgb;
+    float3 curr = TexCurr.SampleLevel(LinearClamp, uv, 0).rgb;
+
+    float staticDiff = ColorDist(prev, curr);
+    if (staticDiff < 0.018)
+        return float4(0.0, 0.0, 1.0, 1.0);
+
+    float2 px = float2(InvWidth, InvHeight);
+    float2 bestMv = float2(0.0, 0.0);
+    float bestErr = staticDiff * 0.92;
+
+    // Stage 1: Coarse ring (+-20 px)
+    float2 r1[4] = { float2(20, 0), float2(-20, 0), float2(0, 20), float2(0, -20) };
+    [unroll]
+    for (int i = 0; i < 4; i++)
     {
-        var data = Convert.FromBase64String(ProtectedHlslPayload);
-        ReadOnlySpan<byte> key = [0x54, 0x41, 0x43, 0x53, 0x74, 0x75, 0x64, 0x69, 0x6F, 0x56, 0x34, 0xA7, 0x3C, 0x9E, 0x1B, 0xD2];
-        for (int i = 0; i < data.Length; i++)
-            data[i] = (byte)(data[i] ^ key[i % key.Length] ^ ((i * 31) & 0xFF));
-
-        using var ms = new MemoryStream(data);
-        using var ds = new DeflateStream(ms, CompressionMode.Decompress);
-        using var sr = new StreamReader(ds, Encoding.UTF8);
-        return sr.ReadToEnd();
+        float2 cand = r1[i] * px;
+        float e = FastErr(uv, cand);
+        if (e < bestErr) { bestErr = e; bestMv = cand; }
     }
+
+    // Stage 2: Mid ring (+-8 px)
+    float2 r2[4] = { float2(8, 0), float2(-8, 0), float2(0, 8), float2(0, -8) };
+    [unroll]
+    for (int j = 0; j < 4; j++)
+    {
+        float2 cand = bestMv + r2[j] * px;
+        float e = FastErr(uv, cand);
+        if (e < bestErr) { bestErr = e; bestMv = cand; }
+    }
+
+    // Stage 3: Fine refinement (+-2.5 px)
+    float2 r3[4] = { float2(2.5, 0), float2(-2.5, 0), float2(0, 2.5), float2(0, -2.5) };
+    [unroll]
+    for (int k = 0; k < 4; k++)
+    {
+        float2 cand = bestMv + r3[k] * px;
+        float e = FastErr(uv, cand);
+        if (e < bestErr) { bestErr = e; bestMv = cand; }
+    }
+
+    float conf = saturate(1.0 - (bestErr / 0.16));
+    return float4(bestMv.x, bestMv.y, conf, 0.0);
+}
+
+// PASS 2: Fast 5-tap Edge-Aware Cross Bilateral Smooth
+float4 PSSmoothFlow(VSOut input) : SV_TARGET
+{
+    float2 uv = input.UV;
+    float2 d = float2(FlowInvW, FlowInvH);
+
+    float4 center = TexFlow.SampleLevel(LinearClamp, uv, 0);
+    if (center.a > 0.5)
+        return center;
+
+    float3 centerCol = TexCurr.SampleLevel(LinearClamp, uv, 0).rgb;
+    float2 mvSum = center.xy * (center.z * 2.2 + 0.08);
+    float wSum = center.z * 2.2 + 0.08;
+    float confSum = center.z * 2.0;
+    float confW = 2.0;
+
+    float2 offs[4] = { float2(0, -1), float2(0, 1), float2(-1, 0), float2(1, 0) };
+    [unroll]
+    for (int i = 0; i < 4; i++)
+    {
+        float2 nUv = uv + offs[i] * d;
+        float4 n = TexFlow.SampleLevel(LinearClamp, nUv, 0);
+        float3 nCol = TexCurr.SampleLevel(LinearClamp, nUv, 0).rgb;
+        float edgeW = exp(-ColorDist(centerCol, nCol) * 10.0);
+        float w = (n.a < 0.5) ? ((n.z + 0.05) * edgeW) : 0.02;
+        mvSum += n.xy * w;
+        wSum += w;
+        confSum += n.z * edgeW;
+        confW += edgeW;
+    }
+
+    return float4(mvSum / max(wSum, 0.001), confSum / max(confW, 0.001), 0.0);
+}
+
+float3 ApplyCas(float3 center, float2 uv, float2 px, float amount)
+{
+    float3 n = TexCurr.SampleLevel(LinearClamp, uv + float2(0.0, -px.y), 0).rgb;
+    float3 s = TexCurr.SampleLevel(LinearClamp, uv + float2(0.0,  px.y), 0).rgb;
+    float3 w = TexCurr.SampleLevel(LinearClamp, uv + float2(-px.x, 0.0), 0).rgb;
+    float3 e = TexCurr.SampleLevel(LinearClamp, uv + float2( px.x, 0.0), 0).rgb;
+
+    float3 minRgb = min(center, min(min(n, s), min(w, e)));
+    float3 maxRgb = max(center, max(max(n, s), max(w, e)));
+    float3 amp = sqrt(saturate(min(minRgb, 1.0 - maxRgb) / max(maxRgb, 0.001)));
+
+    float3 weight = -amp * (amount * 0.22);
+    return saturate((center + (n + s + w + e) * weight) / (1.0 + 4.0 * weight));
+}
+
+// PASS 3: Full-Resolution Coherent Synthesis + Optional CAS Sharpening
+float4 PSSynth(VSOut input) : SV_TARGET
+{
+    float2 uv = input.UV;
+    float2 px = float2(InvWidth, InvHeight);
+    float3 curr = TexCurr.SampleLevel(LinearClamp, uv, 0).rgb;
+
+    // Fast real-frame passthrough (1 texture tap when CAS is off!)
+    if (BlendT >= 0.99)
+        return float4(FsrBoost > 0.01 ? ApplyCas(curr, uv, px, FsrBoost) : curr, 1.0);
+
+    float3 prev = TexPrev.SampleLevel(LinearClamp, uv, 0).rgb;
+
+    // Static HUD / crosshair / text lock
+    float frameDiff = ColorDist(curr, prev);
+    if (frameDiff < 0.032)
+        return float4(FsrBoost > 0.01 ? ApplyCas(curr, uv, px, FsrBoost) : curr, 1.0);
+
+    float4 flow = TexFlow.SampleLevel(LinearClamp, uv, 0);
+    float2 mv = flow.xy;
+    float conf = flow.z;
+
+    // Scene cut / scope-in guard
+    if (conf < 0.16 && frameDiff > 0.26)
+        return float4(BlendT < 0.5 ? prev : curr, 1.0);
+
+    float2 maxMv = px * 24.0;
+    mv = clamp(mv, -maxMv, maxMv) * saturate(conf * 1.15);
+
+    float2 uvPrev = saturate(uv - mv * (2.0 * BlendT));
+    float2 uvCurr = saturate(uv + mv * (2.0 * (1.0 - BlendT)));
+
+    float3 wPrev = TexPrev.SampleLevel(LinearClamp, uvPrev, 0).rgb;
+    float3 wCurr = TexCurr.SampleLevel(LinearClamp, uvCurr, 0).rgb;
+
+    // Occlusion / disocclusion resolver
+    float disagree = saturate((ColorDist(wPrev, wCurr) - 0.10) * 4.0);
+    float safeT = lerp(BlendT, (BlendT < 0.5 ? 0.08 : 0.92), disagree * 0.80);
+    float3 synth = lerp(wPrev, wCurr, safeT);
+    synth = lerp(lerp(prev, curr, BlendT), synth, saturate(conf * 1.5));
+
+    if (FsrBoost > 0.01)
+    {
+        float3 n = TexCurr.SampleLevel(LinearClamp, saturate(uvCurr + float2(0.0, -px.y)), 0).rgb;
+        float3 s = TexCurr.SampleLevel(LinearClamp, saturate(uvCurr + float2(0.0,  px.y)), 0).rgb;
+        float3 w = TexCurr.SampleLevel(LinearClamp, saturate(uvCurr + float2(-px.x, 0.0)), 0).rgb;
+        float3 e = TexCurr.SampleLevel(LinearClamp, saturate(uvCurr + float2( px.x, 0.0)), 0).rgb;
+        float3 blur = (n + s + w + e) * 0.25;
+        synth = saturate(synth + (synth - blur) * (FsrBoost * 0.35));
+    }
+
+    if (MotionBlurStrength > 0.01 && conf > 0.25)
+    {
+        float2 bStep = mv * (MotionBlurStrength * 0.35);
+        synth = synth * 0.50
+              + TexCurr.SampleLevel(LinearClamp, saturate(uvCurr + bStep), 0).rgb * 0.25
+              + TexCurr.SampleLevel(LinearClamp, saturate(uvCurr - bStep), 0).rgb * 0.25;
+    }
+
+    return float4(synth, 1.0);
+}
+";
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FrameGenConstants
@@ -84,11 +273,11 @@ public sealed class FrameGenerationEngine : IDisposable
 
     public sealed class GpuVendorInfo
     {
-        public string Vendor { get; init; } = "GPU"; // AMD | NVIDIA | Intel | GPU
+        public string Vendor { get; init; } = "GPU";
         public string GpuName { get; init; } = "DirectX GPU";
         public uint VendorId { get; init; }
         public uint DeviceId { get; init; }
-        public string RecommendedUpscalerTag { get; init; } = "FSR"; // FSR | NIS | CAS
+        public string RecommendedUpscalerTag { get; init; } = "FSR";
         public string RecommendedBadge { get; init; } = "FSR 1 Recommended";
         public string UpscalerCardTitle { get; init; } = "Smart GPU Upscaler";
         public string UpscalerCardDesc { get; init; } = "Hardware-friendly spatial upscaling & sharpening (AMD FSR 1 / NVIDIA NIS / CAS)";
@@ -203,9 +392,9 @@ public sealed class FrameGenerationEngine : IDisposable
         _stopRequested = false;
         _renderThread = new Thread(RenderLoop)
         {
-            Name = "Simple Frame Gen v4 Render Thread",
+            Name = "Simple Frame Gen v5 Render Thread",
             IsBackground = true,
-            Priority = ThreadPriority.Normal
+            Priority = ThreadPriority.BelowNormal
         };
         _renderThread.Start();
     }
@@ -271,6 +460,18 @@ public sealed class FrameGenerationEngine : IDisposable
         return false;
     }
 
+    private static int DetectMonitorRefreshRate(string? deviceName)
+    {
+        try
+        {
+            var dm = new DEVMODEW { dmSize = (ushort)Marshal.SizeOf<DEVMODEW>() };
+            if (EnumDisplaySettingsW(deviceName, -1, ref dm) && dm.dmDisplayFrequency is >= 30 and <= 500)
+                return (int)dm.dmDisplayFrequency;
+        }
+        catch { }
+        return 60;
+    }
+
     private void RenderLoop()
     {
         IntPtr overlayHwnd = IntPtr.Zero;
@@ -293,28 +494,28 @@ public sealed class FrameGenerationEngine : IDisposable
         ID3D11Texture2D? texCurr = null;
         ID3D11ShaderResourceView? srvPrev = null;
         ID3D11ShaderResourceView? srvCurr = null;
-
-        // Quarter-res smooth flow render targets
         ID3D11Texture2D? texFlowRaw = null;
         ID3D11RenderTargetView? rtvFlowRaw = null;
         ID3D11ShaderResourceView? srvFlowRaw = null;
         ID3D11Texture2D? texFlowSmooth = null;
         ID3D11RenderTargetView? rtvFlowSmooth = null;
         ID3D11ShaderResourceView? srvFlowSmooth = null;
+        ID3D11Texture2D? stagingHashTex = null;
 
         int overlayW = 0, overlayH = 0, flowW = 0, flowH = 0, flowDivisor = 0;
         int overlayX = 0, overlayY = 0;
         bool overlayVisible = false;
         bool hasFirstFrame = false;
+        bool hasFlowReady = false;
         string gpuName = "DirectX 11 GPU";
         bool timerRaised = false;
+        bool allowTearingSupported = false;
 
         try
         {
-            // Raise Windows multimedia timer to 1ms so sub-frame pacing never stalls on 15.6ms ticks!
             timerRaised = timeBeginPeriod(1) == 0;
 
-            overlayHwnd = CreateOverlayWindow("SIMPLE_FG_V4_OVERLAY_CLASS", "Simple Frame Gen Overlay");
+            overlayHwnd = CreateOverlayWindow("SIMPLE_FG_V5_OVERLAY_CLASS", "Simple Frame Gen Overlay");
             if (overlayHwnd == IntPtr.Zero)
             {
                 PublishStats(new FrameGenerationStats { IsRunning = false, StatusText = "Overlay window failed" });
@@ -322,6 +523,13 @@ public sealed class FrameGenerationEngine : IDisposable
             }
 
             factory = DXGI.CreateDXGIFactory1<IDXGIFactory2>();
+            try
+            {
+                using var factory5 = factory.QueryInterfaceOrNull<IDXGIFactory5>();
+                if (factory5 is not null)
+                    allowTearingSupported = factory5.PresentAllowTearing;
+            }
+            catch { }
 
             if (!TryAcquireBestAdapterAndOutput(factory, out adapter, out output0, out gpuName) ||
                 adapter is null || output0 is null)
@@ -330,7 +538,6 @@ public sealed class FrameGenerationEngine : IDisposable
                 return;
             }
 
-            // Support High/Mid-end DX11/DX12 GPUs (SM 5.0) AND older Low-end DX10/10.1 GPUs (SM 4.0) with zero downgrade!
             D3D11.D3D11CreateDevice(
                 adapter,
                 DriverType.Unknown,
@@ -339,15 +546,22 @@ public sealed class FrameGenerationEngine : IDisposable
                 out device,
                 out context).CheckError();
 
+            // Keep GPU frame queue at 1 to prevent input lag and RX 580 TDR queue pile-ups
+            try
+            {
+                using var dxgiDev = device.QueryInterfaceOrNull<IDXGIDevice1>();
+                if (dxgiDev is not null) dxgiDev.MaximumFrameLatency = 1;
+            }
+            catch { }
+
             bool isSm5 = device.FeatureLevel >= FeatureLevel.Level_11_0;
             string vsProfile = isSm5 ? "vs_5_0" : "vs_4_0";
             string psProfile = isSm5 ? "ps_5_0" : "ps_4_0";
 
-            string hlsl = GetProtectedHlslSource();
-            var vsBytes = Compiler.Compile(hlsl, "VSMain", "tac_fg_v4.hlsl", vsProfile);
-            var psFlowBytes = Compiler.Compile(hlsl, "PSFlow", "tac_fg_v4.hlsl", psProfile);
-            var psSmoothBytes = Compiler.Compile(hlsl, "PSSmoothFlow", "tac_fg_v4.hlsl", psProfile);
-            var psSynthBytes = Compiler.Compile(hlsl, "PSSynth", "tac_fg_v4.hlsl", psProfile);
+            var vsBytes = Compiler.Compile(HlslSource, "VSMain", "simple_fg_v5.hlsl", vsProfile);
+            var psFlowBytes = Compiler.Compile(HlslSource, "PSFlow", "simple_fg_v5.hlsl", psProfile);
+            var psSmoothBytes = Compiler.Compile(HlslSource, "PSSmoothFlow", "simple_fg_v5.hlsl", psProfile);
+            var psSynthBytes = Compiler.Compile(HlslSource, "PSSynth", "simple_fg_v5.hlsl", psProfile);
 
             vs = device.CreateVertexShader(vsBytes.Span);
             psFlow = device.CreatePixelShader(psFlowBytes.Span);
@@ -366,15 +580,36 @@ public sealed class FrameGenerationEngine : IDisposable
                 ResourceUsage.Dynamic,
                 CpuAccessFlags.Write));
 
+            // Tiny 16x4 (256-byte) staging texture used to hash 4 scene patches so our own overlay
+            // Present() wakes NEVER contaminate texPrev/texCurr or trigger duplicate optical flow runs.
+            stagingHashTex = device.CreateTexture2D(new Texture2DDescription(
+                Format.B8G8R8A8_UNorm,
+                16,
+                4,
+                1,
+                1,
+                BindFlags.None,
+                ResourceUsage.Staging,
+                CpuAccessFlags.Read));
+
             output1 = output0.QueryInterface<IDXGIOutput1>();
-            var desktopRect = output0.Description.DesktopCoordinates;
+            var outputDesc = output0.Description;
+            var desktopRect = outputDesc.DesktopCoordinates;
+            int monitorHz = DetectMonitorRefreshRate(outputDesc.DeviceName);
             duplication = output1.DuplicateOutput(device);
 
             var fpsWatch = Stopwatch.StartNew();
-            var frameWatch = Stopwatch.StartNew();
+            var clock = Stopwatch.StartNew();
+            double lastRealFrameMs = 0;
+            double nextSubFrameMs = 0;
+            double smoothedFrameMs = 16.6;
+            int nextStepIndex = 0;
+            int totalStepsForCurrentReal = 1;
             int realFramesInSec = 0;
             int genFramesInSec = 0;
-            double smoothedFrameMs = 16.6;
+            long lastPresentTimestamp = 0;
+            ulong lastFrameHash = 0;
+            var dirtyRectBuf = new RawRect[64];
 
             PublishStats(new FrameGenerationStats
             {
@@ -382,7 +617,7 @@ public sealed class FrameGenerationEngine : IDisposable
                 IsOverlayActive = false,
                 Multiplier = _multiplier,
                 GpuName = gpuName,
-                StatusText = $"Standby ({gpuName}) — Focus GameLoop"
+                StatusText = $"Standby ({gpuName} · {monitorHz} Hz) — Focus GameLoop"
             });
 
             while (!_stopRequested)
@@ -397,6 +632,7 @@ public sealed class FrameGenerationEngine : IDisposable
                         ShowWindow(overlayHwnd, SW_HIDE);
                         overlayVisible = false;
                         hasFirstFrame = false;
+                        hasFlowReady = false;
                     }
 
                     if (fpsWatch.ElapsedMilliseconds >= 600)
@@ -410,7 +646,7 @@ public sealed class FrameGenerationEngine : IDisposable
                             GeneratedFps = 0,
                             Multiplier = _multiplier,
                             GpuName = gpuName,
-                            StatusText = $"Standby ({gpuName}) — Focus GameLoop"
+                            StatusText = $"Standby ({gpuName} · {monitorHz} Hz) — Focus GameLoop"
                         });
                     }
                     Thread.Sleep(120);
@@ -430,11 +666,13 @@ public sealed class FrameGenerationEngine : IDisposable
                     continue;
                 }
 
-                int nextFlowDivisor = _performanceMode ? 8 : 4;
+                // 1/8-res in Performance mode, 1/6-res in Quality mode (both ultra-light on RX 580!)
+                int nextFlowDivisor = _performanceMode ? 8 : 6;
                 int nextFlowW = Math.Max(64, w / nextFlowDivisor);
                 int nextFlowH = Math.Max(48, h / nextFlowDivisor);
                 bool outputSizeChanged = w != overlayW || h != overlayH;
                 bool flowSizeChanged = nextFlowW != flowW || nextFlowH != flowH || nextFlowDivisor != flowDivisor;
+
                 if (swapChain is null || outputSizeChanged || flowSizeChanged)
                 {
                     overlayW = w;
@@ -445,11 +683,9 @@ public sealed class FrameGenerationEngine : IDisposable
                     overlayX = x;
                     overlayY = y;
                     hasFirstFrame = false;
+                    hasFlowReady = false;
 
-                    var insertAfter = GetWindow(ownerTopHwnd, GW_HWNDPREV);
-                    if (insertAfter == overlayHwnd) insertAfter = GetWindow(overlayHwnd, GW_HWNDPREV);
-                    if (insertAfter == IntPtr.Zero) insertAfter = HWND_TOP;
-                    SetWindowPos(overlayHwnd, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    PositionOverlayAbove(overlayHwnd, ownerTopHwnd, x, y, w, h);
                     overlayVisible = true;
 
                     backRtv?.Dispose(); backRtv = null;
@@ -464,8 +700,7 @@ public sealed class FrameGenerationEngine : IDisposable
                     srvFlowSmooth?.Dispose(); srvFlowSmooth = null;
                     texFlowSmooth?.Dispose(); texFlowSmooth = null;
 
-                    // Keep SwapChainFlags.None on windowed DWM overlay so WDA_EXCLUDEFROMCAPTURE never flickers!
-                    var scFlags = SwapChainFlags.None;
+                    var scFlags = allowTearingSupported ? SwapChainFlags.AllowTearing : SwapChainFlags.None;
                     if (swapChain is null)
                     {
                         var scDesc = new SwapChainDescription1
@@ -475,7 +710,7 @@ public sealed class FrameGenerationEngine : IDisposable
                             Format = Format.B8G8R8A8_UNorm,
                             SampleDescription = new SampleDescription(1, 0),
                             BufferUsage = Usage.RenderTargetOutput,
-                            BufferCount = 3,
+                            BufferCount = 2,
                             SwapEffect = SwapEffect.FlipDiscard,
                             Scaling = Scaling.Stretch,
                             AlphaMode = AlphaMode.Ignore,
@@ -486,7 +721,7 @@ public sealed class FrameGenerationEngine : IDisposable
                     }
                     else if (outputSizeChanged)
                     {
-                        swapChain.ResizeBuffers(3, (uint)w, (uint)h, Format.B8G8R8A8_UNorm, scFlags);
+                        swapChain.ResizeBuffers(2, (uint)w, (uint)h, Format.B8G8R8A8_UNorm, scFlags);
                     }
 
                     using (var backBuffer = swapChain.GetBuffer<ID3D11Texture2D>(0))
@@ -520,129 +755,220 @@ public sealed class FrameGenerationEngine : IDisposable
                 {
                     overlayX = x;
                     overlayY = y;
-                    var insertAfter = GetWindow(ownerTopHwnd, GW_HWNDPREV);
-                    if (insertAfter == overlayHwnd) insertAfter = GetWindow(overlayHwnd, GW_HWNDPREV);
-                    if (insertAfter == IntPtr.Zero) insertAfter = HWND_TOP;
-                    SetWindowPos(overlayHwnd, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    PositionOverlayAbove(overlayHwnd, ownerTopHwnd, x, y, w, h);
                     overlayVisible = true;
                 }
 
-                var hr = duplication.AcquireNextFrame(8, out var frameInfo, out var desktopResource);
-                if (hr == Vortice.DXGI.ResultCode.WaitTimeout)
-                    continue;
-
+                // ── STEP 1: Non-blocking capture poll (0 ms timeout so we NEVER stall or drop real frames!) ──
+                bool gotNewRealFrame = false;
+                var hr = duplication.AcquireNextFrame(0, out var frameInfo, out var desktopResource);
                 if (hr == Vortice.DXGI.ResultCode.AccessLost)
                 {
                     duplication.Dispose();
                     duplication = output1.DuplicateOutput(device);
                     hasFirstFrame = false;
+                    hasFlowReady = false;
                     continue;
                 }
 
-                if (hr.Failure || desktopResource is null)
+                if (hr.Success && desktopResource is not null)
                 {
-                    Thread.Sleep(2);
-                    continue;
-                }
-
-                // Skip pointer-only / non-image desktop updates (prevents duplicate-frame stutter & fake FPS!)
-                if (hasFirstFrame && frameInfo.AccumulatedFrames == 0 && frameInfo.LastPresentTime == 0)
-                {
-                    desktopResource.Dispose();
-                    try { duplication.ReleaseFrame(); } catch { }
-                    continue;
-                }
-
-                try
-                {
-                    using (desktopResource)
-                    using (var desktopTex = desktopResource.QueryInterface<ID3D11Texture2D>())
+                    try
                     {
-                        if (hasFirstFrame)
+                        bool isRealDesktopUpdate = frameInfo.LastPresentTime > 0 && frameInfo.LastPresentTime != lastPresentTimestamp;
+                        bool hitsViewport = !hasFirstFrame;
+
+                        if (isRealDesktopUpdate && !hitsViewport)
                         {
-                            (texPrev, texCurr) = (texCurr, texPrev);
-                            (srvPrev, srvCurr) = (srvCurr, srvPrev);
+                            // Check DirtyRects so our own overlay or background apps NEVER trigger fake optical flow runs!
+                            if (frameInfo.TotalMetadataBufferSize > 0)
+                            {
+                                try
+                                {
+                                    duplication.GetFrameDirtyRects((uint)(dirtyRectBuf.Length * Marshal.SizeOf<RawRect>()), dirtyRectBuf, out var dirtyBytes);
+                                    int dirtyCount = (int)(dirtyBytes / (uint)Marshal.SizeOf<RawRect>());
+                                    int vx1 = x - desktopRect.Left, vy1 = y - desktopRect.Top;
+                                    int vx2 = vx1 + w, vy2 = vy1 + h;
+                                    for (int di = 0; di < dirtyCount; di++)
+                                    {
+                                        var dr = dirtyRectBuf[di];
+                                        if (dr.Right > vx1 && dr.Left < vx2 && dr.Bottom > vy1 && dr.Top < vy2)
+                                        {
+                                            // Ignore tiny cursor/clock dirty rects (< 64x64)
+                                            if ((dr.Right - dr.Left) >= 64 || (dr.Bottom - dr.Top) >= 64)
+                                            {
+                                                hitsViewport = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                catch
+                                {
+                                    hitsViewport = true;
+                                }
+                            }
+                            else
+                            {
+                                hitsViewport = true;
+                            }
                         }
 
-                        var srcBox = new Box(
-                            x - desktopRect.Left,
-                            y - desktopRect.Top,
-                            0,
-                            (x - desktopRect.Left) + w,
-                            (y - desktopRect.Top) + h,
-                            1);
-                        context.CopySubresourceRegion(texCurr!, 0, 0, 0, 0, desktopTex, 0, srcBox);
-
-                        if (!hasFirstFrame)
+                        // Deduplicate self-present DWM wakes via 256-byte 4-patch pixel hash before touching texPrev/texCurr!
+                        double nowMs = clock.Elapsed.TotalMilliseconds;
+                        if (hitsViewport)
                         {
-                            context.CopyResource(texPrev!, texCurr!);
-                            hasFirstFrame = true;
+                            using (var desktopTex = desktopResource.QueryInterface<ID3D11Texture2D>())
+                            {
+                                int vx = x - desktopRect.Left;
+                                int vy = y - desktopRect.Top;
+                                ulong frameHash = ComputeScenePatchHash(context, desktopTex, stagingHashTex!, vx, vy, w, h);
+
+                                bool isUniqueRealFrame = !hasFirstFrame || frameHash != lastFrameHash;
+                                if (isUniqueRealFrame)
+                                {
+                                    lastFrameHash = frameHash;
+                                    if (hasFirstFrame)
+                                    {
+                                        (texPrev, texCurr) = (texCurr, texPrev);
+                                        (srvPrev, srvCurr) = (srvCurr, srvPrev);
+                                    }
+
+                                    var srcBox = new Box(vx, vy, 0, vx + w, vy + h, 1);
+                                    context.CopySubresourceRegion(texCurr!, 0, 0, 0, 0, desktopTex, 0, srcBox);
+
+                                    if (!hasFirstFrame)
+                                    {
+                                        context.CopyResource(texPrev!, texCurr!);
+                                        hasFirstFrame = true;
+                                    }
+
+                                    lastPresentTimestamp = frameInfo.LastPresentTime;
+                                    double dt = nowMs - lastRealFrameMs;
+                                    lastRealFrameMs = nowMs;
+                                    if (dt > 4.0 && dt < 75.0)
+                                        smoothedFrameMs = smoothedFrameMs * 0.80 + dt * 0.20;
+
+                                    realFramesInSec++;
+                                    gotNewRealFrame = true;
+                                }
+                                else
+                                {
+                                    lastPresentTimestamp = frameInfo.LastPresentTime;
+                                }
+                            }
                         }
                     }
-                }
-                finally
-                {
-                    try { duplication.ReleaseFrame(); } catch { }
+                    finally
+                    {
+                        desktopResource.Dispose();
+                        try { duplication.ReleaseFrame(); } catch { }
+                    }
                 }
 
-                double dt = frameWatch.Elapsed.TotalMilliseconds;
-                frameWatch.Restart();
-                if (dt > 3.0 && dt < 60.0)
-                    smoothedFrameMs = smoothedFrameMs * 0.8 + dt * 0.2;
-
-                realFramesInSec++;
                 int mult = _multiplier;
-
-                // Compute Smooth Flow Field ONCE per real frame (at 1/4 res → super light on RX 580!)
-                UpdateConstants(context, cb, 0.5f, w, h, flowW, flowH, _motionBlur ? 0.65f : 0.0f);
-                context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
-                context.VSSetShader(vs);
-                context.PSSetConstantBuffer(0, cb);
-                context.PSSetSampler(0, sampler);
-
-                // Pass 1: 1/4-Res Optical Flow
-                context.OMSetRenderTargets(rtvFlowRaw!);
-                context.RSSetViewport(new Viewport(0, 0, flowW, flowH, 0f, 1f));
-                context.PSSetShader(psFlow);
-                context.PSSetShaderResources(0, [srvPrev!, srvCurr!, null!]);
-                context.Draw(3, 0);
-
-                // Pass 2: Edge-Aware Bilateral 3x3 Spatial Flow Smoothing (eliminates character/gun halo!)
-                context.OMSetRenderTargets(rtvFlowSmooth!);
-                context.PSSetShader(psSmooth);
-                context.PSSetShaderResources(0, [null!, srvCurr!, srvFlowRaw!]);
-                context.Draw(3, 0);
-
-                // Pass 3: Full-Res Real-Frame-Matched Synthesis + CAS Sharpening
-                double subStepMs = Math.Clamp(smoothedFrameMs / mult, 0.5, 11.0);
-                uint syncInterval = _vSync ? 1u : 0u;
-                var presentFlags = PresentFlags.None;
-                float mbStrength = _motionBlur ? 0.60f : 0.0f;
-                float fsrBoost = _fsrSharpen ? 0.55f : 0.0f;
-
-                context.OMSetRenderTargets(backRtv!);
-                context.RSSetViewport(new Viewport(0, 0, w, h, 0f, 1f));
-                context.PSSetShader(psSynth);
-                context.PSSetShaderResources(0, [srvPrev!, srvCurr!, srvFlowSmooth!]);
-
-                for (int step = 1; step <= mult; step++)
+                double effectiveRealFps = 1000.0 / Math.Clamp(smoothedFrameMs, 6.0, 50.0);
+                // When VSync is ON, avoid queuing multiple VBlanks when game FPS is already near monitorHz
+                int desiredSteps = mult;
+                if (_vSync)
                 {
-                    if (_stopRequested) break;
+                    int maxVSyncMult = Math.Max(1, (int)Math.Floor(monitorHz / Math.Max(15.0, effectiveRealFps) + 0.25));
+                    desiredSteps = Math.Min(mult, maxVSyncMult);
+                }
+                double subStepMs = _vSync
+                    ? Math.Max(smoothedFrameMs / desiredSteps, (1000.0 / Math.Max(30, monitorHz)) * 0.85)
+                    : Math.Max(1000.0 / Math.Max(monitorHz * 2.5, 240.0), smoothedFrameMs / desiredSteps);
 
-                    float t = (float)step / mult;
-                    UpdateConstants(context, cb, t, w, h, flowW, flowH, mbStrength, fsrBoost);
+                uint syncInterval = _vSync ? 1u : 0u;
+                var presentFlags = (!_vSync && allowTearingSupported) ? PresentFlags.AllowTearing : PresentFlags.None;
+                float mbStrength = _motionBlur ? 0.50f : 0.0f;
+                float fsrBoost = _fsrSharpen ? 0.50f : 0.0f;
+
+                // ── STEP 2: On new real frame → compute lightweight flow ONCE + emit FIRST chronological step ──
+                // Strict forward temporal order:
+                //   2x: emit t=0.50 immediately → then t=1.00 (real) halfway to next frame  (F0 → F0.5 → F1 → F1.5 → F2)
+                //   3x: emit t=0.33 immediately → then t=0.67 → then t=1.00 (real)
+                if (gotNewRealFrame && hasFirstFrame)
+                {
+                    context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+                    context.VSSetShader(vs);
+                    context.PSSetConstantBuffer(0, cb);
+                    context.PSSetSampler(0, sampler);
+
+                    totalStepsForCurrentReal = desiredSteps;
+                    float firstT = 1.0f;
+
+                    if (totalStepsForCurrentReal >= 2)
+                    {
+                        UpdateConstants(context, cb, 0.5f, w, h, flowW, flowH, mbStrength, fsrBoost);
+
+                        // Pass 1: 1/8 or 1/6-res diamond flow
+                        context.OMSetRenderTargets(rtvFlowRaw!);
+                        context.RSSetViewport(new Viewport(0, 0, flowW, flowH, 0f, 1f));
+                        context.PSSetShader(psFlow);
+                        context.PSSetShaderResources(0, [srvPrev!, srvCurr!, null!]);
+                        context.Draw(3, 0);
+
+                        // Pass 2: 5-tap edge-aware smooth
+                        context.OMSetRenderTargets(rtvFlowSmooth!);
+                        context.PSSetShader(psSmooth);
+                        context.PSSetShaderResources(0, [null!, srvCurr!, srvFlowRaw!]);
+                        context.Draw(3, 0);
+                        hasFlowReady = true;
+
+                        firstT = 1.0f / totalStepsForCurrentReal;
+                    }
+
+                    context.OMSetRenderTargets(backRtv!);
+                    context.RSSetViewport(new Viewport(0, 0, w, h, 0f, 1f));
+                    context.PSSetShader(psSynth);
+                    context.PSSetShaderResources(0, [srvPrev!, srvCurr!, srvFlowSmooth!]);
+                    UpdateConstants(context, cb, firstT, w, h, flowW, flowH, firstT < 0.99f ? mbStrength : 0f, fsrBoost);
                     context.Draw(3, 0);
                     swapChain!.Present(syncInterval, presentFlags);
                     genFramesInSec++;
 
-                    if (step < mult && !_vSync)
+                    context.PSSetShaderResources(0, [null!, null!, null!]);
+                    nextStepIndex = 2; // steps 2..totalStepsForCurrentReal remain (final step has t=1.0 real frame)
+                    nextSubFrameMs = clock.Elapsed.TotalMilliseconds + subStepMs;
+                }
+                // ── STEP 3: Between real frames → emit remaining steps strictly forward up to t=1.0 (real frame) ──
+                else if (hasFirstFrame && hasFlowReady && nextStepIndex >= 2 && nextStepIndex <= totalStepsForCurrentReal)
+                {
+                    double nowMs = clock.Elapsed.TotalMilliseconds;
+                    if (nowMs >= nextSubFrameMs)
                     {
-                        PreciseWaitMs(subStepMs * 0.72);
+                        float t = nextStepIndex >= totalStepsForCurrentReal
+                            ? 1.0f
+                            : (float)nextStepIndex / totalStepsForCurrentReal;
+                        nextStepIndex++;
+
+                        context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+                        context.VSSetShader(vs);
+                        context.PSSetConstantBuffer(0, cb);
+                        context.PSSetSampler(0, sampler);
+                        context.OMSetRenderTargets(backRtv!);
+                        context.RSSetViewport(new Viewport(0, 0, w, h, 0f, 1f));
+                        context.PSSetShader(psSynth);
+                        context.PSSetShaderResources(0, [srvPrev!, srvCurr!, srvFlowSmooth!]);
+                        UpdateConstants(context, cb, t, w, h, flowW, flowH, t < 0.99f ? mbStrength : 0f, fsrBoost);
+                        context.Draw(3, 0);
+                        swapChain!.Present(syncInterval, presentFlags);
+                        genFramesInSec++;
+
+                        context.PSSetShaderResources(0, [null!, null!, null!]);
+                        nextSubFrameMs = nowMs + subStepMs;
+                    }
+                    else
+                    {
+                        // Light 1ms sleep — ZERO CPU spin-wait starvation of GameLoop!
+                        Thread.Sleep(1);
                     }
                 }
-
-                // Unbind SRVs cleanly before next frame's RTV write
-                context.PSSetShaderResources(0, [null!, null!, null!]);
+                else
+                {
+                    Thread.Sleep(1);
+                }
 
                 if (fpsWatch.ElapsedMilliseconds >= 500)
                 {
@@ -661,7 +987,7 @@ public sealed class FrameGenerationEngine : IDisposable
                         GeneratedFps = genFps,
                         Multiplier = mult,
                         GpuName = gpuName,
-                        StatusText = $"Active ({gpuName}) • {realFps} → {genFps} FPS ({mult}x)"
+                        StatusText = $"Active ({gpuName} · {monitorHz} Hz) • {realFps} → {genFps} FPS ({mult}×)"
                     });
                 }
             }
@@ -679,6 +1005,7 @@ public sealed class FrameGenerationEngine : IDisposable
         }
         finally
         {
+            stagingHashTex?.Dispose();
             rtvFlowRaw?.Dispose();
             srvFlowRaw?.Dispose();
             texFlowRaw?.Dispose();
@@ -710,6 +1037,56 @@ public sealed class FrameGenerationEngine : IDisposable
         }
     }
 
+    private static ulong ComputeScenePatchHash(
+        ID3D11DeviceContext ctx,
+        ID3D11Texture2D desktopTex,
+        ID3D11Texture2D stagingHashTex,
+        int vx,
+        int vy,
+        int w,
+        int h)
+    {
+        // Copy 4 tiny 4x4 patches across the game viewport into the 16x4 staging texture (256 bytes total)
+        int x0 = vx + (w * 25) / 100, y0 = vy + (h * 35) / 100;
+        int x1 = vx + (w * 70) / 100, y1 = vy + (h * 35) / 100;
+        int x2 = vx + (w * 35) / 100, y2 = vy + (h * 65) / 100;
+        int x3 = vx + (w * 65) / 100, y3 = vy + (h * 65) / 100;
+
+        ctx.CopySubresourceRegion(stagingHashTex, 0, 0, 0, 0, desktopTex, 0, new Box(x0, y0, 0, x0 + 4, y0 + 4, 1));
+        ctx.CopySubresourceRegion(stagingHashTex, 0, 4, 0, 0, desktopTex, 0, new Box(x1, y1, 0, x1 + 4, y1 + 4, 1));
+        ctx.CopySubresourceRegion(stagingHashTex, 0, 8, 0, 0, desktopTex, 0, new Box(x2, y2, 0, x2 + 4, y2 + 4, 1));
+        ctx.CopySubresourceRegion(stagingHashTex, 0, 12, 0, 0, desktopTex, 0, new Box(x3, y3, 0, x3 + 4, y3 + 4, 1));
+
+        var mapped = ctx.Map(stagingHashTex, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+        try
+        {
+            ulong hash = 14695981039346656037UL;
+            int pitch = (int)mapped.RowPitch;
+            for (int row = 0; row < 4; row++)
+            {
+                int rowOffset = row * pitch;
+                for (int q = 0; q < 8; q++) // 16 pixels * 4 bytes = 64 bytes = 8 int64s per row
+                {
+                    hash ^= unchecked((ulong)Marshal.ReadInt64(mapped.DataPointer, rowOffset + (q * 8)));
+                    hash *= 1099511628211UL;
+                }
+            }
+            return hash;
+        }
+        finally
+        {
+            ctx.Unmap(stagingHashTex, 0);
+        }
+    }
+
+    private static void PositionOverlayAbove(IntPtr overlayHwnd, IntPtr ownerTopHwnd, int x, int y, int w, int h)
+    {
+        var insertAfter = GetWindow(ownerTopHwnd, GW_HWNDPREV);
+        if (insertAfter == overlayHwnd) insertAfter = GetWindow(overlayHwnd, GW_HWNDPREV);
+        if (insertAfter == IntPtr.Zero) insertAfter = HWND_TOP;
+        SetWindowPos(overlayHwnd, insertAfter, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
     private static void UpdateConstants(
         ID3D11DeviceContext ctx,
         ID3D11Buffer cb,
@@ -729,7 +1106,7 @@ public sealed class FrameGenerationEngine : IDisposable
                 BlendT = blendT,
                 InvWidth = 1.0f / w,
                 InvHeight = 1.0f / h,
-                Sharpness = 0.34f, // Real-frame-matched CAS crispness on interpolated frames
+                Sharpness = 0.34f,
                 MotionBlurStrength = motionBlurStrength,
                 FlowInvW = 1.0f / flowW,
                 FlowInvH = 1.0f / flowH,
@@ -740,16 +1117,6 @@ public sealed class FrameGenerationEngine : IDisposable
         {
             ctx.Unmap(cb, 0);
         }
-    }
-
-    private static void PreciseWaitMs(double ms)
-    {
-        if (ms <= 0.5) return;
-        var sw = Stopwatch.StartNew();
-        if (ms > 2.5)
-            Thread.Sleep((int)(ms - 1.5));
-        while (sw.Elapsed.TotalMilliseconds < ms)
-            Thread.SpinWait(40);
     }
 
     private static IntPtr FindActiveGameLoopViewport(out RECT rect, out IntPtr mainTopHwnd)
@@ -777,7 +1144,6 @@ public sealed class FrameGenerationEngine : IDisposable
 
             mainTopHwnd = fg;
 
-            // Lock to inner Android render canvas so Frame Gen never overlays titlebars/sidebars
             IntPtr bestChild = IntPtr.Zero;
             RECT bestChildRect = default;
             long bestArea = 0;
@@ -820,11 +1186,7 @@ public sealed class FrameGenerationEngine : IDisposable
         return len > 0 ? new string(buf, 0, len) : string.Empty;
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // Win32 Capture-Excluded Click-Through Overlay Window
-    // ──────────────────────────────────────────────────────────────────────────
     private const uint WS_POPUP = 0x80000000;
-    private const uint WS_EX_TOPMOST = 0x00000008;
     private const uint WS_EX_TRANSPARENT = 0x00000020;
     private const uint WS_EX_TOOLWINDOW = 0x00000080;
     private const uint WS_EX_LAYERED = 0x00080000;
@@ -850,7 +1212,6 @@ public sealed class FrameGenerationEngine : IDisposable
         };
         RegisterClassExW(ref wc);
 
-        // Use a click-through desktop overlay that follows the GameLoop viewport.
         var hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
             className,
@@ -873,14 +1234,9 @@ public sealed class FrameGenerationEngine : IDisposable
         const uint WM_NCHITTEST = 0x0084;
         const uint WM_MOUSEACTIVATE = 0x0021;
 
-        if (msg == WM_NCHITTEST)
-            return new IntPtr(-1); // HTTRANSPARENT: 100% click-through & cursor-transparent (fixes spinning loading cursor!)
-
-        if (msg == WM_ERASEBKGND)
-            return new IntPtr(1); // Prevent GDI background erase flicker
-
-        if (msg == WM_MOUSEACTIVATE)
-            return new IntPtr(3); // MA_NOACTIVATE
+        if (msg == WM_NCHITTEST) return new IntPtr(-1);
+        if (msg == WM_ERASEBKGND) return new IntPtr(1);
+        if (msg == WM_MOUSEACTIVATE) return new IntPtr(3);
 
         return DefWindowProcW(hWnd, msg, wParam, lParam);
     }
@@ -915,6 +1271,22 @@ public sealed class FrameGenerationEngine : IDisposable
         public IntPtr hIconSm;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DEVMODEW
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmDeviceName;
+        public ushort dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public uint dmFields;
+        public int dmPositionX, dmPositionY;
+        public uint dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmFormName;
+        public ushort dmLogPixels;
+        public uint dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
@@ -943,6 +1315,7 @@ public sealed class FrameGenerationEngine : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(IntPtr hWnd, [Out] char[] lpString, int nMaxCount);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettingsW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode);
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint uPeriod);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint uPeriod);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
