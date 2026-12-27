@@ -1013,17 +1013,25 @@
                            FontSize="13.5"
                            FontWeight="SemiBold"
                            Text="Simple" />
-                <Border x:Name="AppTitleBarBetaBadge"
-                        Visibility="Collapsed"
-                        Margin="7,0,0,0"
-                        Padding="6,1.5"
-                        CornerRadius="5"
-                        Background="#2E1418"
-                        BorderBrush="#7F1D28"
-                        BorderThickness="1"
-                        VerticalAlignment="Center">
-                    <TextBlock Text="BETA" FontSize="9.5" FontWeight="Bold" Foreground="#FB7185" />
-                </Border>
+                <TextBlock x:Name="AppTitleBarBetaBadge"
+                           Visibility="Collapsed"
+                           Margin="5,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="13.5"
+                           FontWeight="Bold"
+                           Text="beta">
+                    <TextBlock.Foreground>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.15,1">
+                            <GradientStop Color="#FFFFFF" Offset="0.0" />
+                            <GradientStop Color="#FECDD3" Offset="0.38" />
+                            <GradientStop Color="#FB7185" Offset="0.72" />
+                            <GradientStop Color="#EF4444" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </TextBlock.Foreground>
+                    <TextBlock.Effect>
+                        <DropShadowEffect Color="#EF4444" BlurRadius="10" ShadowDepth="0" Opacity="0.55" />
+                    </TextBlock.Effect>
+                </TextBlock>
             </StackPanel>
 
             <Button x:Name="PowerToolbarButton"

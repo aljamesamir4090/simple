@@ -4798,23 +4798,44 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         catch { }
     }
 
-    private void BetaProgramSwitchButton_Click(object sender, RoutedEventArgs e)
+    private async void BetaProgramSwitchButton_Click(object sender, RoutedEventArgs e)
     {
-        _savedSettings.BetaProgramEnabled = !_savedSettings.BetaProgramEnabled;
+        var nextBeta = !_savedSettings.BetaProgramEnabled;
+        _savedSettings.BetaProgramEnabled = nextBeta;
         SaveLocalSettings();
-        ApplyChannelBranding(_savedSettings.BetaProgramEnabled, updateShortcuts: true);
 
-        if (_savedSettings.DiscordRpcEnabled)
+        BetaProgramSwitchButton.IsEnabled = false;
+        BetaProgramSwitchButton.Content = "Restarting...";
+        ApplyChannelBranding(nextBeta, updateShortcuts: false);
+        ShowToast(nextBeta
+            ? "Switching to Simple Beta · Restarting app..."
+            : "Switching to Simple Stable · Restarting app...");
+
+        await Task.Run(() =>
         {
-            _ = Task.Run(_discordRpc.ClearAndDisconnect).ContinueWith(_ =>
+            try { _discordRpc.ClearAndDisconnect(); } catch { }
+            UpdateSimpleShortcutIcons(nextBeta);
+        });
+
+        await Task.Delay(350);
+
+        var exePath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+        {
+            var escapedExe = exePath.Replace("'", "''");
+            Process.Start(new ProcessStartInfo(
+                "powershell.exe",
+                $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"Start-Sleep -Milliseconds 650; Start-Process -FilePath '{escapedExe}'\"")
             {
-                Dispatcher.Invoke(() => _ = SyncDiscordPresenceAsync());
+                CreateNoWindow = true,
+                UseShellExecute = false
             });
+            Application.Current.Shutdown();
+            return;
         }
 
-        ShowToast(_savedSettings.BetaProgramEnabled
-            ? "Switched to Simple Beta Program · Logo & Discord updated."
-            : "Switched back to Simple Stable.");
+        BetaProgramSwitchButton.IsEnabled = true;
+        ApplyChannelBranding(nextBeta, updateShortcuts: false);
     }
 
     private void OpenBetaProgramButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory("Beta");
