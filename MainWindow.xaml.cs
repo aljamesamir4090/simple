@@ -499,22 +499,24 @@ public partial class MainWindow : Window
 
     private sealed class TacCloseStepUi
     {
-        public required Border CircleBorder { get; init; }
-        public required ScaleTransform CircleScale { get; init; }
-        public required System.Windows.Shapes.Ellipse PendingDot { get; init; }
-        public required System.Windows.Shapes.Path SpinnerArc { get; init; }
+        public required Grid Row { get; init; }
+        public required Canvas DotsCanvas { get; init; }
+        public required Storyboard DotsStoryboard { get; init; }
+        public required Grid SpinnerContainer { get; init; }
         public required RotateTransform SpinnerRotate { get; init; }
+        public required Border DoneCircle { get; init; }
+        public required ScaleTransform DoneScale { get; init; }
+        public required RotateTransform DoneRotate { get; init; }
         public required System.Windows.Shapes.Path CheckMark { get; init; }
-        public required TextBlock TitleText { get; init; }
-        public required TextBlock DetailText { get; init; }
+        public required TextBlock LabelText { get; init; }
     }
 
     private void BuildPowerMenu()
     {
-        var menu = new ContextMenu { Style = (Style)FindResource("LibraryContextMenuStyle") };
+        var menu = new ContextMenu { Style = (Style)FindResource("PowerContextMenuStyle") };
         var header = new StackPanel { Orientation = Orientation.Horizontal };
-        var icon = LucideIcons.Create("power", 14, Color.FromRgb(248, 113, 113));
-        icon.Margin = new Thickness(0, 0, 9, 0);
+        var icon = LucideIcons.Create("power", 13, Color.FromRgb(248, 113, 113));
+        icon.Margin = new Thickness(0, 0, 7, 0);
         header.Children.Add(icon);
         header.Children.Add(new TextBlock
         {
@@ -537,126 +539,205 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private static TacCloseStepUi CreateTacCloseStepRow(string title, string initialDetail, bool isLast)
+    private static TacCloseStepUi CreateTacCloseStepRow(string label, bool isLast)
     {
-        var circleScale = new ScaleTransform(1, 1);
-        var pendingDot = new System.Windows.Shapes.Ellipse
+        const double slotSize = 15.0;
+        const double dotSize = 3.2;
+
+        // ── State 1: 4-Dot Corner ↔ Orbital Swap Animation (strictly within 15×15) ──
+        var dotsRotate = new RotateTransform(0, slotSize / 2.0, slotSize / 2.0);
+        var dotsCanvas = new Canvas
         {
-            Width = 5,
-            Height = 5,
-            Fill = new SolidColorBrush(Color.FromRgb(94, 104, 122)),
+            Width = slotSize,
+            Height = slotSize,
+            ClipToBounds = true,
+            RenderTransform = dotsRotate
+        };
+
+        // 4 corner positions inside 15×15 (outermost edge = 2.0 .. 13.0, never larger than 15×15 circle)
+        // Plus slight inward curve positions on the inscribed circle during rotation
+        var cornerCoords = new (double cx, double cy, double rx, double ry)[]
+        {
+            (2.2, 2.2, 3.3, 3.3),   // Top-Left
+            (9.6, 2.2, 8.5, 3.3),   // Top-Right
+            (9.6, 9.6, 8.5, 8.5),   // Bottom-Right
+            (2.2, 9.6, 3.3, 8.5),   // Bottom-Left
+        };
+
+        var dotsStoryboard = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
+
+        // Rotate whole 4-dot group 90° during 0.50s..1.05s, then pause 0.50s at corners (total cycle 1.05s)
+        var rotAnim = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1050) };
+        rotAnim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));
+        rotAnim.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(500))));
+        rotAnim.KeyFrames.Add(new EasingDoubleKeyFrame(90, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1050)),
+            new CubicEase { EasingMode = EasingMode.EaseInOut }));
+        Storyboard.SetTarget(rotAnim, dotsCanvas);
+        Storyboard.SetTargetProperty(rotAnim, new PropertyPath("(UIElement.RenderTransform).(RotateTransform.Angle)"));
+        dotsStoryboard.Children.Add(rotAnim);
+
+        var dotBrush = new SolidColorBrush(Color.FromRgb(124, 134, 152));
+        for (int i = 0; i < 4; i++)
+        {
+            var (cx, cy, rx, ry) = cornerCoords[i];
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = dotSize,
+                Height = dotSize,
+                Fill = dotBrush
+            };
+            Canvas.SetLeft(dot, cx);
+            Canvas.SetTop(dot, cy);
+            dotsCanvas.Children.Add(dot);
+
+            // Pull slightly inward onto the circular orbit while rotating, then pop back to the 4 corners for 0.5s
+            var xAnim = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1050) };
+            xAnim.KeyFrames.Add(new LinearDoubleKeyFrame(cx, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(500))));
+            xAnim.KeyFrames.Add(new EasingDoubleKeyFrame(rx, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(775)),
+                new SineEase { EasingMode = EasingMode.EaseInOut }));
+            xAnim.KeyFrames.Add(new EasingDoubleKeyFrame(cx, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1050)),
+                new SineEase { EasingMode = EasingMode.EaseInOut }));
+            Storyboard.SetTarget(xAnim, dot);
+            Storyboard.SetTargetProperty(xAnim, new PropertyPath("(Canvas.Left)"));
+            dotsStoryboard.Children.Add(xAnim);
+
+            var yAnim = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1050) };
+            yAnim.KeyFrames.Add(new LinearDoubleKeyFrame(cy, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(500))));
+            yAnim.KeyFrames.Add(new EasingDoubleKeyFrame(ry, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(775)),
+                new SineEase { EasingMode = EasingMode.EaseInOut }));
+            yAnim.KeyFrames.Add(new EasingDoubleKeyFrame(cy, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1050)),
+                new SineEase { EasingMode = EasingMode.EaseInOut }));
+            Storyboard.SetTarget(yAnim, dot);
+            Storyboard.SetTargetProperty(yAnim, new PropertyPath("(Canvas.Top)"));
+            dotsStoryboard.Children.Add(yAnim);
+        }
+
+        // ── State 2: Spinning Loading Circle (exact 15×15) ──
+        var spinnerTrack = new System.Windows.Shapes.Ellipse
+        {
+            Width = slotSize,
+            Height = slotSize,
+            Stroke = new SolidColorBrush(Color.FromRgb(40, 48, 62)),
+            StrokeThickness = 1.8
+        };
+
+        var spinnerRotate = new RotateTransform(0, slotSize / 2.0, slotSize / 2.0);
+        var spinnerArc = new System.Windows.Shapes.Path
+        {
+            Width = slotSize,
+            Height = slotSize,
+            Data = Geometry.Parse("M 7.5,1 A 6.5,6.5 0 0 1 14,7.5"),
+            Stroke = new SolidColorBrush(Color.FromRgb(79, 142, 247)),
+            StrokeThickness = 1.9,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            RenderTransform = spinnerRotate
+        };
+
+        var spinnerContainer = new Grid
+        {
+            Width = slotSize,
+            Height = slotSize,
+            Visibility = Visibility.Collapsed
+        };
+        spinnerContainer.Children.Add(spinnerTrack);
+        spinnerContainer.Children.Add(spinnerArc);
+
+        // ── State 3: Green Circle + Animated Draw-In Checkmark (exact 15×15) ──
+        var doneScale = new ScaleTransform(0.55, 0.55);
+        var doneRotate = new RotateTransform(-45);
+        var doneTransformGroup = new TransformGroup();
+        doneTransformGroup.Children.Add(doneScale);
+        doneTransformGroup.Children.Add(doneRotate);
+
+        var checkMark = new System.Windows.Shapes.Path
+        {
+            Width = 9,
+            Height = 9,
+            Data = Geometry.Parse("M 1.2,4.8 L 3.8,7.3 L 7.9,2.1"),
+            Stroke = Brushes.White,
+            StrokeThickness = 1.75,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            StrokeDashArray = new DoubleCollection { 14, 14 },
+            StrokeDashOffset = 14,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var spinnerRotate = new RotateTransform(0, 8, 8);
-        var spinnerArc = new System.Windows.Shapes.Path
+        var doneCircle = new Border
         {
-            Width = 16,
-            Height = 16,
-            Data = Geometry.Parse("M 8,1.5 A 6.5,6.5 0 0 1 14.5,8"),
-            Stroke = new SolidColorBrush(Color.FromRgb(96, 165, 250)),
-            StrokeThickness = 2.1,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            RenderTransform = spinnerRotate,
-            Visibility = Visibility.Collapsed
-        };
-
-        var checkMark = new System.Windows.Shapes.Path
-        {
-            Width = 12,
-            Height = 12,
-            Data = Geometry.Parse("M 2,6.4 L 5,9.4 L 10.5,3"),
-            Stroke = Brushes.White,
-            StrokeThickness = 2.1,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Visibility = Visibility.Collapsed
-        };
-
-        var circleGrid = new Grid();
-        circleGrid.Children.Add(pendingDot);
-        circleGrid.Children.Add(spinnerArc);
-        circleGrid.Children.Add(checkMark);
-
-        var circleBorder = new Border
-        {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(Color.FromRgb(25, 29, 38)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(46, 54, 68)),
-            BorderThickness = new Thickness(1.2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 12, 0),
+            Width = slotSize,
+            Height = slotSize,
+            CornerRadius = new CornerRadius(slotSize / 2.0),
+            Background = new SolidColorBrush(Color.FromRgb(34, 197, 94)),
             RenderTransformOrigin = new Point(0.5, 0.5),
-            RenderTransform = circleScale,
-            Child = circleGrid
+            RenderTransform = doneTransformGroup,
+            Visibility = Visibility.Collapsed,
+            Child = checkMark
         };
 
-        var titleText = new TextBlock
+        var indicatorHost = new Grid
         {
-            Text = title,
-            FontSize = 12.8,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(180, 190, 206))
+            Width = slotSize,
+            Height = slotSize,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 11, 0)
         };
+        indicatorHost.Children.Add(dotsCanvas);
+        indicatorHost.Children.Add(spinnerContainer);
+        indicatorHost.Children.Add(doneCircle);
 
-        var detailText = new TextBlock
+        var labelText = new TextBlock
         {
-            Text = initialDetail,
-            FontSize = 11.2,
-            Foreground = new SolidColorBrush(Color.FromRgb(118, 128, 145)),
-            Margin = new Thickness(0, 2, 0, 0),
+            Text = label,
+            FontSize = 12.5,
+            FontWeight = FontWeights.Normal,
+            Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 164)),
+            VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
 
-        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        textStack.Children.Add(titleText);
-        textStack.Children.Add(detailText);
-
-        var rowGrid = new Grid { Margin = new Thickness(0, 0, 0, isLast ? 0 : 12) };
+        var rowGrid = new Grid { Margin = new Thickness(0, 0, 0, isLast ? 0 : 11) };
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(circleBorder, 0);
-        Grid.SetColumn(textStack, 1);
-        rowGrid.Children.Add(circleBorder);
-        rowGrid.Children.Add(textStack);
+        Grid.SetColumn(indicatorHost, 0);
+        Grid.SetColumn(labelText, 1);
+        rowGrid.Children.Add(indicatorHost);
+        rowGrid.Children.Add(labelText);
+
+        // Start the 4-dot pending animation immediately
+        dotsStoryboard.Begin();
 
         return new TacCloseStepUi
         {
-            CircleBorder = circleBorder,
-            CircleScale = circleScale,
-            PendingDot = pendingDot,
-            SpinnerArc = spinnerArc,
+            Row = rowGrid,
+            DotsCanvas = dotsCanvas,
+            DotsStoryboard = dotsStoryboard,
+            SpinnerContainer = spinnerContainer,
             SpinnerRotate = spinnerRotate,
+            DoneCircle = doneCircle,
+            DoneScale = doneScale,
+            DoneRotate = doneRotate,
             CheckMark = checkMark,
-            TitleText = titleText,
-            DetailText = detailText
+            LabelText = labelText
         };
     }
 
-    private void SetTacStepRunning(TacCloseStepUi step, string liveDetail, string footerText)
+    private void SetTacStepRunning(TacCloseStepUi step)
     {
         Dispatcher.Invoke(() =>
         {
-            step.PendingDot.Visibility = Visibility.Collapsed;
-            step.CheckMark.Visibility = Visibility.Collapsed;
-            step.SpinnerArc.Visibility = Visibility.Visible;
-            step.CircleBorder.Background = new SolidColorBrush(Color.FromRgb(22, 37, 62));
-            step.CircleBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(79, 142, 247));
-            step.TitleText.Foreground = new SolidColorBrush(Color.FromRgb(242, 244, 247));
-            step.DetailText.Foreground = new SolidColorBrush(Color.FromRgb(147, 197, 253));
-            step.DetailText.Text = liveDetail;
-            TacCloseFooterStatus.Text = footerText;
+            step.DotsStoryboard.Stop();
+            step.DotsCanvas.Visibility = Visibility.Collapsed;
+            step.DoneCircle.Visibility = Visibility.Collapsed;
+            step.SpinnerContainer.Visibility = Visibility.Visible;
 
-            var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(750))
+            step.LabelText.Foreground = new SolidColorBrush(Color.FromRgb(242, 244, 247));
+            step.LabelText.FontWeight = FontWeights.Medium;
+
+            var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(680))
             {
                 RepeatBehavior = RepeatBehavior.Forever
             };
@@ -664,47 +745,52 @@ public partial class MainWindow : Window
         });
     }
 
-    private void SetTacStepDone(TacCloseStepUi step, string doneDetail)
+    private void SetTacStepDone(TacCloseStepUi step)
     {
         Dispatcher.Invoke(() =>
         {
+            step.DotsStoryboard.Stop();
+            step.DotsCanvas.Visibility = Visibility.Collapsed;
             step.SpinnerRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            step.PendingDot.Visibility = Visibility.Collapsed;
-            step.SpinnerArc.Visibility = Visibility.Collapsed;
-            step.CheckMark.Visibility = Visibility.Visible;
+            step.SpinnerContainer.Visibility = Visibility.Collapsed;
 
-            step.CircleBorder.Background = new SolidColorBrush(Color.FromRgb(34, 197, 94));
-            step.CircleBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(74, 222, 128));
-            step.TitleText.Foreground = new SolidColorBrush(Color.FromRgb(234, 242, 237));
-            step.DetailText.Foreground = new SolidColorBrush(Color.FromRgb(134, 239, 172));
-            step.DetailText.Text = doneDetail;
+            step.DoneCircle.Visibility = Visibility.Visible;
+            step.LabelText.Foreground = new SolidColorBrush(Color.FromRgb(218, 230, 222));
+            step.LabelText.FontWeight = FontWeights.Normal;
 
-            var pop = new DoubleAnimation(0.45, 1.0, TimeSpan.FromMilliseconds(320))
+            var scalePop = new DoubleAnimation(0.50, 1.0, TimeSpan.FromMilliseconds(320))
             {
                 EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.55 }
             };
-            step.CircleScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-            step.CircleScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+            var rotSettle = new DoubleAnimation(-55, 0, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            var drawTick = new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(260))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(90),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+
+            step.DoneScale.BeginAnimation(ScaleTransform.ScaleXProperty, scalePop);
+            step.DoneScale.BeginAnimation(ScaleTransform.ScaleYProperty, scalePop);
+            step.DoneRotate.BeginAnimation(RotateTransform.AngleProperty, rotSettle);
+            step.CheckMark.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, drawTick);
         });
     }
 
     private void ShowTacCloseModal()
     {
-        TacCloseHeaderBadge.Background = new SolidColorBrush(Color.FromRgb(38, 24, 26));
-        TacCloseHeaderBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(82, 38, 43));
-        TacCloseHeaderIcon.Content = LucideIcons.Create("power", 18, Color.FromRgb(248, 113, 113));
-        TacCloseTitleText.Text = "Closing TAC & GameLoop";
-        TacCloseSubtitleText.Text = "Stopping emulator & anti-cheat processes live...";
-        TacCloseFooterStatus.Text = "Starting shutdown...";
+        TacCloseTitleText.Text = "Closing TAC Emulator";
         TacCloseDoneButton.Visibility = Visibility.Collapsed;
         TacCloseDoneButton.Opacity = 0;
 
         TacCloseOverlayLayer.Visibility = Visibility.Visible;
-        TacCloseOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))
+        TacCloseOverlayLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         });
-        var scaleIn = new DoubleAnimation(0.93, 1.0, TimeSpan.FromMilliseconds(240))
+        var scaleIn = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(220))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
@@ -714,13 +800,13 @@ public partial class MainWindow : Window
 
     private void TacCloseDoneButton_Click(object sender, RoutedEventArgs e)
     {
-        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(180))
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(160))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         fadeOut.Completed += (_, _) => TacCloseOverlayLayer.Visibility = Visibility.Collapsed;
         TacCloseOverlayLayer.BeginAnimation(OpacityProperty, fadeOut);
-        var scaleOut = new DoubleAnimation(1.0, 0.95, TimeSpan.FromMilliseconds(180))
+        var scaleOut = new DoubleAnimation(1.0, 0.95, TimeSpan.FromMilliseconds(160))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -736,17 +822,14 @@ public partial class MainWindow : Window
         try
         {
             TacCloseStepsPanel.Children.Clear();
-            var step1 = CreateTacCloseStepRow("Protect Audio & Lower Priority", "Waiting...", isLast: false);
-            var step2 = CreateTacCloseStepRow("Close GameLoop & PUBG Windows", "Waiting...", isLast: false);
-            var step3 = CreateTacCloseStepRow("Shutdown Android VM & Engine", "Waiting...", isLast: false);
-            var step4 = CreateTacCloseStepRow("Stop TAC & Background Services", "Waiting...", isLast: false);
-            var step5 = CreateTacCloseStepRow("Sync Simple & Offline Status", "Waiting...", isLast: true);
+            var step1 = CreateTacCloseStepRow("Protect audio & lower priority", isLast: false);
+            var step2 = CreateTacCloseStepRow("Close GameLoop & PUBG windows", isLast: false);
+            var step3 = CreateTacCloseStepRow("Shutdown Android VM & engine", isLast: false);
+            var step4 = CreateTacCloseStepRow("Stop TAC & background services", isLast: false);
+            var step5 = CreateTacCloseStepRow("Sync Simple & offline status", isLast: true);
 
             foreach (var s in new[] { step1, step2, step3, step4, step5 })
-            {
-                if (s.CircleBorder.Parent is Grid row)
-                    TacCloseStepsPanel.Children.Add(row);
-            }
+                TacCloseStepsPanel.Children.Add(s.Row);
 
             ShowTacCloseModal();
             SetHomeActionStatus("Closing TAC / GameLoop safely…", success: true);
@@ -766,11 +849,10 @@ public partial class MainWindow : Window
                 "GameLoopAssistant", "GameLoopDldSvr", "QMEmulatorService", "TenioDL", "tp3helper", "adb"
             };
 
-            // Step 1: Protect Audio & Lower Priority
-            SetTacStepRunning(step1, "Dropping emulator priority to prevent audio crackle...", "Step 1 of 5 · Protecting audio");
-            var loweredCount = await Task.Run(() =>
+            // Step 1: Protect audio & lower priority
+            SetTacStepRunning(step1);
+            await Task.Run(() =>
             {
-                int count = 0;
                 foreach (var name in uiProcessNames.Concat(engineProcessNames).Concat(tacServiceNames))
                 {
                     foreach (var proc in Process.GetProcessesByName(name))
@@ -778,27 +860,20 @@ public partial class MainWindow : Window
                         try
                         {
                             if (!proc.HasExited)
-                            {
                                 proc.PriorityClass = ProcessPriorityClass.BelowNormal;
-                                count++;
-                            }
                         }
                         catch { }
                         finally { proc.Dispose(); }
                     }
                 }
-                Thread.Sleep(240);
-                return count;
+                Thread.Sleep(320);
             });
-            SetTacStepDone(step1, loweredCount > 0
-                ? $"Lowered priority on {loweredCount} active process(es)"
-                : "Audio stream clear (no active emulator load)");
+            SetTacStepDone(step1);
 
             // Step 2: Gracefully close UI windows
-            SetTacStepRunning(step2, "Sending graceful close to GameLoop & PUBG windows...", "Step 2 of 5 · Closing windows");
-            var closedUiNames = await Task.Run(() =>
+            SetTacStepRunning(step2);
+            await Task.Run(() =>
             {
-                var closed = new List<string>();
                 foreach (var name in uiProcessNames)
                 {
                     foreach (var proc in Process.GetProcessesByName(name))
@@ -806,31 +881,24 @@ public partial class MainWindow : Window
                         try
                         {
                             if (proc.MainWindowHandle != IntPtr.Zero)
-                            {
                                 proc.CloseMainWindow();
-                                if (!closed.Contains(name)) closed.Add(name);
-                            }
                         }
                         catch { }
                         finally { proc.Dispose(); }
                     }
                 }
-                Thread.Sleep(320);
-                return closed;
+                Thread.Sleep(360);
             });
-            SetTacStepDone(step2, closedUiNames.Count > 0
-                ? $"Closed: {string.Join(", ", closedUiNames)}"
-                : "No open emulator windows");
+            SetTacStepDone(step2);
 
-            // Step 3: Shutdown Android VM & Engine gracefully (wait up to 5s, then staggered cleanup)
-            SetTacStepRunning(step3, "Waiting for Android VM (GLABox) & data.vhd to power off...", "Step 3 of 5 · Stopping Android VM");
-            var stoppedEngineNames = await Task.Run(() =>
+            // Step 3: Shutdown Android VM & engine
+            SetTacStepRunning(step3);
+            await Task.Run(() =>
             {
                 var deadline = Environment.TickCount64 + 5000;
                 while (Environment.TickCount64 < deadline && GameLoopSettingsBridge.IsGameLoopRunning(out _))
                     Thread.Sleep(220);
 
-                var stopped = new List<string>();
                 foreach (var name in uiProcessNames.Concat(engineProcessNames))
                 {
                     var procs = Process.GetProcessesByName(name);
@@ -846,7 +914,6 @@ public partial class MainWindow : Window
                                 proc.Kill(entireProcessTree: false);
                                 proc.WaitForExit(1000);
                                 killedAny = true;
-                                if (!stopped.Contains(name)) stopped.Add(name);
                             }
                         }
                         catch { }
@@ -856,18 +923,14 @@ public partial class MainWindow : Window
                     if (killedAny)
                         Thread.Sleep(160);
                 }
-                Thread.Sleep(220);
-                return stopped;
+                Thread.Sleep(280);
             });
-            SetTacStepDone(step3, stoppedEngineNames.Count > 0
-                ? $"Stopped VM/engine: {string.Join(", ", stoppedEngineNames)}"
-                : "Android VM & renderer powered off cleanly");
+            SetTacStepDone(step3);
 
-            // Step 4: Stop TAC & Background Services
-            SetTacStepRunning(step4, "Cleaning up TAC & background helper services...", "Step 4 of 5 · Stopping TAC services");
-            var stoppedTacNames = await Task.Run(() =>
+            // Step 4: Stop TAC & background services
+            SetTacStepRunning(step4);
+            await Task.Run(() =>
             {
-                var stopped = new List<string>();
                 foreach (var name in tacServiceNames)
                 {
                     var procs = Process.GetProcessesByName(name);
@@ -883,7 +946,6 @@ public partial class MainWindow : Window
                                 proc.Kill(entireProcessTree: false);
                                 proc.WaitForExit(800);
                                 killedAny = true;
-                                if (!stopped.Contains(name)) stopped.Add(name);
                             }
                         }
                         catch { }
@@ -893,16 +955,13 @@ public partial class MainWindow : Window
                     if (killedAny)
                         Thread.Sleep(120);
                 }
-                Thread.Sleep(240);
-                return stopped;
+                Thread.Sleep(300);
             });
-            SetTacStepDone(step4, stoppedTacNames.Count > 0
-                ? $"Stopped: {string.Join(", ", stoppedTacNames)}"
-                : "All TAC & background services already stopped");
+            SetTacStepDone(step4);
 
-            // Step 5: Sync Simple & restore Offline status
-            SetTacStepRunning(step5, "Syncing queued settings & updating status...", "Step 5 of 5 · Finalizing");
-            await Task.Delay(220);
+            // Step 5: Sync Simple & offline status
+            SetTacStepRunning(step5);
+            await Task.Delay(280);
 
             RestoreStreamerWindowStyle();
             if (_savedSettings.PendingGameLoopApply)
@@ -915,18 +974,11 @@ public partial class MainWindow : Window
             UpdateSaveBar();
             if (_selectedSettingsSection == "Storage") RefreshStorageScanAsync();
 
-            SetTacStepDone(step5, "Simple synced · GameLoop is now Offline");
+            SetTacStepDone(step5);
 
-            // Show completed header & animate Close button in
-            TacCloseHeaderBadge.Background = new SolidColorBrush(Color.FromRgb(20, 42, 28));
-            TacCloseHeaderBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(36, 98, 58));
-            TacCloseHeaderIcon.Content = LucideIcons.Create("check", 18, Color.FromRgb(74, 222, 128));
-            TacCloseTitleText.Text = "GameLoop & TAC Closed";
-            TacCloseSubtitleText.Text = "All emulator & TAC processes have been shut down cleanly.";
-            TacCloseFooterStatus.Text = "Done · Safe to close";
-
+            TacCloseTitleText.Text = "TAC Emulator Closed";
             TacCloseDoneButton.Visibility = Visibility.Visible;
-            TacCloseDoneButton.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240))
+            TacCloseDoneButton.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });

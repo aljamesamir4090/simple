@@ -412,14 +412,15 @@
         <Style x:Key="LibraryContextMenuItemStyle" TargetType="MenuItem">
             <Setter Property="Foreground" Value="#E7EAEE" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="12,8" />
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
                         <Border x:Name="MenuItemSurface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="7"
+                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
                         </Border>
@@ -439,9 +440,9 @@
         <Style x:Key="LibraryContextMenuStyle" TargetType="ContextMenu">
             <Setter Property="Foreground" Value="#E7EAEE" />
             <Setter Property="Background" Value="#181B20" />
-            <Setter Property="BorderBrush" Value="#2E333D" />
+            <Setter Property="BorderBrush" Value="#2C313B" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="4" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource LibraryContextMenuItemStyle}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -449,8 +450,59 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="5"
+                                CornerRadius="9"
+                                Padding="3"
+                                Effect="{StaticResource DropdownPopupShadow}">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Zero-Bezel Compact Power Menu -->
+        <Style x:Key="PowerContextMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#F1F4F8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="11,7" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="PowerItemSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="PowerItemSurface" Property="Background" Value="#281C20" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PowerContextMenuStyle" TargetType="ContextMenu">
+            <Setter Property="Foreground" Value="#F1F4F8" />
+            <Setter Property="Background" Value="#16191F" />
+            <Setter Property="BorderBrush" Value="#2A303B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource PowerContextMenuItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="0"
+                                ClipToBounds="True"
                                 Effect="{StaticResource DropdownPopupShadow}">
                             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </Border>
@@ -3101,47 +3153,33 @@
         <!-- In-App Live Close TAC Progress Modal -->
         <Grid x:Name="TacCloseOverlayLayer" Grid.RowSpan="2" Panel.ZIndex="105" Background="#B8000000" Visibility="Collapsed" Opacity="0">
             <Border x:Name="TacCloseDialogCard"
-                    Width="440" MaxWidth="480" Margin="24" Padding="22"
+                    Width="336" MaxWidth="360" Margin="24" Padding="22,20,22,18"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#161920" BorderBrush="#2B3240" BorderThickness="1" CornerRadius="16"
+                    Background="#15181E" BorderBrush="#282E3A" BorderThickness="1" CornerRadius="14"
                     RenderTransformOrigin="0.5,0.5"
                     Effect="{StaticResource DialogShadow}">
                 <Border.RenderTransform>
                     <ScaleTransform x:Name="TacCloseDialogScale" ScaleX="0.94" ScaleY="0.94" />
                 </Border.RenderTransform>
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,16">
-                        <Border x:Name="TacCloseHeaderBadge" Width="38" Height="38" CornerRadius="19"
-                                Background="#26181A" BorderBrush="#52262B" BorderThickness="1"
-                                VerticalAlignment="Center" Margin="0,0,13,0">
-                            <ContentControl x:Name="TacCloseHeaderIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TacCloseTitleText" FontSize="15.5" FontWeight="SemiBold" Foreground="#F2F4F7" Text="Closing TAC &amp; GameLoop" />
-                            <TextBlock x:Name="TacCloseSubtitleText" Margin="0,3,0,0" FontSize="12" Foreground="#8F9AA8"
-                                       TextWrapping="Wrap" Text="Shutting down emulator processes safely..." />
-                        </StackPanel>
-                    </DockPanel>
+                    <TextBlock x:Name="TacCloseTitleText"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="#F2F4F7"
+                               Margin="0,0,0,16"
+                               Text="Closing TAC Emulator" />
 
-                    <Border Background="#111318" BorderBrush="#242934" BorderThickness="1" CornerRadius="12" Padding="14,12">
-                        <StackPanel x:Name="TacCloseStepsPanel" />
-                    </Border>
+                    <StackPanel x:Name="TacCloseStepsPanel" />
 
-                    <DockPanel Margin="0,16,0,0">
-                        <Button x:Name="TacCloseDoneButton"
-                                DockPanel.Dock="Right"
-                                MinWidth="92" Padding="18,8"
-                                Content="Close"
-                                Click="TacCloseDoneButton_Click"
-                                Style="{StaticResource SettingsActionButtonStyle}"
-                                Visibility="Collapsed"
-                                Opacity="0" />
-                        <TextBlock x:Name="TacCloseFooterStatus"
-                                   VerticalAlignment="Center"
-                                   FontSize="11.5"
-                                   Foreground="#8892A0"
-                                   Text="Working..." />
-                    </DockPanel>
+                    <Button x:Name="TacCloseDoneButton"
+                            Margin="0,18,0,0"
+                            HorizontalAlignment="Right"
+                            MinWidth="82" Padding="16,7"
+                            Content="Close"
+                            Click="TacCloseDoneButton_Click"
+                            Style="{StaticResource SettingsActionButtonStyle}"
+                            Visibility="Collapsed"
+                            Opacity="0" />
                 </StackPanel>
             </Border>
         </Grid>
