@@ -39,6 +39,7 @@ public partial class PerformanceOverlayWindow : Window
     private static readonly Brush BarLatestBrush = Freeze(new SolidColorBrush(Color.FromRgb(24, 212, 107)));
 
     private readonly Func<int?>? _safeFpsProvider;
+    private readonly EtwPresentFpsMonitor _etwFpsMonitor = new();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
     private readonly Border[] _bars = new Border[BarCount];
     private readonly Queue<int> _fpsHistory = new(BarCount);
@@ -75,7 +76,11 @@ public partial class PerformanceOverlayWindow : Window
         _timer.Tick += MetricsTimer_Tick;
 
         SourceInitialized += (_, _) => ApplyOverlayWindowStyles();
-        Closed += (_, _) => _timer.Stop();
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _etwFpsMonitor.Dispose();
+        };
     }
 
     private static Brush Freeze(SolidColorBrush brush)
@@ -144,7 +149,7 @@ public partial class PerformanceOverlayWindow : Window
     private void ApplyWindowDimensions()
     {
         var baseWidth = _style == "Split" ? 248d : 252d;
-        var baseHeight = _style == "Split" ? 166d : 174d;
+        var baseHeight = _style == "Split" ? 176d : 174d;
         Width = Math.Ceiling(baseWidth * _scale);
         Height = Math.Ceiling(baseHeight * _scale);
         if (_isAttachedToGame) UpdateGameLoopAttachment();
@@ -166,8 +171,8 @@ public partial class PerformanceOverlayWindow : Window
         if (++_metricTick % 20 != 0) return;
         ReadHostMetrics();
 
-        // Strictly zero-ADB during active PUBG/game sessions: read FPS only from safe in-process DXGI stats (when Frame Gen is active).
-        var reading = _safeFpsProvider?.Invoke();
+        // Zero-ADB, zero-injection FPS: prefer Frame Gen live stats when active, otherwise real Windows ETW DXGI/DxgKrnl Present FPS!
+        var reading = _safeFpsProvider?.Invoke() ?? _etwFpsMonitor.GetCurrentFps();
         UpdateFpsDisplay(reading);
         MetricsSampled?.Invoke(reading, _lastCpuPercent, _lastRamGb);
     }
@@ -177,7 +182,7 @@ public partial class PerformanceOverlayWindow : Window
         var fpsLabel = reading is { } fps ? fps.ToString(CultureInfo.InvariantCulture) : "—";
         TelemetryFpsText.Text = fpsLabel;
         SplitFpsText.Text = fpsLabel;
-        SplitStatusLabel.Text = reading is null ? "Safe mode (no ADB)" : "Frame rate";
+        SplitStatusLabel.Text = reading is not null ? "Frame rate" : (_etwFpsMonitor.IsActive ? "Waiting for frames" : "Frame rate");
 
         if (reading is { } value)
         {
@@ -241,27 +246,10 @@ public partial class PerformanceOverlayWindow : Window
 
     private void UpdateGameLoopAttachment()
     {
-        var foreground = GetForegroundWindow();
-        if (foreground == IntPtr.Zero || IsIconic(foreground))
-        {
-            HideOverlay();
-            return;
-        }
-
-        var selfHandle = new WindowInteropHelper(this).Handle;
-        if (selfHandle != IntPtr.Zero && foreground == selfHandle)
-            return;
-
-        _ = GetWindowThreadProcessId(foreground, out var foregroundPid);
-        if (foregroundPid == 0 || !IsGameLoopGameProcess(foregroundPid))
-        {
-            HideOverlay();
-            return;
-        }
-
-        // Always anchor to the main emulator render window (even if a GameLoop keymap/dialog popup has focus)
-        var targetHwnd = FindPrimaryGameLoopWindow(foreground);
-        if (targetHwnd == IntPtr.Zero || IsIconic(targetHwnd) || !GetWindowRect(targetHwnd, out var bounds))
+        // Anchor directly to GameLoop's main render window so switching apps (Alt-Tab / Discord / Simple)
+        // keeps the FPS overlay cleanly attached to GameLoop instead of disappearing!
+        var targetHwnd = FindPrimaryGameLoopWindow(IntPtr.Zero);
+        if (targetHwnd == IntPtr.Zero || !IsWindowVisible(targetHwnd) || IsIconic(targetHwnd) || !GetWindowRect(targetHwnd, out var bounds))
         {
             HideOverlay();
             return;
@@ -303,7 +291,29 @@ public partial class PerformanceOverlayWindow : Window
             Show();
             ApplyOverlayWindowStyles();
         }
-        Topmost = true;
+
+        // Keep Topmost when GameLoop is active (fullscreen/borderless PUBG), and when another app is focused
+        // place the overlay cleanly right above GameLoop in Z-order so it stays visible on PUBG without covering other maximized apps!
+        var foreground = GetForegroundWindow();
+        uint fgPid = 0;
+        if (foreground != IntPtr.Zero) _ = GetWindowThreadProcessId(foreground, out fgPid);
+        bool gameLoopActive = fgPid != 0 && IsGameLoopGameProcess(fgPid);
+
+        var selfHandle = new WindowInteropHelper(this).Handle;
+        if (gameLoopActive)
+        {
+            if (!Topmost) Topmost = true;
+        }
+        else if (selfHandle != IntPtr.Zero)
+        {
+            if (Topmost) Topmost = false;
+            var aboveTarget = GetWindow(targetHwnd, GwHwndPrev);
+            if (aboveTarget != selfHandle)
+            {
+                IntPtr insertAfter = aboveTarget == IntPtr.Zero ? IntPtr.Zero : aboveTarget;
+                _ = SetWindowPos(selfHandle, insertAfter, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            }
+        }
     }
 
     private static IntPtr FindPrimaryGameLoopWindow(IntPtr fallbackForeground)
@@ -426,6 +436,22 @@ public partial class PerformanceOverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    private const uint GwHwndPrev = 3;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr handle);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

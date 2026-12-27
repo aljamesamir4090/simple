@@ -133,12 +133,12 @@
                             </RadialGradientBrush>
                         </Border.Background>
                     </Border>
-                    <StackPanel Margin="16,13,16,12" VerticalAlignment="Center">
+                    <StackPanel Margin="16,10,16,10" VerticalAlignment="Center">
                         <DockPanel>
                             <Ellipse x:Name="SplitStatusDot" DockPanel.Dock="Right" Width="7" Height="7" Fill="#F46D6D" VerticalAlignment="Center" />
                             <TextBlock x:Name="SplitStatusLabel" Text="Frame rate" FontSize="11.5" FontWeight="SemiBold" Foreground="#F46D6D" />
                         </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Bottom">
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Bottom">
                             <TextBlock x:Name="SplitFpsText"
                                        Text="—"
                                        FontSize="32"
