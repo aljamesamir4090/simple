@@ -1075,45 +1075,48 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <!-- Minimal Bottom Status Bar (clean, single-line, zero clutter) -->
+                    <!-- Sleek Floating Bottom Pill (Dynamic Island style — no full-width taskbar) -->
                     <Border Grid.Row="1"
-                            Height="38"
-                            Background="#0E1014"
-                            BorderBrush="#1A1E26"
-                            BorderThickness="0,1,0,0"
-                            Padding="40,0,28,0">
-                        <DockPanel LastChildFill="False">
-                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="HomeRendererPillButton"
-                                        Click="HomeRendererPillButton_Click"
-                                        Style="{StaticResource StatusFooterLinkStyle}"
-                                        ToolTip="Click to open Engine · GfxStream / Vulkan health">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse x:Name="HomeRendererDot" Width="6" Height="6" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="HomeRendererPillText" Text="GfxStream Vulkan" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,22"
+                            Background="#14171E"
+                            BorderBrush="#252B36"
+                            BorderThickness="1"
+                            CornerRadius="20"
+                            Padding="10,5"
+                            Effect="{StaticResource CardPreviewShadow}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="HomeRendererPillButton"
+                                    Click="HomeRendererPillButton_Click"
+                                    Style="{StaticResource StatusFooterLinkStyle}"
+                                    ToolTip="Click to open Engine · GfxStream / Vulkan health">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="HomeRendererDot" Width="6" Height="6" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="HomeRendererPillText" Text="GfxStream Vulkan" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
 
-                                <TextBlock Text="·" Foreground="#323846" FontSize="12" VerticalAlignment="Center" Margin="4,0" />
+                            <Border Width="1" Height="14" Background="#252B36" Margin="5,0" VerticalAlignment="Center" />
 
-                                <Button x:Name="HomeGpuGuardPillButton"
-                                        Click="HomeGpuGuardPillButton_Click"
-                                        Style="{StaticResource StatusFooterLinkStyle}"
-                                        ToolTip="Click to open Engine · GPU Black-Screen Crash Guard">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse x:Name="HomeGpuGuardDot" Width="6" Height="6" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="HomeGpuGuardPillText" Text="GPU Guard" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
+                            <Button x:Name="HomeGpuGuardPillButton"
+                                    Click="HomeGpuGuardPillButton_Click"
+                                    Style="{StaticResource StatusFooterLinkStyle}"
+                                    ToolTip="Click to open Engine · GPU Black-Screen Crash Guard">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="HomeGpuGuardDot" Width="6" Height="6" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="HomeGpuGuardPillText" Text="GPU Guard" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Width="1" Height="14" Background="#252B36" Margin="5,0" VerticalAlignment="Center" />
 
                             <Button x:Name="HomeLiveKeysButton"
-                                    DockPanel.Dock="Right"
                                     Content="Live Keys (F8)"
                                     Click="HomeLiveKeysButton_Click"
                                     Style="{StaticResource StatusFooterLinkStyle}"
                                     ToolTip="Toggle transparent Live Keymap Overlay on top of PUBG (F8)" />
-                        </DockPanel>
+                        </StackPanel>
                     </Border>
                 </Grid>
 
