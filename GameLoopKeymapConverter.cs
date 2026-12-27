@@ -115,6 +115,36 @@ public sealed record KeymapStatusSummary(
 
 public sealed record KeymapOperationResult(bool Success, string Message, string? SolutionId = null);
 
+public enum KeymapPinCategory
+{
+    Combat = 0,
+    Vehicle = 1,
+    Utility = 2
+}
+
+public enum KeymapPinTargetKind
+{
+    ControlSelf = 0,
+    DriveKey = 1,
+    SwitchOperations = 2
+}
+
+public sealed class KeymapVisualPin
+{
+    public required string Id { get; init; }
+    public required string KeyBadge { get; init; }
+    public required string ActionName { get; init; }
+    public required KeymapPinCategory Category { get; init; }
+    public required bool IsHiddenInGameLoop { get; init; }
+    public required KeymapPinTargetKind TargetKind { get; init; }
+    public required int ControlIndex { get; init; }
+    public required int[] SubIndices { get; init; }
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double RadiusNormalized { get; init; }
+    public bool IsModified { get; set; }
+}
+
 /// <summary>
 /// Hybrid Old GameLoop (TVM_100.xml) + GameLoop Beta v7.0 (Configs.db) Keymapping Engine &amp; Profile Library.
 /// Supports context-aware Smart Switch merging:
@@ -165,6 +195,11 @@ public static class GameLoopKeymapConverter
         "KeymapLibrary");
 
     public static string OriginalBackupPath => Path.Combine(BackupDirectory, "ORIGINAL_keymap_backup.json");
+
+    public static string PendingKeymapEditPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Simple",
+        "pending_keymap_edit.json");
 
     public static KeymapStatusSummary Inspect(string? customOldXmlPath = null)
     {
@@ -1688,5 +1723,510 @@ public static class GameLoopKeymapConverter
             sb.Append(invalid.Contains(ch) ? '_' : ch);
         var clean = sb.ToString().Trim();
         return string.IsNullOrEmpty(clean) ? "Hybrid_Keymap" : clean;
+    }
+
+    // ── LIVE KEYMAP VISUAL INSPECTOR, PIN EXTRACTOR & SAFE PENDING EDIT QUEUE ────────────────
+
+    public static bool TryReadActiveBetaKeymapXml(out string presetName, out string xml, out string error)
+    {
+        presetName = "Active Beta Keymap";
+        xml = string.Empty;
+        error = string.Empty;
+
+        if (!File.Exists(BetaConfigsDbPath))
+        {
+            error = "GameLoop Beta Configs.db not found.";
+            return false;
+        }
+
+        try
+        {
+            // If user already has a pending unsaved edit waiting for GameLoop to close, show that live!
+            if (File.Exists(PendingKeymapEditPath))
+            {
+                try
+                {
+                    var pObj = JsonNode.Parse(File.ReadAllText(PendingKeymapEditPath, Encoding.UTF8))?.AsObject();
+                    var pXml = pObj?["xml"]?.GetValue<string>();
+                    var pName = pObj?["presetName"]?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(pXml))
+                    {
+                        presetName = (pName ?? "Pending Keymap") + " (Pending Save)";
+                        xml = pXml;
+                        return true;
+                    }
+                }
+                catch { }
+            }
+
+            using var conn = OpenBetaDb(readOnly: true);
+            FindActiveModeRow(conn, null, DefaultPackageName, out var account, out var modeId, out _, out var value0, out _);
+
+            if (!string.IsNullOrWhiteSpace(value0))
+            {
+                var modeObj = JsonNode.Parse(value0)?.AsObject();
+                var lastSolId = modeObj?["lastSolutionId"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(lastSolId))
+                {
+                    presetName = modeObj?["solutions"]?[lastSolId]?["solutionName"]?.GetValue<string>() ?? "Active Beta Preset";
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "SELECT value0 FROM key_map_configs_cache_official WHERE key = $k LIMIT 1";
+                    cmd.Parameters.AddWithValue("$k", $"keymap_data.{account}.{DefaultPackageName}.{modeId}.{lastSolId}");
+                    if (cmd.ExecuteScalar() is string s && !string.IsNullOrWhiteSpace(s))
+                    {
+                        xml = s;
+                        return true;
+                    }
+                }
+            }
+
+            // Fallback to official 1080P template (#80534)
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "SELECT value0 FROM key_map_configs_cache_official " +
+                    "WHERE key LIKE 'offcial_keymap_data2.com.tencent.ig.%' ORDER BY length(value0) DESC LIMIT 1";
+                if (cmd.ExecuteScalar() is string s && !string.IsNullOrWhiteSpace(s))
+                {
+                    presetName = "Beta Official 1080P";
+                    xml = s;
+                    return true;
+                }
+            }
+
+            error = "No active PUBG keymap found inside GameLoop Beta Configs.db.";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not read active keymap: {ex.Message}";
+            return false;
+        }
+    }
+
+    public static List<KeymapVisualPin> ExtractVisualPins(string rawXml)
+    {
+        var pins = new List<KeymapVisualPin>();
+        var controls = ParseControlElements(rawXml);
+
+        for (int ci = 0; ci < controls.Count; ci++)
+        {
+            var el = controls[ci];
+            var tag = el.Name.LocalName;
+            var itemName = (string?)el.Attribute("ItemName") ?? "";
+            var desc = (string?)el.Attribute("Description") ?? "";
+            var ascii = (string?)el.Attribute("AsciiCode") ?? "";
+            var type = (string?)el.Attribute("Type") ?? "";
+            double sx = 0, sy = 0;
+            bool hasSelfXY = TryParseCoord(el, "Point_X", out sx) && TryParseCoord(el, "Point_Y", out sy);
+
+            // 1. Type="Drive" → expose ALL 4 hidden <DriveKey> W/A/S/D buttons!
+            if (tag == "KeyMappingEx" && type.Equals("Drive", StringComparison.OrdinalIgnoreCase))
+            {
+                var driveKeys = el.Elements("DriveKey").ToList();
+                for (int di = 0; di < driveKeys.Count; di++)
+                {
+                    var dk = driveKeys[di];
+                    if (!TryParseCoord(dk, "Point_X", out var dx) || !TryParseCoord(dk, "Point_Y", out var dy)) continue;
+                    var dkAscii = (string?)dk.Attribute("AsciiCode") ?? "";
+                    var (badge, label) = dkAscii switch
+                    {
+                        "87" => ("W", "Car Gas / Up"),
+                        "83" => ("S", "Car Brake / Down"),
+                        "65" => ("A", "Car Steer Left"),
+                        "68" => ("D", "Car Steer Right"),
+                        _ => (FriendlyKeyBadge(dkAscii, "Drive"), "Drive Key")
+                    };
+                    pins.Add(new KeymapVisualPin
+                    {
+                        Id = $"drive_{ci}_{di}",
+                        KeyBadge = badge,
+                        ActionName = label,
+                        Category = KeymapPinCategory.Vehicle,
+                        IsHiddenInGameLoop = true,
+                        TargetKind = KeymapPinTargetKind.DriveKey,
+                        ControlIndex = ci,
+                        SubIndices = [di],
+                        X = dx,
+                        Y = dy
+                    });
+                }
+                continue;
+            }
+
+            // 2. Type="CrossKey" (WASD) → on-foot joystick circle + hidden Vehicle Joystick switches if present!
+            if (tag == "KeyMappingEx" && type.Equals("CrossKey", StringComparison.OrdinalIgnoreCase))
+            {
+                double radius = double.TryParse((string?)el.Attribute("Offset"), NumberStyles.Float, CultureInfo.InvariantCulture, out var off)
+                    ? Math.Clamp(off, 0.04, 0.16)
+                    : 0.075;
+                if (hasSelfXY)
+                {
+                    pins.Add(new KeymapVisualPin
+                    {
+                        Id = $"wasd_{ci}",
+                        KeyBadge = "WASD",
+                        ActionName = "Move / Horse Joystick",
+                        Category = KeymapPinCategory.Combat,
+                        IsHiddenInGameLoop = false,
+                        TargetKind = KeymapPinTargetKind.ControlSelf,
+                        ControlIndex = ci,
+                        SubIndices = [],
+                        X = sx,
+                        Y = sy,
+                        RadiusNormalized = radius
+                    });
+                }
+
+                // Expose hidden Vehicle-Joystick SwitchOperation targets (if separate from on-foot WASD)
+                ExtractGroupedSwitchPins(pins, el, ci, "WASD", radius, sx, sy, vehicleOnly: true);
+                continue;
+            }
+
+            // 3. Other KeyMappingEx controls (LClick, RClick, KeyMove, Wheel*, MultiPoint, FoldClick2)
+            if (tag == "KeyMappingEx")
+            {
+                var (badge, action, cat, hidden) = DescribeExtendedControl(type, itemName, desc, ascii);
+                if (hasSelfXY)
+                {
+                    pins.Add(new KeymapVisualPin
+                    {
+                        Id = $"ex_{ci}",
+                        KeyBadge = badge,
+                        ActionName = action,
+                        Category = cat,
+                        IsHiddenInGameLoop = hidden,
+                        TargetKind = KeymapPinTargetKind.ControlSelf,
+                        ControlIndex = ci,
+                        SubIndices = [],
+                        X = sx,
+                        Y = sy
+                    });
+                }
+
+                if (type.Equals("LClick", StringComparison.OrdinalIgnoreCase))
+                    ExtractGroupedSwitchPins(pins, el, ci, "LMB", 0, sx, sy, vehicleOnly: true);
+                continue;
+            }
+
+            // 4. Standard <KeyMapping> controls (Combat key + hidden Vehicle / Swim SwitchOperations!)
+            if (tag == "KeyMapping")
+            {
+                var keyBadge = FriendlyKeyBadge(ascii, itemName);
+                var (action, cat) = DescribeSimpleControl(ascii, itemName, desc);
+
+                // Shift (16) is primarily Vehicle Boost/Nitro in Beta
+                if (ascii == "16")
+                {
+                    ExtractGroupedSwitchPins(pins, el, ci, "Shift", 0, -1, -1, vehicleOnly: true);
+                    continue;
+                }
+
+                if (hasSelfXY)
+                {
+                    pins.Add(new KeymapVisualPin
+                    {
+                        Id = $"km_{ci}",
+                        KeyBadge = keyBadge,
+                        ActionName = action,
+                        Category = cat,
+                        IsHiddenInGameLoop = false,
+                        TargetKind = KeymapPinTargetKind.ControlSelf,
+                        ControlIndex = ci,
+                        SubIndices = [],
+                        X = sx,
+                        Y = sy
+                    });
+                }
+
+                // Expose hidden Vehicle / Swim SwitchOperation coordinates on shared keys (Space, C, Q, E, RMB, F/T)
+                ExtractGroupedSwitchPins(pins, el, ci, keyBadge, 0, sx, sy, vehicleOnly: true);
+            }
+        }
+
+        return pins;
+    }
+
+    private static void ExtractGroupedSwitchPins(
+        List<KeymapVisualPin> pins,
+        XElement controlEl,
+        int controlIndex,
+        string keyBadge,
+        double radius,
+        double parentX,
+        double parentY,
+        bool vehicleOnly)
+    {
+        var ops = controlEl.Elements("SwitchOperation").ToList();
+        var groups = new List<(string Label, KeymapPinCategory Cat, double X, double Y, List<int> Indices)>();
+
+        for (int oi = 0; oi < ops.Count; oi++)
+        {
+            var op = ops[oi];
+            bool isVeh = IsVehicleSwitchOperation(op);
+            if (vehicleOnly && !isVeh) continue;
+            if (!TryParseCoord(op, "Point_X", out var ox) || !TryParseCoord(op, "Point_Y", out var oy)) continue;
+
+            // Skip if sitting right on top of parent's own button (unless it's a Vehicle Joystick on WASD)
+            if (parentX >= 0 && Math.Abs(ox - parentX) < 0.015 && Math.Abs(oy - parentY) < 0.015 && keyBadge != "WASD")
+                continue;
+
+            var enable = (string?)op.Attribute("EnableSwitch") ?? "";
+            var desc = (string?)op.Attribute("Description") ?? "";
+            var (label, cat) = DescribeSwitchOperation(enable, desc, keyBadge);
+
+            // Group duplicate/paired Press switches sharing nearly identical (X, Y)
+            int matchIdx = groups.FindIndex(g => Math.Abs(g.X - ox) < 0.018 && Math.Abs(g.Y - oy) < 0.018);
+            if (matchIdx >= 0)
+            {
+                groups[matchIdx].Indices.Add(oi);
+            }
+            else
+            {
+                groups.Add((label, cat, ox, oy, [oi]));
+            }
+        }
+
+        for (int gi = 0; gi < groups.Count; gi++)
+        {
+            var g = groups[gi];
+            pins.Add(new KeymapVisualPin
+            {
+                Id = $"sw_{controlIndex}_{gi}",
+                KeyBadge = keyBadge,
+                ActionName = g.Label,
+                Category = g.Cat,
+                IsHiddenInGameLoop = true,
+                TargetKind = KeymapPinTargetKind.SwitchOperations,
+                ControlIndex = controlIndex,
+                SubIndices = g.Indices.ToArray(),
+                X = g.X,
+                Y = g.Y,
+                RadiusNormalized = radius
+            });
+        }
+    }
+
+    public static string ApplyVisualPinEditsToXml(string rawXml, IReadOnlyList<KeymapVisualPin> pins)
+    {
+        var trimmed = rawXml.Trim();
+        XElement root = trimmed.StartsWith("<KeyMapSolution", StringComparison.OrdinalIgnoreCase)
+            ? XElement.Parse(trimmed)
+            : new XElement("KeyMapSolution",
+                new XAttribute("SolutionID", "{\"id\":\"0\",\"type\":0}"),
+                new XAttribute("SolutionName", "Edited Keymap"),
+                new XAttribute("InputType", "1"),
+                new XAttribute("SilentUpdate", "0"),
+                ParseControlElements(trimmed));
+
+        var controls = root.Elements().Where(e => e.Name.LocalName is "KeyMapping" or "KeyMappingEx").ToList();
+
+        foreach (var pin in pins.Where(p => p.IsModified))
+        {
+            if (pin.ControlIndex < 0 || pin.ControlIndex >= controls.Count) continue;
+            var el = controls[pin.ControlIndex];
+            var xStr = Math.Clamp(pin.X, 0.005, 0.995).ToString("F6", CultureInfo.InvariantCulture);
+            var yStr = Math.Clamp(pin.Y, 0.005, 0.995).ToString("F6", CultureInfo.InvariantCulture);
+
+            if (pin.TargetKind == KeymapPinTargetKind.ControlSelf)
+            {
+                el.SetAttributeValue("Point_X", xStr);
+                el.SetAttributeValue("Point_Y", yStr);
+                // Keep any "Old On-Foot Combat" fallback switch aligned with the dragged combat button
+                foreach (var sw in el.Elements("SwitchOperation"))
+                {
+                    var d = (string?)sw.Attribute("Description") ?? "";
+                    if (d.Contains("Old On-Foot", StringComparison.OrdinalIgnoreCase) ||
+                        (el.Attribute("Type")?.Value == "CrossKey" && (string?)sw.Attribute("EnableSwitch") == "SetUp"))
+                    {
+                        sw.SetAttributeValue("Point_X", xStr);
+                        sw.SetAttributeValue("Point_Y", yStr);
+                    }
+                }
+            }
+            else if (pin.TargetKind == KeymapPinTargetKind.DriveKey)
+            {
+                var dks = el.Elements("DriveKey").ToList();
+                foreach (var idx in pin.SubIndices)
+                {
+                    if (idx >= 0 && idx < dks.Count)
+                    {
+                        dks[idx].SetAttributeValue("Point_X", xStr);
+                        dks[idx].SetAttributeValue("Point_Y", yStr);
+                    }
+                }
+            }
+            else if (pin.TargetKind == KeymapPinTargetKind.SwitchOperations)
+            {
+                var sws = el.Elements("SwitchOperation").ToList();
+                foreach (var idx in pin.SubIndices)
+                {
+                    if (idx >= 0 && idx < sws.Count)
+                    {
+                        sws[idx].SetAttributeValue("Point_X", xStr);
+                        sws[idx].SetAttributeValue("Point_Y", yStr);
+                    }
+                }
+            }
+        }
+
+        return FormatSolutionXml(root);
+    }
+
+    public static KeymapOperationResult SaveOrQueueEditedKeymap(string presetName, string editedXml, int controlCount)
+    {
+        var cleanName = presetName.Replace(" (Pending Save)", "", StringComparison.OrdinalIgnoreCase).Trim();
+        if (string.IsNullOrEmpty(cleanName)) cleanName = "Live Edited Keymap";
+
+        SaveProfileToLibrary(cleanName, "Live Visual Edit", "Dragged on live PUBG overlay", controlCount, editedXml);
+
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out _))
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(PendingKeymapEditPath)!);
+                var payload = new JsonObject
+                {
+                    ["presetName"] = cleanName,
+                    ["controlCount"] = controlCount,
+                    ["xml"] = editedXml,
+                    ["savedUtc"] = DateTime.UtcNow.ToString("O")
+                };
+                File.WriteAllText(PendingKeymapEditPath, payload.ToJsonString(), Encoding.UTF8);
+                return new KeymapOperationResult(
+                    true,
+                    $"Saved \"{cleanName}\" — will auto-apply to Beta Configs.db the instant GameLoop closes!");
+            }
+            catch (Exception ex)
+            {
+                return new KeymapOperationResult(false, $"Could not queue keymap edit: {ex.Message}");
+            }
+        }
+
+        var res = WriteSolutionXmlToBeta(cleanName, editedXml, controlCount, "Live Visual Edit", activateImmediately: true);
+        if (res.Success && File.Exists(PendingKeymapEditPath))
+            try { File.Delete(PendingKeymapEditPath); } catch { }
+        return res;
+    }
+
+    public static KeymapOperationResult? TryFlushPendingKeymapEdit()
+    {
+        if (!File.Exists(PendingKeymapEditPath)) return null;
+        if (GameLoopSettingsBridge.IsGameLoopRunning(out _)) return null;
+
+        try
+        {
+            var obj = JsonNode.Parse(File.ReadAllText(PendingKeymapEditPath, Encoding.UTF8))?.AsObject();
+            var name = obj?["presetName"]?.GetValue<string>() ?? "Live Edited Keymap";
+            var xml = obj?["xml"]?.GetValue<string>() ?? "";
+            var count = obj?["controlCount"]?.GetValue<int>() ?? 0;
+            if (string.IsNullOrWhiteSpace(xml))
+            {
+                File.Delete(PendingKeymapEditPath);
+                return null;
+            }
+
+            var res = WriteSolutionXmlToBeta(name, xml, count, "Live Visual Edit", activateImmediately: true);
+            if (res.Success)
+                try { File.Delete(PendingKeymapEditPath); } catch { }
+            return res;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryParseCoord(XElement el, string attr, out double val)
+    {
+        val = 0;
+        var s = (string?)el.Attribute(attr);
+        return !string.IsNullOrEmpty(s) &&
+               double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out val) &&
+               val >= 0.0 && val <= 1.0;
+    }
+
+    private static string FriendlyKeyBadge(string ascii, string itemName) => ascii switch
+    {
+        "-2" => "RMB",
+        "5" => "M4",
+        "6" => "M5",
+        "9" => "Tab",
+        "16" => "Shift",
+        "17" => "Ctrl",
+        "18" => "Alt",
+        "27" => "Esc",
+        "32" => "Space",
+        "192" => "~",
+        "187" => "=",
+        "189" => "-",
+        "113" => "F2",
+        "114" => "F3",
+        "115" => "F4",
+        _ when int.TryParse(ascii, out var c) && ((c >= 48 && c <= 57) || (c >= 65 && c <= 90)) => ((char)c).ToString(),
+        _ => string.IsNullOrWhiteSpace(itemName) ? "Key" : (itemName.Length > 6 ? itemName[..6] : itemName)
+    };
+
+    private static (string Action, KeymapPinCategory Cat) DescribeSimpleControl(string ascii, string itemName, string desc) => ascii switch
+    {
+        "-2" => ("Aim / Scope", KeymapPinCategory.Combat),
+        "5" => ("Mouse Side 4", KeymapPinCategory.Combat),
+        "6" => ("Mouse Side 5", KeymapPinCategory.Combat),
+        "9" => ("Backpack", KeymapPinCategory.Combat),
+        "27" => ("Settings / Close", KeymapPinCategory.Utility),
+        "32" => ("Jump / Climb", KeymapPinCategory.Combat),
+        "67" => ("Crouch", KeymapPinCategory.Combat),
+        "69" => ("Peek Right", KeymapPinCategory.Combat),
+        "81" => ("Peek Left", KeymapPinCategory.Combat),
+        "82" => ("Reload", KeymapPinCategory.Combat),
+        "90" => ("Prone", KeymapPinCategory.Combat),
+        "86" => ("FPP / TPP", KeymapPinCategory.Combat),
+        "77" => ("Open Map", KeymapPinCategory.Utility),
+        "187" => ("Auto-Run", KeymapPinCategory.Utility),
+        "115" => ("Emotes", KeymapPinCategory.Utility),
+        "49" => ("Weapon 1", KeymapPinCategory.Combat),
+        "50" => ("Weapon 2", KeymapPinCategory.Combat),
+        "51" => ("Weapon 3 / Melee", KeymapPinCategory.Combat),
+        _ when desc.Contains("Scene:", StringComparison.OrdinalIgnoreCase) => ("Smart Interact (Drive/Loot/Door)", KeymapPinCategory.Combat),
+        _ when ascii is "70" or "71" or "72" or "84" or "66" => ($"Custom Key {FriendlyKeyBadge(ascii, itemName)}", KeymapPinCategory.Combat),
+        _ => (string.IsNullOrWhiteSpace(itemName) ? "Tap Key" : itemName, KeymapPinCategory.Utility)
+    };
+
+    private static (string Badge, string Action, KeymapPinCategory Cat, bool Hidden) DescribeExtendedControl(
+        string type, string itemName, string desc, string ascii) => type switch
+    {
+        "LClick" => ("LMB", "Open Fire", KeymapPinCategory.Combat, false),
+        "RClick" => (FriendlyKeyBadge(ascii, "Aim"), "Mouse Camera Anchor", KeymapPinCategory.Combat, true),
+        "KeyMove" => ("Alt", "Free Look Eye", KeymapPinCategory.Combat, true),
+        "WheelSlip" => ("Wheel", "Scroll Loot List", KeymapPinCategory.Utility, true),
+        "WheelClick" => ("MMB", "Scroll Weapon Swap", KeymapPinCategory.Utility, true),
+        "WheelZoom" => ("Zoom", "Map Scroll Zoom", KeymapPinCategory.Utility, true),
+        "WheelPointZoom" => ("8×", "8× Scope Scroll Zoom", KeymapPinCategory.Utility, true),
+        "MultiPoint" => (FriendlyKeyBadge(ascii, itemName), "Quick Action Macro", KeymapPinCategory.Utility, true),
+        "FoldClick2" => (FriendlyKeyBadge(ascii, itemName), "Grenade / Heal Slot", KeymapPinCategory.Combat, true),
+        _ => (FriendlyKeyBadge(ascii, itemName), type, KeymapPinCategory.Utility, true)
+    };
+
+    private static (string Label, KeymapPinCategory Cat) DescribeSwitchOperation(string enable, string desc, string keyBadge)
+    {
+        if (ContainsSwitchToken(enable, "SwimUp") || ContainsSwitchToken(enable, "SwimmingUp"))
+            return ("Swim Up", KeymapPinCategory.Utility);
+        if (ContainsSwitchToken(enable, "SwimDown") || ContainsSwitchToken(enable, "SwimmingDown"))
+            return ("Dive / Swim Down", KeymapPinCategory.Utility);
+        if (ContainsSwitchToken(enable, "DriveSpeed") || ContainsSwitchToken(enable, "DriveSpeedPress"))
+            return (keyBadge == "WASD" ? "Vehicle Joystick (WASD)" : "Car Nitro / Boost", KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "Bicycle") || ContainsSwitchToken(enable, "Bicycle1"))
+            return (keyBadge switch { "Shift" => "Bike Sprint", "Space" => "Bike Jump/Brake", "Q" => "Bike Tilt L", "E" => "Bike Tilt R", _ => "Bicycle Action" }, KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "Moto") || ContainsSwitchToken(enable, "Moto2"))
+            return (keyBadge switch { "Q" => "Moto Tilt Back", "E" => "Moto Tilt Forward", "C" => "Moto Seat Switch", _ => "Moto Control" }, KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "Whistle") || ContainsSwitchToken(enable, "Whistle1"))
+            return (keyBadge switch { "Space" => "Car Handbrake", "Shift" => "Car Boost", "LMB" => "Car Horn", "WASD" => "Vehicle Joystick (WASD)", _ => "Vehicle Horn" }, KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "GetOutCar"))
+            return (keyBadge switch { "C" => "Switch Car Seat", "WASD" => "Vehicle Joystick (WASD)", _ => "Exit Vehicle" }, KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "Fly1"))
+            return ("Glider / Fly", KeymapPinCategory.Vehicle);
+        if (ContainsSwitchToken(enable, "OutCarShoot") || ContainsSwitchToken(enable, "OutCarShoot2"))
+            return ("Lean Out & Shoot", KeymapPinCategory.Vehicle);
+        return (string.IsNullOrWhiteSpace(desc) ? enable : desc, KeymapPinCategory.Vehicle);
     }
 }

@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _toastTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
+    private LiveKeymapOverlayController? _liveKeymapOverlay;
     private readonly FrameGenerationEngine _frameGenerationEngine = new();
     private CleanerScanSummary? _lastStorageScan;
     private string? _selectedOldKeymapPath;
@@ -90,7 +91,11 @@ public partial class MainWindow : Window
         InitializeSettings();
         _frameGenerationEngine.StatsUpdated += FrameGenerationEngine_StatsUpdated;
         _pendingApplyTimer.Interval = TimeSpan.FromSeconds(2);
-        _pendingApplyTimer.Tick += (_, _) => TryFlushPendingGameLoopApply(silent: true);
+        _pendingApplyTimer.Tick += (_, _) =>
+        {
+            TryFlushPendingGameLoopApply(silent: true);
+            FlushPendingKeymapEditIfReady();
+        };
         _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
         _benchmarkTimer.Tick += BenchmarkTimer_Tick;
         _toastTimer.Interval = TimeSpan.FromSeconds(3.2);
@@ -113,6 +118,11 @@ public partial class MainWindow : Window
                 TryFlushPendingGameLoopApply(silent: true);
                 if (_savedSettings.PendingGameLoopApply) _pendingApplyTimer.Start();
             }
+            if (File.Exists(GameLoopKeymapConverter.PendingKeymapEditPath))
+            {
+                FlushPendingKeymapEditIfReady();
+                if (File.Exists(GameLoopKeymapConverter.PendingKeymapEditPath)) _pendingApplyTimer.Start();
+            }
             if (_savedSettings.OverlayEnabled) SyncPerformanceOverlay();
             SyncFrameGeneration();
             if (_savedSettings.StreamerModeEnabled || _savedSettings.HighPriorityEnabled || _savedSettings.KeepRecordingWorking) _streamerTimer.Start();
@@ -128,6 +138,8 @@ public partial class MainWindow : Window
             RestoreStreamerWindowStyle();
             _performanceOverlay?.Close();
             _performanceOverlay = null;
+            _liveKeymapOverlay?.Dispose();
+            _liveKeymapOverlay = null;
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
             GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
@@ -135,6 +147,7 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             if (_savedSettings.PendingGameLoopApply) TryFlushPendingGameLoopApply(silent: true);
+            FlushPendingKeymapEditIfReady();
             RefreshGameLoopPresence();
             UpdateSaveBar();
         };
@@ -3176,6 +3189,66 @@ public partial class MainWindow : Window
     {
         if (KeymapAdvancedPanel is not null)
             KeymapAdvancedPanel.Visibility = KeymapAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void KeymapLiveOverlayButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_liveKeymapOverlay is { IsOpen: true })
+        {
+            _liveKeymapOverlay.Dispose();
+            _liveKeymapOverlay = null;
+            KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
+            KeymapLiveOverlayStatusText.Text = "Live Keymap Overlay hidden.";
+            KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
+            return;
+        }
+
+        var overlay = new LiveKeymapOverlayController();
+        overlay.StatusReported += (msg, ok) => Dispatcher.Invoke(() =>
+        {
+            KeymapLiveOverlayStatusText.Text = msg;
+            KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(
+                ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+            if (ok)
+            {
+                ShowToast(msg);
+                if (File.Exists(GameLoopKeymapConverter.PendingKeymapEditPath) && !_pendingApplyTimer.IsEnabled)
+                    _pendingApplyTimer.Start();
+                RefreshKeymapStatus();
+            }
+        });
+        overlay.OverlayClosed += () => Dispatcher.Invoke(() =>
+        {
+            if (ReferenceEquals(_liveKeymapOverlay, overlay))
+                _liveKeymapOverlay = null;
+            KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
+        });
+
+        if (overlay.Start(out var statusMsg))
+        {
+            _liveKeymapOverlay = overlay;
+            KeymapLiveOverlayButton.Content = "Hide Live Keys";
+            KeymapLiveOverlayStatusText.Text = statusMsg;
+            KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            ShowToast(statusMsg);
+        }
+        else
+        {
+            overlay.Dispose();
+            KeymapLiveOverlayStatusText.Text = statusMsg;
+            KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+        }
+    }
+
+    private void FlushPendingKeymapEditIfReady()
+    {
+        var flushed = GameLoopKeymapConverter.TryFlushPendingKeymapEdit();
+        if (flushed is null) return;
+        if (flushed.Success)
+        {
+            ShowToast(flushed.Message);
+            if (_selectedSettingsSection == "Keymapping") RefreshKeymapStatus();
+        }
     }
 
     private void KeymapRescanButton_Click(object sender, RoutedEventArgs e)

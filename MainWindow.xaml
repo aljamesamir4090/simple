@@ -1732,6 +1732,26 @@
 
                                 <!-- KEYMAPPING SMART TROUBLESHOOTER & HYBRID LIBRARY -->
                                 <StackPanel x:Name="KeymappingSettingsPanel" Visibility="Collapsed">
+                                    <!-- 0. LIVE ON-SCREEN KEYMAP INSPECTOR & HIDDEN KEY EDITOR -->
+                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131822" BorderBrush="#263248" Padding="20,15">
+                                        <DockPanel>
+                                            <Button x:Name="KeymapLiveOverlayButton" DockPanel.Dock="Right" Margin="14,0,0,0"
+                                                    Content="Show Live Keys on PUBG"
+                                                    Click="KeymapLiveOverlayButton_Click"
+                                                    Style="{StaticResource SettingsActionButtonStyle}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Live Keymap Overlay (Shows Hidden Vehicle &amp; Smart Keys)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
+                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Live on PUBG" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock x:Name="KeymapLiveOverlayStatusText" Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                           Text="Displays every combat key AND hidden driving key (Drive W/A/S/D, Nitro, Brake, Seat Switch, Bike Tilt) directly over GameLoop — switch to Drag Edit anytime to move hidden buttons!" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
                                     <!-- 1. SMART DIAGNOSTIC QUESTIONS CARD -->
                                     <Border Style="{StaticResource SettingsCardStyle}" Padding="20,18">
                                         <StackPanel>
