@@ -14,6 +14,11 @@ namespace Simple;
 /// </summary>
 public sealed class DiscordRichPresenceClient : IDisposable
 {
+    /// <summary>
+    /// Official public Discord Application ID for Simple (safe to embed; not a secret).
+    /// </summary>
+    public const string OfficialSimpleClientId = "1586807532108914821";
+
     private const int OpHandshake = 0;
     private const int OpFrame = 1;
     private const int OpClose = 2;
@@ -32,7 +37,11 @@ public sealed class DiscordRichPresenceClient : IDisposable
         string details,
         string state,
         long? startTimestampUnix,
-        out string statusMessage)
+        out string statusMessage,
+        string? largeImageKey = null,
+        string? largeImageText = null,
+        string? smallImageKey = null,
+        string? smallImageText = null)
     {
         if (_disposed)
         {
@@ -40,13 +49,10 @@ public sealed class DiscordRichPresenceClient : IDisposable
             return false;
         }
 
-        var cleanId = (clientId ?? "").Trim();
+        var cleanId = string.IsNullOrWhiteSpace(clientId) ? OfficialSimpleClientId : clientId.Trim();
         if (cleanId.Length < 16 || !cleanId.All(char.IsDigit))
         {
-            DisconnectInternal(clearActivity: true);
-            LastStatus = "Enter your Discord Application ID (18–19 digits) to connect.";
-            statusMessage = LastStatus;
-            return false;
+            cleanId = OfficialSimpleClientId;
         }
 
         lock (_sync)
@@ -73,6 +79,21 @@ public sealed class DiscordRichPresenceClient : IDisposable
                 if (startTimestampUnix is long start && start > 0)
                 {
                     activityObj["timestamps"] = new Dictionary<string, object> { ["start"] = start };
+                }
+                if (!string.IsNullOrWhiteSpace(largeImageKey) || !string.IsNullOrWhiteSpace(smallImageKey))
+                {
+                    var assets = new Dictionary<string, object>();
+                    if (!string.IsNullOrWhiteSpace(largeImageKey))
+                    {
+                        assets["large_image"] = largeImageKey;
+                        if (!string.IsNullOrWhiteSpace(largeImageText)) assets["large_text"] = largeImageText;
+                    }
+                    if (!string.IsNullOrWhiteSpace(smallImageKey))
+                    {
+                        assets["small_image"] = smallImageKey;
+                        if (!string.IsNullOrWhiteSpace(smallImageText)) assets["small_text"] = smallImageText;
+                    }
+                    activityObj["assets"] = assets;
                 }
 
                 var payload = new Dictionary<string, object?>

@@ -2789,20 +2789,7 @@
                                                 </StackPanel>
                                             </DockPanel>
 
-                                            <DockPanel Margin="0,2,0,10">
-                                                <Button DockPanel.Dock="Right" Content="Get Free App ID" Margin="10,0,0,0"
-                                                        Click="DiscordCreateAppIdButton_Click"
-                                                        Style="{StaticResource SecondaryButtonStyle}" Padding="12,6" FontSize="11.5" />
-                                                <Border Height="36" Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="9" Padding="11,0">
-                                                    <TextBox x:Name="DiscordAppIdInput"
-                                                             Style="{StaticResource SettingsInputStyle}"
-                                                             FontSize="12.5"
-                                                             ToolTip="Paste your 18–19 digit Discord Application ID from Discord Developer Portal"
-                                                             TextChanged="DiscordAppIdInput_TextChanged" />
-                                                </Border>
-                                            </DockPanel>
-
-                                            <DockPanel Margin="0,0,0,8">
+                                            <DockPanel Margin="0,0,0,10">
                                                 <CheckBox x:Name="DiscordRpcShowFpsToggle"
                                                           DockPanel.Dock="Right" Margin="14,0,0,0"
                                                           Style="{StaticResource SettingsToggleStyle}"
@@ -2815,7 +2802,7 @@
                                                        FontSize="11.5"
                                                        Foreground="#8A94A3"
                                                        TextWrapping="Wrap"
-                                                       Text="Discord Rich Presence is off. Click 'Get Free App ID' → New Application ('Simple') → paste Application ID." />
+                                                       Text="Connects automatically whenever Discord desktop is open." />
                                         </StackPanel>
                                     </Border>
 

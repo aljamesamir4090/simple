@@ -2237,7 +2237,6 @@ public partial class MainWindow : Window
         StreamerModeToggle.IsChecked = _savedSettings.StreamerModeEnabled;
         KeepRecordingWorkingToggle.IsChecked = _savedSettings.KeepRecordingWorking;
         DiscordRpcEnabledToggle.IsChecked = _savedSettings.DiscordRpcEnabled;
-        DiscordAppIdInput.Text = _savedSettings.DiscordAppId;
         DiscordRpcShowFpsToggle.IsChecked = _savedSettings.DiscordRpcShowFps;
         MultiThreadToggle.IsChecked = _savedSettings.MultiThreadEnabled;
         SelectVmPresetFromValues(_savedSettings.VmCpuCores, _savedSettings.VmRamGb);
@@ -2999,8 +2998,8 @@ public partial class MainWindow : Window
         public string AudioInputDeviceId { get; set; } = "";
         public string AudioInputDeviceName { get; set; } = "";
         public bool AudioHighPriorityEnabled { get; set; }
-        public bool DiscordRpcEnabled { get; set; }
-        public string DiscordAppId { get; set; } = "";
+        public bool DiscordRpcEnabled { get; set; } = true;
+        public string DiscordAppId { get; set; } = DiscordRichPresenceClient.OfficialSimpleClientId;
         public bool DiscordRpcShowFps { get; set; } = true;
     }
 
@@ -3936,7 +3935,6 @@ public partial class MainWindow : Window
         if (_loadingSettings) return;
         _savedSettings.DiscordRpcEnabled = DiscordRpcEnabledToggle.IsChecked == true;
         _savedSettings.DiscordRpcShowFps = DiscordRpcShowFpsToggle.IsChecked == true;
-        _savedSettings.DiscordAppId = DiscordAppIdInput.Text.Trim();
         SaveLocalSettings();
 
         if (_savedSettings.DiscordRpcEnabled)
@@ -3953,25 +3951,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void DiscordAppIdInput_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_loadingSettings) return;
-        _savedSettings.DiscordAppId = DiscordAppIdInput.Text.Trim();
-        SaveLocalSettings();
-        if (_savedSettings.DiscordRpcEnabled && _savedSettings.DiscordAppId.Length >= 16)
-            _ = SyncDiscordPresenceAsync();
-    }
-
-    private void DiscordCreateAppIdButton_Click(object sender, RoutedEventArgs e)
-    {
-        try { Process.Start(new ProcessStartInfo("https://discord.com/developers/applications") { UseShellExecute = true }); }
-        catch { }
-    }
-
     private async Task SyncDiscordPresenceAsync()
     {
         if (!_savedSettings.DiscordRpcEnabled) return;
-        var appId = _savedSettings.DiscordAppId;
+        var appId = DiscordRichPresenceClient.OfficialSimpleClientId;
         var showFps = _savedSettings.DiscordRpcShowFps;
         var graphicsLabel = _savedSettings.CombatGraphics;
         var fpsCap = _savedSettings.FrameRate;
@@ -3988,6 +3971,11 @@ public partial class MainWindow : Window
 
             string details;
             string state;
+            string largeKey;
+            string largeText;
+            string? smallKey = null;
+            string? smallText = null;
+
             if (playing)
             {
                 int? liveFps = null;
@@ -4001,14 +3989,29 @@ public partial class MainWindow : Window
 
                 details = liveFps is int f ? $"Playing PUBG MOBILE · {f} FPS" : "Playing PUBG MOBILE";
                 state = $"{graphicsLabel} · {fpsCap} FPS · GfxStream Vulkan";
+                largeKey = "pubg_logo";
+                largeText = "PUBG MOBILE on GameLoop Beta";
+                smallKey = "simple_logo";
+                smallText = "Simple Companion";
             }
             else
             {
                 details = "Configuring GameLoop Beta v7.0";
                 state = "Simple Companion · Ready";
+                largeKey = "simple_logo";
+                largeText = "Simple for GameLoop Beta";
             }
 
-            bool connected = _discordRpc.UpdatePresence(appId, details, state, _discordSessionStartUnix, out var status);
+            bool connected = _discordRpc.UpdatePresence(
+                appId,
+                details,
+                state,
+                _discordSessionStartUnix,
+                out var status,
+                largeKey,
+                largeText,
+                smallKey,
+                smallText);
             return (connected, status);
         });
 
