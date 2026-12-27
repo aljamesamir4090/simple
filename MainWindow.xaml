@@ -1112,10 +1112,10 @@
                             <Border Width="1" Height="14" Background="#252B36" Margin="5,0" VerticalAlignment="Center" />
 
                             <Button x:Name="HomeLiveKeysButton"
-                                    Content="Live Keys (F8)"
+                                    Content="Live Keys (Alt+F8)"
                                     Click="HomeLiveKeysButton_Click"
                                     Style="{StaticResource StatusFooterLinkStyle}"
-                                    ToolTip="Toggle transparent Live Keymap Overlay on top of PUBG (F8)" />
+                                    ToolTip="Toggle transparent Live Keymap Overlay on top of PUBG (Alt+F8)" />
                         </StackPanel>
                     </Border>
                 </Grid>

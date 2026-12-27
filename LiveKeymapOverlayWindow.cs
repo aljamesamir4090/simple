@@ -214,19 +214,18 @@ public sealed class LiveKeymapOverlayController : IDisposable
         }
 
         SnapshotOriginalCoords();
-        _ = new WindowInteropHelper(_toolbarWindow).EnsureHandle();
-        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (F8)";
+        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (Alt+F8)";
         UpdateToolbarStyles();
         _trackTimer.Start();
         SyncToGameLoopViewport();
 
         if (!_canvasWindow.IsVisible)
         {
-            message = $"Live Keymap Overlay armed ({_pins.Count} keys · press F8 anytime to show/hide) — focus PUBG in GameLoop!";
+            message = $"Live Keymap Overlay armed ({_pins.Count} keys · Alt+F8 to toggle) — focus PUBG in GameLoop!";
             return true;
         }
 
-        message = $"Showing {_pins.Count} live keys over GameLoop! Press F8 anytime to toggle visibility.";
+        message = $"Showing {_pins.Count} live keys over GameLoop! Press Alt+F8 anytime to toggle.";
         return true;
     }
 
@@ -237,7 +236,7 @@ public sealed class LiveKeymapOverlayController : IDisposable
         {
             _pins = GameLoopKeymapConverter.ExtractVisualPins(_baseXml);
             SnapshotOriginalCoords();
-            _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (F8)";
+            _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · {_pins.Count} keys (Alt+F8)";
             UpdateToolbarStyles();
             RebuildPinsVisual();
         }
@@ -290,7 +289,7 @@ public sealed class LiveKeymapOverlayController : IDisposable
             }
             p.IsModified = false;
         }
-        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · Reset (F8)";
+        _toolbarStatusText.Text = $"{Truncate(_presetName, 18)} · Reset (Alt+F8)";
         UpdateToolbarStyles();
         RebuildPinsVisual();
     }
@@ -633,14 +632,6 @@ public sealed class LiveKeymapOverlayController : IDisposable
         if (handle == IntPtr.Zero) return;
         long style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExToolWindow | WsExNoActivate));
-
-        // Register global F8 hotkey so user can toggle Live Keys ON/OFF mid-game without Alt-Tabbing!
-        if (!_hotkeyRegistered)
-        {
-            _hotkeyRegistered = RegisterHotKey(handle, HotKeyToggleId, 0, VkF8);
-            if (_hotkeyRegistered && HwndSource.FromHwnd(handle) is { } src)
-                src.AddHook(ToolbarWndProc);
-        }
     }
 
     private IntPtr ToolbarWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

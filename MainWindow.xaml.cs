@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -31,6 +32,11 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _toastTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
     private LiveKeymapOverlayController? _liveKeymapOverlay;
+    private bool _globalAltF8Registered;
+    private const int WmHotKey = 0x0312;
+    private const int HotKeyLiveKeysAltF8Id = 0x51A9;
+    private const uint ModAlt = 0x0001;
+    private const uint VkF8 = 0x77;
     private readonly FrameGenerationEngine _frameGenerationEngine = new();
     private readonly GameLoopAudioRouter _audioRouter = new();
     private readonly DispatcherTimer _audioWatchTimer = new(DispatcherPriority.Background);
@@ -157,6 +163,7 @@ public partial class MainWindow : Window
             if (routed is not null && _selectedSettingsSection == "Audio")
                 await RefreshAudioSectionAsync(applyRoutingIfRunning: false);
         };
+        SourceInitialized += (_, _) => RegisterGlobalLiveKeysHotkey();
         Loaded += (_, _) =>
         {
             if (_savedSettings.PendingGameLoopApply)
@@ -192,6 +199,7 @@ public partial class MainWindow : Window
             _performanceOverlay = null;
             _liveKeymapOverlay?.Dispose();
             _liveKeymapOverlay = null;
+            UnregisterGlobalLiveKeysHotkey();
             _frameGenerationEngine.StatsUpdated -= FrameGenerationEngine_StatsUpdated;
             _frameGenerationEngine.Dispose();
             _audioRouter.Dispose();
@@ -3328,8 +3336,51 @@ public partial class MainWindow : Window
     private void HomeLiveKeysButton_Click(object sender, RoutedEventArgs e)
     {
         KeymapLiveOverlayButton_Click(sender, e);
-        HomeLiveKeysButton.Content = _liveKeymapOverlay is { IsOpen: true } ? "Hide Live Keys (F8)" : "Live Keys (F8)";
+        HomeLiveKeysButton.Content = _liveKeymapOverlay is { IsOpen: true } ? "Hide Live Keys (Alt+F8)" : "Live Keys (Alt+F8)";
     }
+
+    private void RegisterGlobalLiveKeysHotkey()
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero || _globalAltF8Registered) return;
+            _globalAltF8Registered = RegisterHotKey(hwnd, HotKeyLiveKeysAltF8Id, ModAlt, VkF8);
+            if (_globalAltF8Registered && HwndSource.FromHwnd(hwnd) is { } src)
+                src.AddHook(MainWindowHotkeyWndProc);
+        }
+        catch { }
+    }
+
+    private void UnregisterGlobalLiveKeysHotkey()
+    {
+        if (!_globalAltF8Registered) return;
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) UnregisterHotKey(hwnd, HotKeyLiveKeysAltF8Id);
+        }
+        catch { }
+        _globalAltF8Registered = false;
+    }
+
+    private IntPtr MainWindowHotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmHotKey && wParam.ToInt32() == HotKeyLiveKeysAltF8Id)
+        {
+            KeymapLiveOverlayButton_Click(this, new RoutedEventArgs());
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     private void RefreshGpuStabilityGuardStatus()
     {
@@ -3422,7 +3473,7 @@ public partial class MainWindow : Window
             _liveKeymapOverlay.Dispose();
             _liveKeymapOverlay = null;
             KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
-            HomeLiveKeysButton.Content = "Live Keys (F8)";
+            HomeLiveKeysButton.Content = "Live Keys (Alt+F8)";
             KeymapLiveOverlayStatusText.Text = "Live Keymap Overlay hidden.";
             KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
             return;
@@ -3447,14 +3498,14 @@ public partial class MainWindow : Window
             if (ReferenceEquals(_liveKeymapOverlay, overlay))
                 _liveKeymapOverlay = null;
             KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
-            HomeLiveKeysButton.Content = "Live Keys (F8)";
+            HomeLiveKeysButton.Content = "Live Keys (Alt+F8)";
         });
 
         if (overlay.Start(out var statusMsg))
         {
             _liveKeymapOverlay = overlay;
             KeymapLiveOverlayButton.Content = "Hide Live Keys";
-            HomeLiveKeysButton.Content = "Hide Live Keys (F8)";
+            HomeLiveKeysButton.Content = "Hide Live Keys (Alt+F8)";
             KeymapLiveOverlayStatusText.Text = statusMsg;
             KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
             ShowToast(statusMsg);
