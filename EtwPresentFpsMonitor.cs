@@ -38,6 +38,8 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
     private readonly object _sync = new();
     private readonly Queue<long> _dxgiTimestamps = new(256);
     private readonly Queue<long> _dxgKrnlTimestamps = new(256);
+    private long _totalDxgiPresents;
+    private long _totalDxgKrnlPresents;
     private volatile HashSet<uint> _targetPids = new();
     private long _lastPidRefreshTicks;
 
@@ -48,6 +50,18 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
     private bool _disposed;
 
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// Monotonic counter of real frames presented by GameLoop (zero CPU/GPU stall, strictly GameLoop PIDs).
+    /// </summary>
+    public long TotalPresents
+    {
+        get
+        {
+            long dxgi = Interlocked.Read(ref _totalDxgiPresents);
+            return dxgi > 0 ? dxgi : Interlocked.Read(ref _totalDxgKrnlPresents);
+        }
+    }
 
     public EtwPresentFpsMonitor()
     {
@@ -204,6 +218,7 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
             if (id is 42 or 56)
             {
                 long ts = Stopwatch.GetTimestamp();
+                Interlocked.Increment(ref _totalDxgiPresents);
                 lock (_sync) _dxgiTimestamps.Enqueue(ts);
             }
         }
@@ -213,6 +228,7 @@ internal sealed class EtwPresentFpsMonitor : IDisposable
             if (id == 184)
             {
                 long ts = Stopwatch.GetTimestamp();
+                Interlocked.Increment(ref _totalDxgKrnlPresents);
                 lock (_sync) _dxgKrnlTimestamps.Enqueue(ts);
             }
         }
