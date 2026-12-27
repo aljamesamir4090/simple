@@ -4840,6 +4840,50 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
 
     private void OpenBetaProgramButton_Click(object sender, RoutedEventArgs e) => SetSettingsCategory("Beta");
 
+    private const string SimpleWebsiteBaseUrl = "https://www.samirs.xyz/simple";
+
+    private void OpenLegalLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string slug }) return;
+        var url = slug == "home" ? SimpleWebsiteBaseUrl : $"{SimpleWebsiteBaseUrl}/{slug}";
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void HomeStoreCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var root = FindGameLoopInstallPath();
+        if (root is null)
+        {
+            SetHomeActionStatus("GameLoop Beta is not installed.", success: false);
+            return;
+        }
+        var storeExe = Directory.EnumerateFiles(Path.Combine(root, "Application"), "GameLoop.exe", SearchOption.AllDirectories)
+            .FirstOrDefault();
+        if (storeExe is null)
+        {
+            SetHomeActionStatus("Couldn’t find GameLoop Store executable.", success: false);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(storeExe)
+            {
+                WorkingDirectory = Path.GetDirectoryName(storeExe) ?? root,
+                UseShellExecute = true
+            });
+            SetHomeActionStatus("Opening GameLoop Store…", success: true);
+        }
+        catch (Exception ex)
+        {
+            SetHomeActionStatus($"Couldn’t open GameLoop Store: {ex.Message}", success: false);
+        }
+    }
+
     private void OpenGitHubRepoButton_Click(object sender, RoutedEventArgs e)
     {
         try
