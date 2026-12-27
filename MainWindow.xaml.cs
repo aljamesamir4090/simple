@@ -3192,14 +3192,34 @@ public partial class MainWindow : Window
         ShowToast("Settings applied · ready for next GameLoop start.");
     }
 
-    private sealed record AppNotificationItem(string Title, string Message, DateTime Timestamp, Color AccentColor);
+    private sealed record AppNotificationItem(
+        string Title,
+        string Message,
+        DateTime Timestamp,
+        Color AccentColor,
+        string IconName = "info",
+        string? TargetSection = null);
+
     private readonly List<AppNotificationItem> _notifications = new();
     private int _unreadNotificationCount;
     private bool _notificationPopoverOpen;
 
-    private void AddAppNotification(string title, string message, Color? accent = null, bool markUnread = true)
+    private void AddAppNotification(
+        string title,
+        string message,
+        Color? accent = null,
+        bool markUnread = true,
+        string iconName = "check",
+        string? targetSection = null)
     {
-        _notifications.Insert(0, new AppNotificationItem(title, message, DateTime.Now, accent ?? Color.FromRgb(79, 142, 247)));
+        _notifications.Insert(0, new AppNotificationItem(
+            title,
+            message,
+            DateTime.Now,
+            accent ?? Color.FromRgb(79, 142, 247),
+            iconName,
+            targetSection ?? InferNotificationSection(title, message)));
+
         if (_notifications.Count > 25)
             _notifications.RemoveRange(25, _notifications.Count - 25);
 
@@ -3209,6 +3229,44 @@ public partial class MainWindow : Window
         RefreshNotificationCenterUi();
     }
 
+    private static string InferNotificationSection(string title, string message)
+    {
+        var text = $"{title} {message}";
+        if (text.Contains("Beta", StringComparison.OrdinalIgnoreCase) && !text.Contains("GameLoop Beta", StringComparison.OrdinalIgnoreCase)) return "Beta";
+        if (text.Contains("Active.sav", StringComparison.OrdinalIgnoreCase) || text.Contains("Graphics", StringComparison.OrdinalIgnoreCase) || text.Contains("HDR", StringComparison.OrdinalIgnoreCase)) return "Graphics";
+        if (text.Contains("Audio", StringComparison.OrdinalIgnoreCase) || text.Contains("Mic", StringComparison.OrdinalIgnoreCase)) return "Audio";
+        if (text.Contains("Keymap", StringComparison.OrdinalIgnoreCase) || text.Contains("Live Keys", StringComparison.OrdinalIgnoreCase)) return "Keymapping";
+        if (text.Contains("Discord", StringComparison.OrdinalIgnoreCase) || text.Contains("Stream", StringComparison.OrdinalIgnoreCase)) return "Streaming";
+        if (text.Contains("Vulkan", StringComparison.OrdinalIgnoreCase) || text.Contains("GPU", StringComparison.OrdinalIgnoreCase) || text.Contains("VM", StringComparison.OrdinalIgnoreCase) || text.Contains("Multi-Thread", StringComparison.OrdinalIgnoreCase)) return "Engine";
+        if (text.Contains("Frame Gen", StringComparison.OrdinalIgnoreCase)) return "Frame Generation";
+        if (text.Contains("Overlay", StringComparison.OrdinalIgnoreCase)) return "Overlay";
+        if (text.Contains("Storage", StringComparison.OrdinalIgnoreCase) || text.Contains("cache", StringComparison.OrdinalIgnoreCase) || text.Contains("Backup", StringComparison.OrdinalIgnoreCase)) return "Storage";
+        if (text.Contains("Update", StringComparison.OrdinalIgnoreCase) || text.Contains("Welcome", StringComparison.OrdinalIgnoreCase)) return "About";
+        return "Game";
+    }
+
+    private static string FormatRelativeTime(DateTime timestamp)
+    {
+        var diff = DateTime.Now - timestamp;
+        if (diff.TotalSeconds < 45) return "Just now";
+        if (diff.TotalMinutes < 60) return $"{Math.Max(1, (int)diff.TotalMinutes)}m";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h";
+        return $"{(int)diff.TotalDays}d";
+    }
+
+    private void NavigateToNotificationTarget(string? section)
+    {
+        CloseNotificationPopover();
+        if (string.IsNullOrWhiteSpace(section)) return;
+        if (section == "Home")
+        {
+            HomeToolbarButton_Click(this, new RoutedEventArgs());
+            return;
+        }
+        SettingsToolbarButton_Click(this, new RoutedEventArgs());
+        SetSettingsCategory(section);
+    }
+
     private void SeedTestNotifications()
     {
         var green = Color.FromRgb(74, 222, 128);
@@ -3216,39 +3274,39 @@ public partial class MainWindow : Window
         var rose = Color.FromRgb(251, 113, 133);
         var amber = Color.FromRgb(251, 191, 36);
 
-        var samples = new (string Title, string Msg, int MinsAgo, Color Color)[]
+        var samples = new (string Title, string Msg, int MinsAgo, Color Color, string Icon, string Section)[]
         {
-            ("Simple beta v0.4.0", "Welcome to the Beta Program · Discord Beta presence active.", 0, rose),
-            ("GameLoop Beta Connected", "Detected GameLoop v7.0.19.12 with Vulkan enabled.", 2, green),
-            ("Protected Backup Saved", "[ORIGINAL] Active.sav backup verified safely.", 5, green),
-            ("Discord Rich Presence", "Connected to Discord desktop client as Simple beta.", 8, blue),
-            ("GPU Crash Guard OK", "MPO off · ULPS off · TDR 10s verified healthy.", 11, green),
-            ("Audio Router Ready", "Zero-crack live switching armed for GameLoop.", 14, blue),
-            ("Smart Preset Loaded", "Balanced preset applied (1080p · HD · 90 FPS).", 18, blue),
-            ("Live Keys Ready", "Press Alt+F8 in PUBG to toggle on-screen keybindings.", 22, blue),
-            ("Vulkan Health Check", "GfxStream Vulkan active · shaders ready.", 26, green),
-            ("Update Check Complete", "You’re running the latest Beta build (v0.4.0).", 31, green),
-            ("Keymap Backup Verified", "Original GameLoop Beta keymaps safely backed up.", 36, green),
-            ("Audio Priority Active", "Windows Audio Engine boosted to prevent crackling.", 42, blue),
-            ("Storage Scan Complete", "Found 142 MB of cleanable GameLoop cache files.", 48, amber),
-            ("Streamer Mode Ready", "Borderless capture ready for OBS & Discord.", 55, blue),
-            ("VM Allocation Tuned", "Allocated 4 physical cores and 8 GB RAM.", 61, green),
-            ("Active.sav Patched", "Combat HDR / 120 FPS applied offline to data.vhd.", 68, green),
-            ("Frame Generation Standby", "DirectX 11 engine ready when enabled.", 74, blue),
-            ("Multi-Thread Enabled", "VM scheduling tuned for smoother 1% low FPS.", 80, green),
-            ("Auto-Close Store Active", "GameLoop Store will close automatically after launch.", 88, blue),
-            ("TAC Shutdown Complete", "All emulator & TAC processes closed cleanly.", 95, green),
-            ("Mic Sample Rate Tip", "48 kHz recommended in Windows Sound for best clarity.", 104, amber),
-            ("Desktop Shortcut Synced", "Updated Simple shortcut icon to Simple Beta logo.", 112, rose),
-            ("Performance Overlay", "ETW zero-ADB FPS monitor ready on GameLoop launch.", 120, blue),
-            ("First-Run Check Complete", "Hardware profile detected and saved locally.", 135, green),
-            ("Simple Beta Channel", "Invite-only early features enabled on this PC.", 150, rose),
+            ("Simple beta v0.4.0", "Welcome to the Beta Program · Discord Beta presence active.", 0, rose, "sparkles", "Beta"),
+            ("GameLoop Beta Connected", "Detected GameLoop v7.0.19.12 with Vulkan enabled.", 2, green, "check", "Engine"),
+            ("Protected Backup Saved", "[ORIGINAL] Active.sav backup verified safely.", 5, green, "shield-check", "Graphics"),
+            ("Discord Rich Presence", "Connected to Discord desktop client as Simple beta.", 8, blue, "radio", "Streaming"),
+            ("GPU Crash Guard OK", "MPO off · ULPS off · TDR 10s verified healthy.", 11, green, "shield-check", "Engine"),
+            ("Audio Router Ready", "Zero-crack live switching armed for GameLoop.", 14, blue, "volume-2", "Audio"),
+            ("Smart Preset Loaded", "Balanced preset applied (1080p · HD · 90 FPS).", 18, blue, "gamepad-2", "Game"),
+            ("Live Keys Ready", "Press Alt+F8 in PUBG to toggle on-screen keybindings.", 22, blue, "keyboard", "Keymapping"),
+            ("Vulkan Health Check", "GfxStream Vulkan active · shaders ready.", 26, green, "cpu", "Engine"),
+            ("Update Check Complete", "You’re running the latest Beta build (v0.4.0).", 31, green, "check", "About"),
+            ("Keymap Backup Verified", "Original GameLoop Beta keymaps safely backed up.", 36, green, "keyboard", "Keymapping"),
+            ("Audio Priority Active", "Windows Audio Engine boosted to prevent crackling.", 42, blue, "volume-2", "Audio"),
+            ("Storage Scan Complete", "Found 142 MB of cleanable GameLoop cache files.", 48, amber, "hard-drive", "Storage"),
+            ("Streamer Mode Ready", "Borderless capture ready for OBS & Discord.", 55, blue, "radio", "Streaming"),
+            ("VM Allocation Tuned", "Allocated 4 physical cores and 8 GB RAM.", 61, green, "cpu", "Engine"),
+            ("Active.sav Patched", "Combat HDR / 120 FPS applied offline to data.vhd.", 68, green, "palette", "Graphics"),
+            ("Frame Generation Standby", "DirectX 11 engine ready when enabled.", 74, blue, "layers", "Frame Generation"),
+            ("Multi-Thread Enabled", "VM scheduling tuned for smoother 1% low FPS.", 80, green, "cpu", "Engine"),
+            ("Auto-Close Store Active", "GameLoop Store will close automatically after launch.", 88, blue, "cpu", "Engine"),
+            ("TAC Shutdown Complete", "All emulator & TAC processes closed cleanly.", 95, green, "power", "Home"),
+            ("Mic Sample Rate Tip", "48 kHz recommended in Windows Sound for best clarity.", 104, amber, "triangle-alert", "Audio"),
+            ("Desktop Shortcut Synced", "Updated Simple shortcut icon to Simple Beta logo.", 112, rose, "sparkles", "Beta"),
+            ("Performance Overlay", "ETW zero-ADB FPS monitor ready on GameLoop launch.", 120, blue, "activity", "Overlay"),
+            ("First-Run Check Complete", "Hardware profile detected and saved locally.", 135, green, "info", "About"),
+            ("Simple Beta Channel", "Invite-only early features enabled on this PC.", 150, rose, "sparkles", "Beta"),
         };
 
         _notifications.Clear();
         var now = DateTime.Now;
         foreach (var s in samples)
-            _notifications.Add(new AppNotificationItem(s.Title, s.Msg, now.AddMinutes(-s.MinsAgo), s.Color));
+            _notifications.Add(new AppNotificationItem(s.Title, s.Msg, now.AddMinutes(-s.MinsAgo), s.Color, s.Icon, s.Section));
 
         _unreadNotificationCount = _notifications.Count;
         RefreshNotificationCenterUi();
@@ -3266,40 +3324,120 @@ public partial class MainWindow : Window
         NotificationCountBadge.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
         NotificationCountText.Text = _notifications.Count.ToString();
 
-        var rowStyle = (Style)FindResource("GroupedRowStyle");
         var dividerStyle = (Style)FindResource("GroupedRowDividerStyle");
+        bool addedNewHeader = false;
+        bool addedEarlierHeader = false;
+        const double deleteRevealWidth = 64.0;
 
         for (int i = 0; i < _notifications.Count; i++)
         {
             var item = _notifications[i];
-            var row = new Border
-            {
-                Style = rowStyle,
-                Padding = new Thickness(15, 10, 15, 10)
-            };
+            var isRecent = (DateTime.Now - item.Timestamp).TotalMinutes < 30;
 
-            var stack = new StackPanel();
-            var topRow = new DockPanel();
+            if (isRecent && !addedNewHeader)
+            {
+                addedNewHeader = true;
+                NotificationListPanel.Children.Add(new TextBlock
+                {
+                    Text = "RECENT",
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(106, 116, 134)),
+                    Margin = new Thickness(15, 10, 15, 4)
+                });
+            }
+            else if (!isRecent && !addedEarlierHeader)
+            {
+                addedEarlierHeader = true;
+                NotificationListPanel.Children.Add(new TextBlock
+                {
+                    Text = "EARLIER",
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(106, 116, 134)),
+                    Margin = new Thickness(15, addedNewHeader ? 12 : 10, 15, 4)
+                });
+            }
+
+            // Outer swipe container
+            var swipeHost = new Grid { ClipToBounds = true };
+
+            // Back layer: Red Delete Button (revealed on left swipe)
+            var deleteBtn = new Button
+            {
+                Width = deleteRevealWidth,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Background = new SolidColorBrush(Color.FromRgb(220, 38, 38)),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                Focusable = false,
+                ToolTip = "Delete notification",
+                Content = LucideIcons.Create("x", 15, Colors.White)
+            };
+            deleteBtn.Template = new ControlTemplate(typeof(Button))
+            {
+                VisualTree = CreateFlatDeleteTemplate()
+            };
+            var itemRef = item;
+            deleteBtn.Click += (_, ev) =>
+            {
+                ev.Handled = true;
+                _notifications.Remove(itemRef);
+                RefreshNotificationCenterUi();
+            };
+            swipeHost.Children.Add(deleteBtn);
+
+            // Front layer: Sliding notification row
+            var slideTransform = new TranslateTransform(0, 0);
+            var rowBgNormal = new SolidColorBrush(Color.FromRgb(21, 24, 32));
+            var rowBgHover = new SolidColorBrush(Color.FromRgb(28, 33, 44));
+
+            var frontRow = new Border
+            {
+                Background = rowBgNormal,
+                Padding = new Thickness(14, 10, 14, 10),
+                Cursor = Cursors.Hand,
+                RenderTransform = slideTransform
+            };
+            frontRow.MouseEnter += (_, _) => frontRow.Background = rowBgHover;
+            frontRow.MouseLeave += (_, _) => frontRow.Background = rowBgNormal;
+
+            var rowGrid = new Grid();
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            // Left 30x30 soft tinted circular icon badge
+            var iconBadge = new Border
+            {
+                Width = 30,
+                Height = 30,
+                CornerRadius = new CornerRadius(15),
+                Background = new SolidColorBrush(Color.FromArgb(34, item.AccentColor.R, item.AccentColor.G, item.AccentColor.B)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(72, item.AccentColor.R, item.AccentColor.G, item.AccentColor.B)),
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 11, 0),
+                Child = LucideIcons.Create(item.IconName, 14, item.AccentColor)
+            };
+            Grid.SetColumn(iconBadge, 0);
+            rowGrid.Children.Add(iconBadge);
+
+            // Right text stack
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var topLine = new DockPanel();
             var timeText = new TextBlock
             {
-                Text = item.Timestamp.ToString("HH:mm"),
+                Text = FormatRelativeTime(item.Timestamp),
                 FontSize = 10.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(104, 114, 132)),
-                VerticalAlignment = VerticalAlignment.Center
+                Foreground = new SolidColorBrush(Color.FromRgb(106, 116, 134)),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
             };
             DockPanel.SetDock(timeText, Dock.Right);
-            topRow.Children.Add(timeText);
+            topLine.Children.Add(timeText);
 
-            var titleStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            titleStack.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Width = 6,
-                Height = 6,
-                Fill = new SolidColorBrush(item.AccentColor),
-                Margin = new Thickness(0, 0, 8, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            titleStack.Children.Add(new TextBlock
+            topLine.Children.Add(new TextBlock
             {
                 Text = item.Title,
                 FontSize = 12.2,
@@ -3307,24 +3445,93 @@ public partial class MainWindow : Window
                 Foreground = new SolidColorBrush(Color.FromRgb(238, 242, 248)),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
-            topRow.Children.Add(titleStack);
-            stack.Children.Add(topRow);
+            textStack.Children.Add(topLine);
 
-            stack.Children.Add(new TextBlock
+            textStack.Children.Add(new TextBlock
             {
                 Text = item.Message,
                 FontSize = 11.3,
-                Foreground = new SolidColorBrush(Color.FromRgb(136, 146, 164)),
-                Margin = new Thickness(14, 2.5, 0, 0),
+                Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 166)),
+                Margin = new Thickness(0, 2, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
+            Grid.SetColumn(textStack, 1);
+            rowGrid.Children.Add(textStack);
+            frontRow.Child = rowGrid;
 
-            row.Child = stack;
-            NotificationListPanel.Children.Add(row);
+            // Left/Right Swipe + Click-to-Navigate Interaction
+            bool isDragging = false;
+            bool didSwipe = false;
+            double dragStartX = 0;
+            double baseOffsetX = 0;
+
+            frontRow.MouseLeftButtonDown += (s, ev) =>
+            {
+                ev.Handled = true;
+                isDragging = true;
+                didSwipe = false;
+                dragStartX = ev.GetPosition(swipeHost).X;
+                baseOffsetX = slideTransform.X;
+                slideTransform.BeginAnimation(TranslateTransform.XProperty, null);
+                slideTransform.X = baseOffsetX;
+                frontRow.CaptureMouse();
+            };
+
+            frontRow.MouseMove += (s, ev) =>
+            {
+                if (!isDragging) return;
+                var deltaX = ev.GetPosition(swipeHost).X - dragStartX;
+                if (Math.Abs(deltaX) > 5) didSwipe = true;
+                slideTransform.X = Math.Clamp(baseOffsetX + deltaX, -deleteRevealWidth, 0);
+            };
+
+            frontRow.MouseLeftButtonUp += (s, ev) =>
+            {
+                if (!isDragging) return;
+                ev.Handled = true;
+                isDragging = false;
+                frontRow.ReleaseMouseCapture();
+
+                if (!didSwipe)
+                {
+                    if (slideTransform.X < -10)
+                    {
+                        // Tap while swiped open -> close swipe smoothly
+                        slideTransform.BeginAnimation(TranslateTransform.XProperty,
+                            new DoubleAnimation(slideTransform.X, 0, TimeSpan.FromMilliseconds(180))
+                            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                    }
+                    else
+                    {
+                        NavigateToNotificationTarget(itemRef.TargetSection);
+                    }
+                    return;
+                }
+
+                // Snap open (-64) if swiped left past threshold, else snap closed (0)
+                var snapTarget = slideTransform.X <= -(deleteRevealWidth * 0.42) ? -deleteRevealWidth : 0.0;
+                slideTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(slideTransform.X, snapTarget, TimeSpan.FromMilliseconds(200))
+                    { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            };
+
+            swipeHost.Children.Add(frontRow);
+            NotificationListPanel.Children.Add(swipeHost);
 
             if (i < _notifications.Count - 1)
                 NotificationListPanel.Children.Add(new Border { Style = dividerStyle });
         }
+    }
+
+    private static FrameworkElementFactory CreateFlatDeleteTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        return border;
     }
 
     private void NotificationToolbarButton_Click(object sender, RoutedEventArgs e)

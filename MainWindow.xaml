@@ -3444,23 +3444,32 @@
 
                     <Border Grid.Row="1" Background="#222733" />
 
-                    <!-- Scrollable Notification List -->
-                    <ScrollViewer Grid.Row="2"
-                                  MaxHeight="350"
-                                  VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  PreviewMouseWheel="SettingsScrollViewer_PreviewMouseWheel">
-                        <ScrollViewer.Resources>
-                            <Style TargetType="ScrollBar" BasedOn="{StaticResource DropdownScrollBarStyle}" />
-                        </ScrollViewer.Resources>
-                        <StackPanel>
-                            <StackPanel x:Name="NotificationListPanel" />
-                            <StackPanel x:Name="NotificationEmptyState" Margin="0,28,0,28" HorizontalAlignment="Center">
-                                <TextBlock Text="You’re all caught up" HorizontalAlignment="Center" FontSize="13" FontWeight="Medium" Foreground="#9AA5B8" />
-                                <TextBlock Text="Updates, backups, and alerts will appear here." HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11.5" Foreground="#697385" />
+                    <!-- Scrollable Notification List + Soft Bottom Fade -->
+                    <Grid Grid.Row="2">
+                        <ScrollViewer MaxHeight="360"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      PreviewMouseWheel="SettingsScrollViewer_PreviewMouseWheel">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource DropdownScrollBarStyle}" />
+                            </ScrollViewer.Resources>
+                            <StackPanel Margin="0,0,0,14">
+                                <StackPanel x:Name="NotificationListPanel" />
+                                <StackPanel x:Name="NotificationEmptyState" Margin="0,32,0,32" HorizontalAlignment="Center">
+                                    <TextBlock Text="You’re all caught up" HorizontalAlignment="Center" FontSize="13" FontWeight="Medium" Foreground="#9AA5B8" />
+                                    <TextBlock Text="Updates, backups, and alerts will appear here." HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11.5" Foreground="#697385" />
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                        <Border Height="22" VerticalAlignment="Bottom" IsHitTestVisible="False" CornerRadius="0,0,14,14">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00151820" Offset="0" />
+                                    <GradientStop Color="#EE151820" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
