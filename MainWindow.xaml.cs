@@ -1646,13 +1646,13 @@ public partial class MainWindow : Window
     private void ActiveSavOption_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings) return;
-        SyncActiveSavSettingsFromUi();
+        UpdateSaveBar();
     }
 
     private void ActiveSavToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingSettings) return;
-        SyncActiveSavSettingsFromUi();
+        UpdateSaveBar();
     }
 
     private void SyncActiveSavSettingsFromUi()
@@ -1845,11 +1845,7 @@ public partial class MainWindow : Window
     private void VisualEffectsToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingSettings) return;
-        _savedSettings.UeRealReflections = UeRealReflectionsToggle.IsChecked == true;
-        _savedSettings.UeRichLighting = UeRichLightingToggle.IsChecked == true;
-        _savedSettings.UeCrispShadows = UeCrispShadowsToggle.IsChecked == true;
-        _savedSettings.UeFullBloomEffects = UeFullBloomEffectsToggle.IsChecked == true;
-        SaveLocalSettings();
+        UpdateSaveBar();
     }
 
     private async void ApplyUserCustomButton_Click(object sender, RoutedEventArgs e)
@@ -3016,19 +3012,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var running = GameLoopSettingsBridge.IsGameLoopRunning(out _);
-        _pendingApplySettings = settings;
-        ApplyDialogTitle.Text = running ? "Save for next restart?" : "Apply changes?";
-        ApplyDialogDescription.Text = running
-            ? "Applies automatically when GameLoop closes — current game stays untouched."
-            : "Backed up automatically and used on GameLoop’s next start.";
-        ApplyDialogSummary.Text = BuildSettingsChangeSummary(_savedSettings, settings);
-        ApplyDialogIcon.Content = LucideIcons.Create("info", 17, Color.FromRgb(121, 184, 255));
-        ApplyDialogCancelButton.Visibility = Visibility.Visible;
-        ApplyDialogCancelButton.Content = "Cancel";
-        ApplyDialogPrimaryButton.Content = running ? "Save" : "Apply";
-        ApplyDialogLayer.Visibility = Visibility.Visible;
-        ApplyDialogPrimaryButton.Focus();
+        // Directly apply without a redundant second confirmation popup
+        ApplySettings(settings);
     }
 
     private static string BuildSettingsChangeSummary(SettingsSnapshot before, SettingsSnapshot after)
@@ -3058,6 +3043,17 @@ public partial class MainWindow : Window
         AddFlag("Start in fullscreen", before.AutoFullscreen, after.AutoFullscreen);
         AddFlag("Match screen ratio", before.FollowScreenAspectRatio, after.FollowScreenAspectRatio);
         AddFlag("Hide fullscreen toolbar", before.HideFullscreenTopbar, after.HideFullscreenTopbar);
+        AddChange("Combat graphics", before.CombatGraphics, after.CombatGraphics);
+        AddChange("Combat FPS", before.CombatFps, after.CombatFps);
+        AddChange("Combat style", before.CombatStyle, after.CombatStyle);
+        AddChange("Lobby graphics", before.LobbyGraphics, after.LobbyGraphics);
+        AddChange("Lobby FPS", before.LobbyFps, after.LobbyFps);
+        AddChange("Lobby style", before.LobbyStyle, after.LobbyStyle);
+        AddFlag("Lock Adaptive Graphics", before.DisableAdaptiveGraphics, after.DisableAdaptiveGraphics);
+        AddFlag("Glossy Water & Materials", before.UeRealReflections, after.UeRealReflections);
+        AddFlag("HDR Lighting & Metallic Shine", before.UeRichLighting, after.UeRichLighting);
+        AddFlag("Crisp Shadows", before.UeCrispShadows, after.UeCrispShadows);
+        AddFlag("Gun Glow & Particles", before.UeFullBloomEffects, after.UeFullBloomEffects);
         AddFlag("Keep built-in ADB enabled", before.EnsureAdbEnabled, after.EnsureAdbEnabled);
         return changes.Count == 0 ? "No settings changed." : string.Join("\n", changes);
     }
@@ -3126,12 +3122,68 @@ public partial class MainWindow : Window
             return;
         }
 
+        var activeSavChanged =
+            settings.CombatGraphics != _savedSettings.CombatGraphics ||
+            settings.CombatFps != _savedSettings.CombatFps ||
+            settings.CombatStyle != _savedSettings.CombatStyle ||
+            settings.LobbyGraphics != _savedSettings.LobbyGraphics ||
+            settings.LobbyFps != _savedSettings.LobbyFps ||
+            settings.LobbyStyle != _savedSettings.LobbyStyle ||
+            settings.DisableAdaptiveGraphics != _savedSettings.DisableAdaptiveGraphics;
+
+        var ueEffectsChanged =
+            settings.UeRealReflections != _savedSettings.UeRealReflections ||
+            settings.UeRichLighting != _savedSettings.UeRichLighting ||
+            settings.UeCrispShadows != _savedSettings.UeCrispShadows ||
+            settings.UeFullBloomEffects != _savedSettings.UeFullBloomEffects;
+
         settings.PendingGameLoopApply = false;
         settings.PendingAndroidAdbApply = true;
         _savedSettings = settings;
         _pendingApplyTimer.Stop();
         SaveSettingsBar.Visibility = Visibility.Collapsed;
         SaveLocalSettings();
+
+        if (activeSavChanged)
+        {
+            var root = FindGameLoopInstallPath();
+            var desired = new ActiveSavGraphicsProfile(
+                settings.CombatGraphics, settings.CombatFps, settings.CombatStyle,
+                settings.LobbyGraphics, settings.LobbyFps, settings.LobbyStyle,
+                settings.DisableAdaptiveGraphics);
+            _ = Task.Run(() => PubgActiveSavEditor.ApplyOffline(root, desired)).ContinueWith(t =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    if (t.Result is { } res)
+                    {
+                        ActiveSavStatusText.Text = res.Message;
+                        ActiveSavStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+                        RefreshActiveSavBackupsList();
+                    }
+                });
+            });
+        }
+
+        if (ueEffectsChanged)
+        {
+            var root = FindGameLoopInstallPath();
+            var useVulkan = string.Equals(settings.EngineMode, "Vulkan", StringComparison.OrdinalIgnoreCase);
+            var prof = new VisualEffectsProfile(
+                settings.UeRealReflections, settings.UeRichLighting,
+                settings.UeCrispShadows, settings.UeFullBloomEffects, useVulkan);
+            _ = Task.Run(() => PubgUserCustomIniEditor.ApplyVisualEffectsOffline(root, prof)).ContinueWith(t =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    if (t.Result is { } res)
+                    {
+                        UserCustomStatusText.Text = res.Message;
+                        UserCustomStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+                    }
+                });
+            });
+        }
 
         RefreshGameLoopPresence();
         UpdateSaveBar();
@@ -3376,7 +3428,9 @@ public partial class MainWindow : Window
             AudioHighPriorityEnabled = _savedSettings.AudioHighPriorityEnabled,
             DiscordRpcEnabled = _savedSettings.DiscordRpcEnabled,
             DiscordAppId = _savedSettings.DiscordAppId,
-            DiscordRpcShowFps = _savedSettings.DiscordRpcShowFps
+            DiscordRpcShowFps = _savedSettings.DiscordRpcShowFps,
+            BetaProgramEnabled = _savedSettings.BetaProgramEnabled,
+            HasCompletedOnboarding = _savedSettings.HasCompletedOnboarding
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -3403,7 +3457,18 @@ public partial class MainWindow : Window
         left.DeviceBrand == right.DeviceBrand &&
         left.DeviceManufacturer == right.DeviceManufacturer &&
         left.DeviceModel == right.DeviceModel &&
-        left.DeviceBoard == right.DeviceBoard;
+        left.DeviceBoard == right.DeviceBoard &&
+        left.CombatGraphics == right.CombatGraphics &&
+        left.CombatFps == right.CombatFps &&
+        left.CombatStyle == right.CombatStyle &&
+        left.LobbyGraphics == right.LobbyGraphics &&
+        left.LobbyFps == right.LobbyFps &&
+        left.LobbyStyle == right.LobbyStyle &&
+        left.DisableAdaptiveGraphics == right.DisableAdaptiveGraphics &&
+        left.UeRealReflections == right.UeRealReflections &&
+        left.UeRichLighting == right.UeRichLighting &&
+        left.UeCrispShadows == right.UeCrispShadows &&
+        left.UeFullBloomEffects == right.UeFullBloomEffects;
 
     private const int GwlStyle = -16;
     private const long WsCaption = 0x00C00000L;
