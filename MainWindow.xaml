@@ -513,12 +513,49 @@
 
         <!-- Settings Card Container -->
         <Style x:Key="SettingsCardStyle" TargetType="Border">
-            <Setter Property="Background" Value="#15171B" />
-            <Setter Property="BorderBrush" Value="#252931" />
+            <Setter Property="Background" Value="#15181E" />
+            <Setter Property="BorderBrush" Value="#222731" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="18,14" />
-            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Padding" Value="16,13" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+
+        <!-- Apple / macOS Grouped List Section Container -->
+        <Style x:Key="GroupedSectionStyle" TargetType="Border">
+            <Setter Property="Background" Value="#15181E" />
+            <Setter Property="BorderBrush" Value="#222731" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,16" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <!-- Apple / macOS Single Row inside a Grouped Section -->
+        <Style x:Key="GroupedRowStyle" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="16,12" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1A1E26" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Thin Inset Hairline Divider between Grouped Rows -->
+        <Style x:Key="GroupedRowDividerStyle" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="#20252F" />
+            <Setter Property="Margin" Value="16,0" />
+        </Style>
+
+        <!-- Muted Section Group Label -->
+        <Style x:Key="GroupedSectionHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#737D8F" />
+            <Setter Property="Margin" Value="4,2,0,7" />
         </Style>
 
         <!-- Recommended Pill Badge (shown beside optional settings recommended to turn on) -->
@@ -679,10 +716,12 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            <EventSetter Event="PreviewMouseWheel" Handler="ComboBox_PreviewMouseWheel" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
-                        <Grid MinHeight="38">
+                        <Grid MinHeight="34">
                             <ToggleButton x:Name="DropDownToggle"
                                           Focusable="False"
                                           ClickMode="Press"
@@ -691,10 +730,10 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="TriggerBorder"
-                                                Background="#121417"
-                                                BorderBrush="#2C313B"
+                                                Background="#121418"
+                                                BorderBrush="#2A303B"
                                                 BorderThickness="1"
-                                                CornerRadius="10">
+                                                CornerRadius="8">
                                             <Path x:Name="ChevronPath"
                                                   Data="M 0,0 L 4.5,4.5 L 9,0"
                                                   Stroke="#8E98A7"
@@ -757,7 +796,9 @@
                                         Effect="{StaticResource DropdownPopupShadow}"
                                         MinWidth="{TemplateBinding ActualWidth}"
                                         Padding="0,5">
-                                    <ScrollViewer MaxHeight="224"
+                                    <ScrollViewer MaxHeight="300"
+                                                  CanContentScroll="False"
+                                                  PreviewMouseWheel="SettingsScrollViewer_PreviewMouseWheel"
                                                   VerticalScrollBarVisibility="Auto"
                                                   HorizontalScrollBarVisibility="Disabled">
                                         <ScrollViewer.Template>
@@ -800,6 +841,7 @@
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
+                        <EventSetter Event="RequestBringIntoView" Handler="ComboBoxItem_RequestBringIntoView" />
                         <Setter Property="Foreground" Value="#CBD2DC" />
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="Padding" Value="13,9" />
@@ -1285,64 +1327,73 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       Style="{StaticResource LinaScrollViewerStyle}">
-                            <StackPanel x:Name="SettingsContentStack" HorizontalAlignment="Stretch" Margin="0,4,24,28">
+                            <StackPanel x:Name="SettingsContentStack" HorizontalAlignment="Stretch" MaxWidth="820" Margin="0,4,28,36">
                                 <TextBlock x:Name="SettingsSectionTitle"
-                                           Margin="0,0,0,4"
-                                           FontSize="22"
+                                           Margin="0,0,0,3"
+                                           FontSize="21"
                                            FontWeight="SemiBold"
                                            Foreground="#F2F4F7"
                                            Text="Game" />
                                 <TextBlock x:Name="SettingsSectionDescription"
-                                           Margin="0,0,0,20"
-                                           FontSize="13"
-                                           Foreground="#8A94A3"
-                                           Text="PUBG Mobile resolution, render detail, and FPS limit." />
+                                           Margin="0,0,0,18"
+                                           FontSize="12.5"
+                                           Foreground="#828C9C"
+                                           Text="Resolution, render quality, and FPS limit." />
 
-                                <!-- GAME SETTINGS -->
+                                <!-- GAME SETTINGS (Apple Grouped List) -->
                                 <StackPanel x:Name="GameSettingsPanel">
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="GameResolutionInput" Width="176"
-                                                      AutomationProperties.Name="Game resolution"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="SettingOption_Changed"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Game resolution" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock x:Name="GameResolutionDescription" Text="PUBG render preset · 1920 × 1080 (16:9)." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                    <TextBlock Text="DISPLAY &amp; PERFORMANCE" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="GameResolutionInput" Width="184"
+                                                              AutomationProperties.Name="Game resolution"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="SettingOption_Changed"
+                                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Game resolution" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="GameResolutionDescription" Text="PUBG render preset · 1920 × 1080 (16:9)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="RenderDetailInput" Width="176"
-                                                      AutomationProperties.Name="Render detail"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="SettingOption_Changed"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Render detail" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Controls scene clarity and post-processing weight." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="FrameRateInput" Width="176"
-                                                      AutomationProperties.Name="Frame rate limit"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="SettingOption_Changed"
-                                                      SelectedValuePath="Tag"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="FPS limit" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock x:Name="FrameRateDescription"
-                                                           Text="Choose a frame rate supported by GameLoop Beta."
-                                                           Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="RenderDetailInput" Width="184"
+                                                              AutomationProperties.Name="Render detail"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="SettingOption_Changed"
+                                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Render detail" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Scene clarity and post-processing weight." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="FrameRateInput" Width="184"
+                                                              AutomationProperties.Name="Frame rate limit"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="SettingOption_Changed"
+                                                              SelectedValuePath="Tag"
+                                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="FPS limit" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="FrameRateDescription"
+                                                                   Text="Frame rate cap for GameLoop."
+                                                                   Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
@@ -1523,106 +1574,119 @@
                                 <!-- HIDDEN LEGACY PICTURE PANEL (MERGED INTO ENGINE) -->
                                 <StackPanel x:Name="PictureSettingsPanel" Visibility="Collapsed" />
 
-                                <!-- WINDOW SETTINGS -->
+                                <!-- WINDOW SETTINGS (Apple Grouped Lists) -->
                                 <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <Border DockPanel.Dock="Right" Width="176" Height="38" Margin="18,0,0,0"
-                                                    Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="10" Padding="13,0">
+                                    <TextBlock Text="DIMENSIONS &amp; SCALING" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
                                                 <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                               FontSize="11.5" FontWeight="Medium" Foreground="#6F7885" Text="px" />
-                                                    <TextBox x:Name="WindowWidthInput" AutomationProperties.Name="Width"
-                                                             MaxLength="4" Style="{StaticResource SettingsInputStyle}"
-                                                             TextChanged="WindowSize_TextChanged" />
-                                                </DockPanel>
-                                            </Border>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Window width" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Horizontal render window size (720–3840 px)." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <Border DockPanel.Dock="Right" Width="176" Height="38" Margin="18,0,0,0"
-                                                    Background="#121417" BorderBrush="#2C313B" BorderThickness="1" CornerRadius="10" Padding="13,0">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                               FontSize="11.5" FontWeight="Medium" Foreground="#6F7885" Text="px" />
-                                                    <TextBox x:Name="WindowHeightInput" AutomationProperties.Name="Height"
-                                                             MaxLength="4" Style="{StaticResource SettingsInputStyle}"
-                                                             TextChanged="WindowSize_TextChanged" />
-                                                </DockPanel>
-                                            </Border>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Window height" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Vertical render window size (720–2160 px)." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <ComboBox x:Name="DpiInput" Width="176"
-                                                      AutomationProperties.Name="Screen density"
-                                                      Style="{StaticResource SettingsComboStyle}"
-                                                      SelectionChanged="SettingOption_Changed"
-                                                      IsEditable="True" IsTextSearchEnabled="False"
-                                                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Screen density (DPI)" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Scales Android system UI &amp; apps (120–640 DPI). PUBG’s in-game HUD uses its own button size." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="AutoFullscreenToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Start in fullscreen"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Start in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Automatically enter fullscreen on GameLoop’s next launch." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="AspectRatioToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Match screen aspect ratio"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Match screen aspect ratio" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Fits GameLoop to your monitor’s aspect ratio." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="HideFullscreenTopbarToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Hide toolbar in fullscreen"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="Hide toolbar in fullscreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                                    <Border Style="{StaticResource RecommendedBadgeStyle}">
-                                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80" Text="Recommended to turn on" />
+                                                    <Border DockPanel.Dock="Right" Width="168" Height="34" Margin="18,0,0,0"
+                                                            Background="#121418" BorderBrush="#2A303B" BorderThickness="1" CornerRadius="8" Padding="12,0">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                       FontSize="11" FontWeight="Medium" Foreground="#6F7885" Text="px" />
+                                                            <TextBox x:Name="WindowWidthInput" AutomationProperties.Name="Width"
+                                                                     MaxLength="4" Style="{StaticResource SettingsInputStyle}"
+                                                                     TextChanged="WindowSize_TextChanged" />
+                                                        </DockPanel>
                                                     </Border>
-                                                </StackPanel>
-                                                <TextBlock Text="Keeps GameLoop’s top bar hidden while playing in fullscreen." Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Window width" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Horizontal window size (720–3840 px)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Width="168" Height="34" Margin="18,0,0,0"
+                                                            Background="#121418" BorderBrush="#2A303B" BorderThickness="1" CornerRadius="8" Padding="12,0">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                       FontSize="11" FontWeight="Medium" Foreground="#6F7885" Text="px" />
+                                                            <TextBox x:Name="WindowHeightInput" AutomationProperties.Name="Height"
+                                                                     MaxLength="4" Style="{StaticResource SettingsInputStyle}"
+                                                                     TextChanged="WindowSize_TextChanged" />
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Window height" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Vertical window size (720–2160 px)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="DpiInput" Width="168"
+                                                              AutomationProperties.Name="Screen density"
+                                                              Style="{StaticResource SettingsComboStyle}"
+                                                              SelectionChanged="SettingOption_Changed"
+                                                              IsEditable="True" IsTextSearchEnabled="False"
+                                                              DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Screen density (DPI)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Scales Android system UI (120–640 DPI)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="FULLSCREEN BEHAVIOR" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AutoFullscreenToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Start in fullscreen"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Start in fullscreen" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Enter fullscreen automatically on launch." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AspectRatioToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Match screen aspect ratio"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Match screen aspect ratio" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Fits GameLoop to your monitor’s aspect ratio." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="HideFullscreenTopbarToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Hide toolbar in fullscreen"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Hide toolbar in fullscreen" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Keeps GameLoop’s top bar hidden while playing." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
@@ -2212,82 +2276,94 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- GPU & CPU BOOST (UNIVERSAL FOR ALL PCs) -->
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="ForceHighPerfGpuToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Force High-Performance GPU"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Force High-Performance GPU" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock x:Name="DetectedGpuText"
-                                                           Text="Assigns GameLoop to your dedicated GPU in Windows Graphics."
-                                                           Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                    <!-- PERFORMANCE & LAUNCH (Apple Grouped List) -->
+                                    <TextBlock Text="PERFORMANCE &amp; LAUNCH" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="ForceHighPerfGpuToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Force High-Performance GPU"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Force High-Performance GPU" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="DetectedGpuText"
+                                                                   Text="Assigns GameLoop to your dedicated GPU."
+                                                                   Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="HighPriorityToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="High CPU Priority for GameLoop"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="High CPU Priority" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Gives GameLoop higher CPU scheduling priority while playing."
-                                                           Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                    <!-- MULTI-THREAD -->
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="MultiThreadToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Multi-Thread"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Multi-Thread Scheduling" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
-                                                           Text="Improves emulator CPU performance on next launch." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="HighPriorityToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="High CPU Priority for GameLoop"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GpuBoostToggle_Changed" Unchecked="GpuBoostToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="High CPU Priority" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Higher CPU scheduling priority while playing."
+                                                                   Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="AutoCloseAppMarketToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Close AppMarket when PUBG starts"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Close GameLoop Store on Launch" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Frees RAM and CPU once PUBG starts."
-                                                           Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="RestartBrokenStartToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Auto-retry broken start"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Auto-Retry Broken Start" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Text="Retries once if GameLoop fails to launch."
-                                                           Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
-                                            </StackPanel>
-                                        </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="MultiThreadToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Multi-Thread"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="SettingOption_Changed" Unchecked="SettingOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Multi-Thread Scheduling" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Improves emulator CPU performance on next launch." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AutoCloseAppMarketToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Close AppMarket when PUBG starts"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Close GameLoop Store on Launch" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Frees RAM and CPU once PUBG starts."
+                                                                   Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="RestartBrokenStartToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Auto-retry broken start"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AppBehaviorToggle_Changed" Unchecked="AppBehaviorToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Auto-Retry Broken Start" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Retries once if GameLoop fails to launch."
+                                                                   Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
@@ -2661,93 +2737,106 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- STREAMING SETTINGS -->
+                                <!-- STREAMING SETTINGS (Apple Grouped Lists) -->
                                 <StackPanel x:Name="StreamingSettingsPanel" Visibility="Collapsed">
-                                    <!-- DISCORD RICH PRESENCE CARD -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,14">
+                                    <TextBlock Text="DISCORD" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <CheckBox x:Name="DiscordRpcEnabledToggle"
-                                                          DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                          AutomationProperties.Name="Enable Discord Rich Presence"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="DiscordRpcOption_Changed"
-                                                          Unchecked="DiscordRpcOption_Changed" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Discord Rich Presence" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
-                                                               Text="Show Simple &amp; PUBG MOBILE status on your Discord profile." />
-                                                </StackPanel>
-                                            </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="DiscordRpcEnabledToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Enable Discord Rich Presence"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="DiscordRpcOption_Changed"
+                                                              Unchecked="DiscordRpcOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Discord Rich Presence" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Show Simple &amp; PUBG MOBILE status on your profile." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                            <DockPanel Margin="0,0,0,8">
-                                                <CheckBox x:Name="DiscordRpcShowFpsToggle"
-                                                          DockPanel.Dock="Right" Margin="14,0,0,0"
-                                                          Style="{StaticResource SettingsToggleStyle}"
-                                                          Checked="DiscordRpcOption_Changed"
-                                                          Unchecked="DiscordRpcOption_Changed" />
-                                                <TextBlock Text="Show live FPS on Discord" FontSize="12" Foreground="#CBD3DF" VerticalAlignment="Center" />
-                                            </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <TextBlock x:Name="DiscordRpcStatusText"
-                                                       FontSize="11.5"
-                                                       Foreground="#7E8898"
-                                                       TextWrapping="Wrap"
-                                                       Text="Connects automatically when Discord is open." />
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="DiscordRpcShowFpsToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="DiscordRpcOption_Changed"
+                                                              Unchecked="DiscordRpcOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Show live FPS on Discord" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="DiscordRpcStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" TextWrapping="Wrap"
+                                                                   Text="Connects automatically when Discord is open." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="StreamerModeToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Enable Streamer Mode"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="StreamerModeToggle_Changed"
-                                                      Unchecked="StreamerModeToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Streamer Mode" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
-                                                           Text="Fixes black screen in OBS &amp; Discord screen share." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <CheckBox x:Name="KeepRecordingWorkingToggle"
-                                                      DockPanel.Dock="Right" Margin="18,0,0,0"
-                                                      AutomationProperties.Name="Keep Instant Replay and recording working"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="KeepRecordingWorkingToggle_Changed"
-                                                      Unchecked="KeepRecordingWorkingToggle_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Keep Recording &amp; Instant Replay Working" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3"
-                                                           Text="Prevents AMD ReLive / NVIDIA Replay black frames." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingsCardStyle}">
+                                    <TextBlock Text="CAPTURE &amp; RECORDING" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right"
-                                                        Content="Check Window"
-                                                        Click="CheckStreamWindowButton_Click"
-                                                        Style="{StaticResource SecondaryButtonStyle}" />
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="Capture Status" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                    <Border x:Name="StreamerStatusBadge" Background="#1D2027" BorderBrush="#2E333E" BorderThickness="1" CornerRadius="10" Padding="9,3">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Ellipse x:Name="StreamerStatusDot" Width="6" Height="6" Fill="#7E8896" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                            <TextBlock x:Name="StreamerStatusBadgeText" FontSize="11" FontWeight="SemiBold" Foreground="#CBD2DC" Text="Off" />
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="StreamerModeToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Enable Streamer Mode"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="StreamerModeToggle_Changed"
+                                                              Unchecked="StreamerModeToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Streamer Mode" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Fixes black screen in OBS &amp; Discord screen share." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="KeepRecordingWorkingToggle"
+                                                              DockPanel.Dock="Right" Margin="18,0,0,0"
+                                                              AutomationProperties.Name="Keep Instant Replay and recording working"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="KeepRecordingWorkingToggle_Changed"
+                                                              Unchecked="KeepRecordingWorkingToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Keep Recording &amp; Instant Replay Working" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Prevents AMD ReLive / NVIDIA Replay black frames." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right"
+                                                                Content="Check Window"
+                                                                Click="CheckStreamWindowButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="Capture Status" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                            <Border x:Name="StreamerStatusBadge" Background="#1D2027" BorderBrush="#2E333E" BorderThickness="1" CornerRadius="10" Padding="9,3">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Ellipse x:Name="StreamerStatusDot" Width="6" Height="6" Fill="#7E8896" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                    <TextBlock x:Name="StreamerStatusBadgeText" FontSize="11" FontWeight="SemiBold" Foreground="#CBD2DC" Text="Off" />
+                                                                </StackPanel>
+                                                            </Border>
                                                         </StackPanel>
-                                                    </Border>
+                                                    </DockPanel>
+                                                    <TextBlock x:Name="StreamerLiveDetailText" Margin="0,6,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
+                                                               Text="Streamer Mode is off." />
                                                 </StackPanel>
-                                            </DockPanel>
-                                            <TextBlock x:Name="StreamerLiveDetailText" Margin="0,8,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="Streamer Mode is off." />
+                                            </Border>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -2783,60 +2872,70 @@
                                         </StackPanel>
                                     </DockPanel>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <TextBlock x:Name="CleanerLogsSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
-                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanLogsToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Logs &amp; crash reports" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="Old diagnostic logs rebuilt on next launch." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="CleanerLogsSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                               Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                               FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                                    <CheckBox x:Name="CleanLogsToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Logs &amp; crash reports" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" Text="Old diagnostic logs rebuilt on next launch." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <TextBlock x:Name="CleanerCacheSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
-                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanCacheToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Store &amp; web cache" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="Cached images and browser files from GameLoop." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                    <Border Style="{StaticResource SettingsCardStyle}">
-                                        <DockPanel>
-                                            <TextBlock x:Name="CleanerTempSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                                       Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
-                                                       FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
-                                            <CheckBox x:Name="CleanTempToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
-                                                      Style="{StaticResource SettingsToggleStyle}"
-                                                      Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Temporary files" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" Text="Installer and update leftovers." />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="CleanerCacheSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                               Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                               FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                                    <CheckBox x:Name="CleanCacheToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Store &amp; web cache" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" Text="Cached images and browser files from GameLoop." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519">
-                                        <DockPanel>
-                                            <Button x:Name="CleanSelectedButton" DockPanel.Dock="Right"
-                                                    Content="Clean selected"
-                                                    Click="CleanSelectedButton_Click"
-                                                    Style="{StaticResource SettingsActionButtonStyle}" />
-                                            <TextBlock x:Name="CleanerTotalSummaryText" VerticalAlignment="Center"
-                                                       FontSize="12.5" Foreground="#9AA3AE" Text="0 B selected to free." />
-                                        </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="CleanerTempSizeText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                               Margin="14,0,0,0" MinWidth="62" TextAlignment="Right"
+                                                               FontSize="12" FontWeight="SemiBold" Foreground="#CBD2DC" Typography.NumeralAlignment="Tabular" Text="0 B" />
+                                                    <CheckBox x:Name="CleanTempToggle" DockPanel.Dock="Left" Margin="0,0,14,0" IsChecked="False"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="CleanerSelection_Changed" Unchecked="CleanerSelection_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Temporary files" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" Text="Installer and update leftovers." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button x:Name="CleanSelectedButton" DockPanel.Dock="Right"
+                                                            Content="Clean selected"
+                                                            Click="CleanSelectedButton_Click"
+                                                            Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    <TextBlock x:Name="CleanerTotalSummaryText" VerticalAlignment="Center"
+                                                               FontSize="12" Foreground="#9AA3AE" Text="0 B selected to free." />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 

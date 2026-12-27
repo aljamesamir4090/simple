@@ -67,11 +67,13 @@ public partial class MainWindow : Window
 
     private sealed class SmoothScrollState
     {
-        public DispatcherTimer Timer { get; } = new(DispatcherPriority.Render);
-        public double StartOffset { get; set; }
+        public double CurrentOffset { get; set; }
         public double TargetOffset { get; set; }
-        public long StartedAt { get; set; }
+        public bool IsAnimating { get; set; }
+        public long LastTimestamp { get; set; }
     }
+
+    private bool _smoothScrollRenderHooked;
 
     private static readonly Dictionary<string, string[]> SectionSearchKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -274,38 +276,128 @@ public partial class MainWindow : Window
             bottomFade.Opacity = Math.Clamp((scrollable - viewer.VerticalOffset) / 28d, 0d, 1d);
     }
 
+    private void ComboBoxItem_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        // Prevent WPF's automatic hover-near-edge auto-scrolling when moving mouse down/up inside open dropdowns.
+        e.Handled = true;
+    }
+
+    private void ComboBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is ComboBox combo && !combo.IsDropDownOpen)
+        {
+            // Never accidentally change a closed dropdown's selection on wheel — smoothly scroll the page instead.
+            e.Handled = true;
+            var parentViewer = FindVisualAncestor<ScrollViewer>(combo);
+            if (parentViewer is not null)
+                ApplySmoothWheelScroll(parentViewer, e.Delta, stepPerNotch: 108d);
+        }
+    }
+
+    private static T? FindVisualAncestor<T>(DependencyObject? child) where T : DependencyObject
+    {
+        while (child is not null)
+        {
+            child = VisualTreeHelper.GetParent(child);
+            if (child is T match)
+                return match;
+        }
+        return null;
+    }
+
     private void SettingsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (sender is not ScrollViewer viewer || viewer.ScrollableHeight <= 0) return;
 
         e.Handled = true;
-        if (!_smoothScrollStates.TryGetValue(viewer, out var animation))
-        {
-            animation = new SmoothScrollState();
-            animation.Timer.Interval = TimeSpan.FromMilliseconds(16);
-            animation.Timer.Tick += (_, _) => AnimateSmoothScroll(viewer, animation);
-            _smoothScrollStates.Add(viewer, animation);
-        }
-
-        var currentTarget = animation.Timer.IsEnabled ? animation.TargetOffset : viewer.VerticalOffset;
-        animation.StartOffset = viewer.VerticalOffset;
-        animation.TargetOffset = Math.Clamp(currentTarget - e.Delta / 120d * 82d, 0, viewer.ScrollableHeight);
-        animation.StartedAt = Stopwatch.GetTimestamp();
-        animation.Timer.Start();
+        var step = viewer.ActualHeight > 0 && viewer.ActualHeight <= 340 ? 58d : 108d;
+        ApplySmoothWheelScroll(viewer, e.Delta, step);
     }
 
-    private static void AnimateSmoothScroll(ScrollViewer viewer, SmoothScrollState animation)
+    private void ApplySmoothWheelScroll(ScrollViewer viewer, int wheelDelta, double stepPerNotch)
     {
-        var elapsedSeconds = (Stopwatch.GetTimestamp() - animation.StartedAt) / (double)Stopwatch.Frequency;
-        var progress = Math.Clamp(elapsedSeconds / 0.20, 0, 1);
-        var easedProgress = 1 - Math.Pow(1 - progress, 3);
-        var targetOffset = Math.Clamp(animation.TargetOffset, 0, viewer.ScrollableHeight);
+        if (viewer.ScrollableHeight <= 0) return;
 
-        viewer.ScrollToVerticalOffset(animation.StartOffset + (targetOffset - animation.StartOffset) * easedProgress);
-        if (progress >= 1)
+        if (!_smoothScrollStates.TryGetValue(viewer, out var state))
         {
-            animation.Timer.Stop();
-            viewer.ScrollToVerticalOffset(targetOffset);
+            state = new SmoothScrollState
+            {
+                CurrentOffset = viewer.VerticalOffset,
+                TargetOffset = viewer.VerticalOffset,
+                LastTimestamp = Stopwatch.GetTimestamp()
+            };
+            _smoothScrollStates[viewer] = state;
+        }
+
+        if (!state.IsAnimating)
+        {
+            state.CurrentOffset = viewer.VerticalOffset;
+            state.TargetOffset = viewer.VerticalOffset;
+            state.LastTimestamp = Stopwatch.GetTimestamp();
+            state.IsAnimating = true;
+        }
+
+        state.TargetOffset = Math.Clamp(state.TargetOffset - (wheelDelta / 120d) * stepPerNotch, 0d, viewer.ScrollableHeight);
+        EnsureSmoothScrollRenderLoop();
+    }
+
+    private void ResetSmoothScroll(ScrollViewer? viewer)
+    {
+        if (viewer is null) return;
+        if (_smoothScrollStates.TryGetValue(viewer, out var state))
+        {
+            state.IsAnimating = false;
+            state.CurrentOffset = 0;
+            state.TargetOffset = 0;
+        }
+        viewer.ScrollToVerticalOffset(0);
+    }
+
+    private void EnsureSmoothScrollRenderLoop()
+    {
+        if (_smoothScrollRenderHooked) return;
+        _smoothScrollRenderHooked = true;
+        CompositionTarget.Rendering += SmoothScroll_CompositionTargetRendering;
+    }
+
+    private void SmoothScroll_CompositionTargetRendering(object? sender, EventArgs e)
+    {
+        var now = Stopwatch.GetTimestamp();
+        bool anyActive = false;
+
+        foreach (var (viewer, state) in _smoothScrollStates)
+        {
+            if (!state.IsAnimating) continue;
+            if (!viewer.IsLoaded || viewer.ScrollableHeight <= 0)
+            {
+                state.IsAnimating = false;
+                continue;
+            }
+
+            var dt = Math.Clamp((now - state.LastTimestamp) / (double)Stopwatch.Frequency, 0.004, 0.05);
+            state.LastTimestamp = now;
+
+            var target = Math.Clamp(state.TargetOffset, 0d, viewer.ScrollableHeight);
+            var diff = target - state.CurrentOffset;
+            if (Math.Abs(diff) < 0.35)
+            {
+                state.CurrentOffset = target;
+                state.IsAnimating = false;
+                viewer.ScrollToVerticalOffset(target);
+                continue;
+            }
+
+            // VSync-locked exponential inertia glide (buttery smooth at 60/120/144Hz)
+            var factor = 1.0 - Math.Exp(-10.5 * dt);
+            state.CurrentOffset += diff * factor;
+            viewer.ScrollToVerticalOffset(state.CurrentOffset);
+            anyActive = true;
+        }
+
+        if (!anyActive && _smoothScrollRenderHooked)
+        {
+            _smoothScrollRenderHooked = false;
+            CompositionTarget.Rendering -= SmoothScroll_CompositionTargetRendering;
         }
     }
 
@@ -2846,7 +2938,7 @@ public partial class MainWindow : Window
         }
         if (section is "Graphics" or "Device") RefreshLocalVerificationOnly();
 
-        SettingsContentScrollViewer?.ScrollToVerticalOffset(0);
+        ResetSmoothScroll(SettingsContentScrollViewer);
         if (SettingsContentScrollViewer is not null)
             Dispatcher.InvokeAsync(() => UpdateLinaEdgeFades(SettingsContentScrollViewer), DispatcherPriority.Loaded);
         BuildSettingsNavigation();
