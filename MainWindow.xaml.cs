@@ -103,9 +103,22 @@ public partial class MainWindow : Window
         ("APP", "About", "info")
     };
 
+    private void ApplySmartDefaultWindowSize()
+    {
+        var workArea = SystemParameters.WorkArea;
+        if (workArea.Width <= 0 || workArea.Height <= 0)
+            return;
+
+        var maxW = Math.Max(MinWidth, Math.Min(1680, workArea.Width - 40));
+        var maxH = Math.Max(MinHeight, Math.Min(960, workArea.Height - 40));
+        Width = Math.Clamp(Math.Round(workArea.Width * 0.80), MinWidth, maxW);
+        Height = Math.Clamp(Math.Round(workArea.Height * 0.82), MinHeight, maxH);
+    }
+
     public MainWindow()
     {
         InitializeComponent();
+        ApplySmartDefaultWindowSize();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
         HomeSettingsIcon.Content = LucideIcons.Create("settings", 18, Color.FromRgb(121, 184, 255));
         PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
