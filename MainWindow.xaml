@@ -4,6 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="Simple"
+        Icon="Assets/SimpleLogo.png"
         Width="1280"
         Height="720"
         MinWidth="820"
@@ -905,14 +906,22 @@
                     ToolTip="Library"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
-            <TextBlock Grid.Column="1"
-                       Margin="8,0,0,0"
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Image Source="Assets/SimpleLogo.png"
+                       Width="20" Height="20"
+                       Margin="0,0,8,0"
                        VerticalAlignment="Center"
-                       Foreground="#F2F4F7"
-                       FontSize="13"
-                       FontWeight="Medium"
-                       Text="Simple"
-                       shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="#F2F4F7"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Text="Simple" />
+            </StackPanel>
 
             <Border Grid.Column="2" Margin="8,0,8,0" Padding="11,5" VerticalAlignment="Center"
                     Background="#16181C" BorderBrush="#262A32" BorderThickness="1" CornerRadius="14"
@@ -3007,6 +3016,12 @@
                                 <StackPanel x:Name="AboutSettingsPanel" Visibility="Collapsed">
                                     <Border Style="{StaticResource SettingsCardStyle}">
                                         <DockPanel>
+                                            <Image DockPanel.Dock="Left"
+                                                   Source="Assets/SimpleLogo.png"
+                                                   Width="38" Height="38"
+                                                   Margin="0,0,14,0"
+                                                   VerticalAlignment="Center"
+                                                   RenderOptions.BitmapScalingMode="HighQuality" />
                                             <Border DockPanel.Dock="Right" Background="#1D222B" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
                                                 <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD3DF" Text="v0.4 · Beta 7.0.19.12" />
                                             </Border>
