@@ -16,6 +16,21 @@ public enum KeymapMergeMode
     BetaBaseOldOverride = 2
 }
 
+public enum KeymapSourceChoice
+{
+    OldGameLoop = 0,
+    GameLoopBeta = 1
+}
+
+public sealed record KeymapMakerChoices(
+    KeymapSourceChoice Movement,
+    KeymapSourceChoice MouseAim,
+    KeymapSourceChoice Combat,
+    KeymapSourceChoice Vehicles,
+    KeymapSourceChoice ParachuteSwim,
+    KeymapSourceChoice Utilities,
+    bool StableMouseLock = true);
+
 public enum KeymapBrokenChoice
 {
     BetaFeelsOffUseHybrid = 0,
@@ -1059,21 +1074,13 @@ public static class GameLoopKeymapConverter
         var crossKey = controls.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
             string.Equals((string?)e.Attribute("Type"), "CrossKey", StringComparison.OrdinalIgnoreCase));
 
-        // 1. Mouse Heavy / Floaty / Lock-Jump Fix on RClick (combines wide 0.40 drag zone + 120ms instant reset!)
+        // 1. Stable Mouse Aim & Lock Fix on RClick (native 1000ms reset + AutoActive=0 prevents lock-jump drift!)
         if (rClick is not null && answers.MouseChoice != KeymapMouseFeelChoice.MouseFine)
         {
             rClick.SetAttributeValue("Raw", "1");
-            rClick.SetAttributeValue("AutoActive", "1");
-            rClick.SetAttributeValue("Offset", "0.400000");
-            rClick.SetAttributeValue("MouseResetTime", "120");
-
-            // Keep camera anchor in clean open right-center zone (avoids top HUD & bottom crouch/fire buttons)
-            if (!double.TryParse((string?)rClick.Attribute("Point_Y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var py)
-                || py < 0.35 || py > 0.62)
-            {
-                rClick.SetAttributeValue("Point_X", "0.600000");
-                rClick.SetAttributeValue("Point_Y", "0.480000");
-            }
+            rClick.SetAttributeValue("AutoActive", "0");
+            rClick.SetAttributeValue("Offset", "0.420000");
+            rClick.SetAttributeValue("MouseResetTime", "1000");
 
             if (answers.MouseChoice == KeymapMouseFeelChoice.SlightlyHeavyBoost)
             {
@@ -1092,87 +1099,248 @@ public static class GameLoopKeymapConverter
                 lClick.SetAttributeValue("AsciiCode", lockAscii);
             }
 
-            // Ensure clean auto-unlock when Bag / Map / Settings / Shop opens (prevents lock-drift jump)
+            // Only unlock for Map/Settings — NEVER XBtn/Shop1 which flicker mid-match and cause lock-drift!
             rClick.Elements("SwitchOperation").Remove();
             rClick.Add(new XElement("SwitchOperation",
                 new XAttribute("Description", "视角"),
                 new XAttribute("EnableSwitch", "SetUp"),
-                new XAttribute("DisableSwitch", "MapOpenFlag|XBtn|InSetUp|EmojiPressed|Shop1")));
+                new XAttribute("DisableSwitch", "MapOpenFlag|InSetUp")));
         }
 
-        // 2. Dual-Mode Vehicle WASD (Joystick Vehicles + Up/Down Button Vehicles + Horse) on CrossKey (WASD)
+        // 2. Rock-Solid WASD Movement + Clean Vehicle DriveMode1 Handoff (NO overlapping multi-switches!)
         if (crossKey is not null)
         {
-            bool fixJoystickVehicles = answers.DrivingChoice is KeymapDrivingChoice.BothBrokenFixBothWasd
-                                                             or KeymapDrivingChoice.OnlyButtonsWorkFixJoystickWasd;
-            bool fixButtonHandoff = answers.DrivingChoice is KeymapDrivingChoice.BothBrokenFixBothWasd
-                                                          or KeymapDrivingChoice.OnlyButtonsWorkFixJoystickWasd
-                                                          or KeymapDrivingChoice.OnlyJoystickWorksFixButtonsWasd;
-            bool fixHorse = answers.HorseChoice == KeymapHorseChoice.HorseBrokenCalibrateJoystick;
+            crossKey.Elements("SwitchOperation").Remove();
+            crossKey.Add(new XElement("SwitchOperation",
+                new XAttribute("Description", "移动"),
+                new XAttribute("EnableSwitch", "SetUp"),
+                new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+        }
+    }
 
-            var footX = (string?)crossKey.Attribute("Point_X") ?? "0.160938";
-            var footY = (string?)crossKey.Attribute("Point_Y") ?? "0.756944";
+    private static readonly HashSet<string> MovementAsciiCodes = new(StringComparer.Ordinal)
+    {
+        "16", // Shift (Sprint)
+        "32", // Space (Jump)
+        "67", // C (Crouch)
+        "90", // Z (Prone)
+        "81", // Q (Peek Left)
+        "69"  // E (Peek Right)
+    };
 
-            if (fixHorse || fixJoystickVehicles)
+    private static readonly HashSet<string> UtilityAsciiCodes = new(StringComparer.Ordinal)
+    {
+        "9",   // Tab (Bag)
+        "77",  // M (Map)
+        "27",  // Esc (Close)
+        "84",  // T (Voice)
+        "89",  // Y (Speaker)
+        "192", // ~ (Free Look)
+        "18",  // Alt (Free Look)
+        "187", // = (Auto Run)
+        "72"   // H (Interact/Emote)
+    };
+
+    public static KeymapOperationResult BuildFromKeymapMaker(
+        OldKeymapModeInfo? oldMode,
+        BetaKeymapTemplateInfo? betaTemplate,
+        KeymapMakerChoices choices,
+        string presetName,
+        bool activateImmediately)
+    {
+        var oldCtrls = oldMode is not null ? ParseControlElements(oldMode.RawInnerXml) : new List<XElement>();
+        var betaCtrls = betaTemplate is not null ? ParseControlElements(betaTemplate.RawXml) : new List<XElement>();
+
+        if (oldCtrls.Count == 0 && betaCtrls.Count == 0)
+            return new KeymapOperationResult(false, "No source keymap found — open GameLoop Beta once first.");
+
+        List<XElement> PickPool(KeymapSourceChoice choice) =>
+            choice == KeymapSourceChoice.OldGameLoop && oldCtrls.Count > 0
+                ? oldCtrls
+                : betaCtrls.Count > 0 ? betaCtrls : oldCtrls;
+
+        var result = new List<XElement>();
+        var addedAscii = new HashSet<string>(StringComparer.Ordinal);
+        var addedExTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void TryAddControl(XElement el)
+        {
+            if (el.Name.LocalName == "KeyMappingEx")
             {
-                // Wider joystick throw ensures full forward/reverse/turn lock on BOTH Horses & Joystick vehicles
-                crossKey.SetAttributeValue("Offset", "0.082000");
-                crossKey.SetAttributeValue("MoveRange", "78.720000");
-                crossKey.SetAttributeValue("ShiftOffset", "0.115000");
+                var t = (string?)el.Attribute("Type") ?? "";
+                if (!string.IsNullOrEmpty(t) && !addedExTypes.Add(t)) return;
             }
-
-            if (fixHorse)
+            else if (el.Name.LocalName == "KeyMapping")
             {
-                // Horse uses PUBG's fixed lower-left joystick zone (0.160938, 0.756944) without a GetOutCar icon
-                crossKey.SetAttributeValue("Point_X", "0.160938");
-                crossKey.SetAttributeValue("Point_Y", "0.756944");
-                footX = "0.160938";
-                footY = "0.756944";
+                var a = (string?)el.Attribute("AsciiCode") ?? "";
+                if (!string.IsNullOrEmpty(a) && !addedAscii.Add(a)) return;
             }
+            result.Add(new XElement(el));
+        }
 
-            if (fixJoystickVehicles || fixButtonHandoff)
+        // 1. Movement (CrossKey WASD + Shift/Space/C/Z/Q/E)
+        var movePool = PickPool(choices.Movement);
+        foreach (var el in movePool)
+        {
+            if (el.Name.LocalName == "KeyMappingEx" &&
+                string.Equals((string?)el.Attribute("Type"), "CrossKey", StringComparison.OrdinalIgnoreCase))
             {
-                // Rebuild CrossKey SwitchOperations cleanly so WASD automatically adapts to EVERY mode:
-                //   - In Up/Down Button vehicles (DriveMode1 ON): CrossKey turns OFF so Type="Drive" drives W/S/A/D cleanly.
-                //   - In Joystick vehicles (DriveMode1 OFF, GetOutCar/DriveSpeed/Whistle ON): CrossKey snaps to vehicle joystick (0.161, 0.757).
-                //   - On Foot & Horse (DriveMode1 OFF, SetUp ON): CrossKey runs at foot/horse coordinates!
-                crossKey.Elements("SwitchOperation").Remove();
-
-                if (fixJoystickVehicles)
-                {
-                    crossKey.Add(new XElement("SwitchOperation",
-                        new XAttribute("Description", "Joystick Vehicle (Exit Icon)"),
-                        new XAttribute("EnableSwitch", "GetOutCar"),
-                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
-                        new XAttribute("Point_X", "0.160938"),
-                        new XAttribute("Point_Y", "0.756944"),
-                        new XAttribute("HideTips", "1")));
-
-                    crossKey.Add(new XElement("SwitchOperation",
-                        new XAttribute("Description", "Joystick Vehicle (Boost Icon)"),
-                        new XAttribute("EnableSwitch", "DriveSpeed"),
-                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
-                        new XAttribute("Point_X", "0.160938"),
-                        new XAttribute("Point_Y", "0.756944"),
-                        new XAttribute("HideTips", "1")));
-
-                    crossKey.Add(new XElement("SwitchOperation",
-                        new XAttribute("Description", "Joystick Vehicle (Horn Icon)"),
-                        new XAttribute("EnableSwitch", "Whistle"),
-                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press|XBtn|MapOpenFlag|InSetUp"),
-                        new XAttribute("Point_X", "0.160938"),
-                        new XAttribute("Point_Y", "0.756944"),
-                        new XAttribute("HideTips", "1")));
-                }
-
-                crossKey.Add(new XElement("SwitchOperation",
-                    new XAttribute("Description", "移动"),
-                    new XAttribute("EnableSwitch", "SetUp"),
-                    new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press"),
-                    new XAttribute("Point_X", footX),
-                    new XAttribute("Point_Y", footY)));
+                TryAddControl(el);
+            }
+            else if (el.Name.LocalName == "KeyMapping" &&
+                     MovementAsciiCodes.Contains((string?)el.Attribute("AsciiCode") ?? ""))
+            {
+                TryAddControl(el);
             }
         }
+
+        // 2. Mouse Aim & Fire (RClick + LClick)
+        var aimPool = PickPool(choices.MouseAim);
+        foreach (var el in aimPool)
+        {
+            if (el.Name.LocalName == "KeyMappingEx")
+            {
+                var t = (string?)el.Attribute("Type") ?? "";
+                if (t.Equals("RClick", StringComparison.OrdinalIgnoreCase) ||
+                    t.Equals("LClick", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryAddControl(el);
+                }
+            }
+        }
+
+        // 3. Vehicles & Driving (Type="Drive" + Vehicle SwitchOperations on shared keys)
+        var vehiclePool = PickPool(choices.Vehicles);
+        foreach (var el in vehiclePool)
+        {
+            if (el.Name.LocalName == "KeyMappingEx" &&
+                string.Equals((string?)el.Attribute("Type"), "Drive", StringComparison.OrdinalIgnoreCase))
+            {
+                TryAddControl(el);
+            }
+        }
+
+        // 4. Parachute & Swim (KeyMove Free Look + Swim/Fly switches)
+        var paraPool = PickPool(choices.ParachuteSwim);
+        foreach (var el in paraPool)
+        {
+            if (el.Name.LocalName == "KeyMappingEx" &&
+                string.Equals((string?)el.Attribute("Type"), "KeyMove", StringComparison.OrdinalIgnoreCase))
+            {
+                TryAddControl(el);
+            }
+        }
+
+        // 5. Combat & Weapons (all remaining combat KeyMappings from chosen Combat source)
+        var combatPool = PickPool(choices.Combat);
+        foreach (var el in combatPool)
+        {
+            if (el.Name.LocalName == "KeyMapping")
+            {
+                var a = (string?)el.Attribute("AsciiCode") ?? "";
+                if (!UtilityAsciiCodes.Contains(a) && !MovementAsciiCodes.Contains(a))
+                    TryAddControl(el);
+            }
+            else if (el.Name.LocalName == "KeyMappingEx")
+            {
+                var t = (string?)el.Attribute("Type") ?? "";
+                if (!t.Equals("CrossKey", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("RClick", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("LClick", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("Drive", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("KeyMove", StringComparison.OrdinalIgnoreCase) &&
+                    !t.Equals("Wheel", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryAddControl(el);
+                }
+            }
+        }
+
+        // 6. Map, Bag & Utilities (Tab, M, Esc, Scroll Wheel, 8x Zoom, Voice)
+        var utilPool = PickPool(choices.Utilities);
+        foreach (var el in utilPool)
+        {
+            if (el.Name.LocalName == "KeyMapping" &&
+                UtilityAsciiCodes.Contains((string?)el.Attribute("AsciiCode") ?? ""))
+            {
+                TryAddControl(el);
+            }
+            else if (el.Name.LocalName == "KeyMappingEx" &&
+                     string.Equals((string?)el.Attribute("Type"), "Wheel", StringComparison.OrdinalIgnoreCase))
+            {
+                TryAddControl(el);
+            }
+        }
+
+        // Layer chosen Vehicle SwitchOperations onto shared keys (Shift/Space/C/Q/E/F/LClick) without moving on-foot positions
+        var vehicleByAscii = vehiclePool
+            .Where(e => e.Name.LocalName == "KeyMapping" && !string.IsNullOrWhiteSpace((string?)e.Attribute("AsciiCode")))
+            .GroupBy(e => (string)e.Attribute("AsciiCode")!)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var vehicleLClick = vehiclePool.FirstOrDefault(e => e.Name.LocalName == "KeyMappingEx" &&
+            string.Equals((string?)e.Attribute("Type"), "LClick", StringComparison.OrdinalIgnoreCase));
+
+        foreach (var ctrl in result)
+        {
+            if (ctrl.Name.LocalName == "KeyMapping")
+            {
+                var a = (string?)ctrl.Attribute("AsciiCode") ?? "";
+                if (SharedVehicleAsciiCodes.Contains(a) && vehicleByAscii.TryGetValue(a, out var vSrc))
+                    InjectBetaVehicleSwitches(ctrl, vSrc);
+            }
+            else if (ctrl.Name.LocalName == "KeyMappingEx")
+            {
+                var t = (string?)ctrl.Attribute("Type") ?? "";
+                if (t.Equals("LClick", StringComparison.OrdinalIgnoreCase) && vehicleLClick is not null)
+                {
+                    InjectBetaVehicleSwitches(ctrl, vehicleLClick);
+                }
+                else if (t.Equals("CrossKey", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Single clean SetUp switch — zero mid-match WASD flicker or drift!
+                    ctrl.Elements("SwitchOperation").Remove();
+                    ctrl.Add(new XElement("SwitchOperation",
+                        new XAttribute("Description", "移动"),
+                        new XAttribute("EnableSwitch", "SetUp"),
+                        new XAttribute("DisableSwitch", "DriveMode1|DriveMode1Press")));
+                }
+                else if (t.Equals("RClick", StringComparison.OrdinalIgnoreCase) && choices.StableMouseLock)
+                {
+                    // Native stable 1000ms reset + AutoActive=0 (stops cursor locking in one spot & unlocking in another!)
+                    ctrl.SetAttributeValue("Raw", "1");
+                    ctrl.SetAttributeValue("AutoActive", "0");
+                    ctrl.SetAttributeValue("MouseResetTime", "1000");
+                    var lockAscii = (string?)ctrl.Attribute("AsciiCode") ?? (string?)ctrl.Attribute("LOCK_AsciiCode") ?? "17";
+                    ctrl.SetAttributeValue("AsciiCode", lockAscii);
+                    ctrl.SetAttributeValue("LOCK_AsciiCode", lockAscii);
+                    ctrl.Elements("SwitchOperation").Remove();
+                    ctrl.Add(new XElement("SwitchOperation",
+                        new XAttribute("Description", "视角"),
+                        new XAttribute("EnableSwitch", "SetUp"),
+                        new XAttribute("DisableSwitch", "MapOpenFlag|InSetUp")));
+                }
+            }
+        }
+
+        var cleanName = string.IsNullOrWhiteSpace(presetName) ? "Custom Keymap Maker" : presetName.Trim();
+        var placeholderId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        var solutionEl = new XElement("KeyMapSolution",
+            new XAttribute("SolutionID", $"{{\"id\":\"{EscapeJson(placeholderId)}\",\"type\":0}}"),
+            new XAttribute("SolutionName", cleanName),
+            new XAttribute("InputType", "1"),
+            new XAttribute("SilentUpdate", "0"));
+
+        int previewId = 71000001;
+        foreach (var ctrl in result)
+        {
+            NormalizeBetaControlElement(ctrl, previewId++);
+            solutionEl.Add(ctrl);
+        }
+
+        var xml = FormatSolutionXml(solutionEl);
+        var summary = $"Move={choices.Movement} · Aim={choices.MouseAim} · Combat={choices.Combat} · Vehicles={choices.Vehicles}";
+        SaveProfileToLibrary(cleanName, "Keymap Maker", summary, result.Count, xml);
+        return WriteSolutionXmlToBeta(cleanName, xml, result.Count, summary, activateImmediately);
     }
 
     public static KeymapOperationResult WriteSolutionXmlToBeta(

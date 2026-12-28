@@ -1929,159 +1929,137 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <!-- 1. SMART DIAGNOSTIC QUESTIONS CARD -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
+                                    <!-- 1. KEYMAP MAKER (Apple Grouped List — Pick Old vs Beta per PUBG Category) -->
+                                    <TextBlock Text="KEYMAP MAKER" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,6,0,7" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,12">
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button x:Name="KeymapBackupButton" Content="Backup"
-                                                            Click="KeymapBackupButton_Click"
-                                                            Style="{StaticResource SecondaryButtonStyle}"
-                                                            Margin="0,0,8,0" />
-                                                    <Button x:Name="KeymapRestoreButton" Content="Restore"
-                                                            Click="KeymapRestoreButton_Click"
-                                                            Style="{StaticResource SecondaryButtonStyle}" />
-                                                </StackPanel>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Keymap Troubleshooter" FontSize="14" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock Text="Pick your issues below to build a clean hybrid keymap."
-                                                               Margin="0,2,12,0" FontSize="11.5" Foreground="#8A94A3" />
-                                                </StackPanel>
-                                            </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerMovementInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" IsSelected="True" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Movement (On-Foot)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="WASD joystick, Sprint, Jump, Crouch, Prone &amp; Peek." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                            <Border Height="1" Background="#232832" Margin="0,0,0,13" />
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <!-- Question 1 -->
-                                            <Grid Margin="0,0,0,12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="16" />
-                                                    <ColumnDefinition Width="310" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="1. Which GameLoop keymap feels broken?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Chooses your base on-foot combat layout." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
-                                                </StackPanel>
-                                                <ComboBox x:Name="KeymapQ1BrokenInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Which GameLoop keymap feels broken"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="Beta feels off — use Old combat + Beta vehicles" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Beta is broken — convert my Old GameLoop 1:1" Tag="1" />
-                                                    <ComboBoxItem Content="Old lacks new keys — Beta base + my Old keys" Tag="2" />
-                                                    <ComboBoxItem Content="Keep Beta layout — just repair mouse &amp; vehicles" Tag="3" />
-                                                </ComboBox>
-                                            </Grid>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerAimInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" IsSelected="True" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Mouse Aim &amp; Fire" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Camera look, Left-Click fire, and Ctrl mouse lock." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                            <!-- Question 2 -->
-                                            <Grid Margin="0,0,0,12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="16" />
-                                                    <ColumnDefinition Width="310" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="2. Is your mouse feeling heavy on Beta’s keymap?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Tunes RClick Raw Input, Offset, MouseResetTime &amp; lock." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
-                                                </StackPanel>
-                                                <ComboBox x:Name="KeymapQ2MouseInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Is your mouse feeling heavy on Beta"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="Yes — feels heavy / slow (Fix Offset &amp; ResetTime)" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Slightly heavy — add +15% snappy aim boost" Tag="1" />
-                                                    <ComboBoxItem Content="Mouse lock (Ctrl / ~) gets stuck or unlocks" Tag="2" />
-                                                    <ComboBoxItem Content="No — mouse feels completely fine" Tag="3" />
-                                                </ComboBox>
-                                            </Grid>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <!-- Question 3 -->
-                                            <Grid Margin="0,0,0,12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="16" />
-                                                    <ColumnDefinition Width="310" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="3. Which vehicle controls work with WASD?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Makes WASD drive BOTH Joystick vehicles &amp; Up/Down Button cars." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
-                                                </StackPanel>
-                                                <ComboBox x:Name="KeymapQ3DriveInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Which vehicle controls work with WASD"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="Neither / broken — fix BOTH Joystick &amp; Up/Down WASD" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Only Up/Down Buttons work — fix Joystick WASD" Tag="1" />
-                                                    <ComboBoxItem Content="Only Joystick works — fix Up/Down Buttons WASD" Tag="2" />
-                                                    <ComboBoxItem Content="Both Joystick &amp; Up/Down Buttons work fine" Tag="3" />
-                                                </ComboBox>
-                                            </Grid>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerCombatInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" IsSelected="True" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Combat &amp; Weapons" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="1–5 weapon slots, Reload, Scope, Loot, Grenades &amp; Mouse4/5." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                            <!-- Question 4 -->
-                                            <Grid Margin="0,0,0,12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="16" />
-                                                    <ColumnDefinition Width="310" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="4. Can you ride the Horse with WASD?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Calibrates WASD joystick for Horse &amp; special mounts." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
-                                                </StackPanel>
-                                                <ComboBox x:Name="KeymapQ4HorseInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Can you ride the horse with WASD"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="No — Horse won’t move/gallop (Calibrate WASD)" Tag="0" IsSelected="True" />
-                                                    <ComboBoxItem Content="Yes — Horse works fine (keep my on-foot WASD)" Tag="1" />
-                                                </ComboBox>
-                                            </Grid>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <!-- Question 5 -->
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="16" />
-                                                    <ColumnDefinition Width="310" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                    <TextBlock Text="5. Missing Scroll Loot, 8× Zoom, Map (M) or Esc?" FontSize="13" FontWeight="SemiBold" Foreground="#EDF1F7" />
-                                                    <TextBlock Text="Fills missing Beta utility keys without touching combat keys." Margin="0,2,0,0" FontSize="11.5" Foreground="#7E8898" />
-                                                </StackPanel>
-                                                <ComboBox x:Name="KeymapQ5UtilInput" Grid.Column="2" Width="310"
-                                                          AutomationProperties.Name="Add missing Beta utility keys"
-                                                          Style="{StaticResource SettingsComboStyle}"
-                                                          SelectionChanged="KeymapDiagnosticQuestion_Changed">
-                                                    <ComboBoxItem Content="Yes — add missing Beta utility keys" Tag="1" IsSelected="True" />
-                                                    <ComboBoxItem Content="No — keep minimal layout" Tag="0" />
-                                                </ComboBox>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerVehiclesInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" IsSelected="True" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Vehicles &amp; Driving" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Car WASD, Nitro, Brake, Seat Switch, Bike tilt &amp; Horn." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
 
-                                    <!-- 2. LIVE DIAGNOSIS & 1-CLICK AUTO-FIX CARD -->
-                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#13161C" Padding="20,16">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <Button x:Name="KeymapImportButton" DockPanel.Dock="Right" Margin="14,0,0,0"
-                                                        Content="Auto-Fix &amp; Apply to Beta"
-                                                        Click="KeymapImportButton_Click"
-                                                        Style="{StaticResource SettingsActionButtonStyle}" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock x:Name="KeymapDiagnosisHeadlineText" Text="Analyzing your keymaps…" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock x:Name="KeymapActionStatusText" Margin="0,3,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Close GameLoop Beta before applying — auto-backs up original keymaps &amp; saves to Library." />
-                                                </StackPanel>
-                                            </DockPanel>
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
 
-                                            <Border Background="#0F1116" BorderBrush="#242934" BorderThickness="1" CornerRadius="10" Padding="14,11">
-                                                <TextBlock x:Name="KeymapDiagnosisPlanText"
-                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
-                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
-                                                           Text="Scanning Old TVM_100.xml and Beta Configs.db…" />
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerParaSwimInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" IsSelected="True" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Parachute &amp; Swim" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Plane drop, Free Look (Alt), underwater swim &amp; glider." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <ComboBox x:Name="KeymapMakerUtilitiesInput" Width="196" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}">
+                                                        <ComboBoxItem Content="Old GameLoop" Tag="0" />
+                                                        <ComboBoxItem Content="GameLoop Beta" Tag="1" IsSelected="True" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Map, Bag &amp; Utilities" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Tab bag, M map, Esc, Scroll loot, 8× zoom &amp; voice." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="KeymapMakerStableLockToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              IsChecked="True" Style="{StaticResource SettingsToggleStyle}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Stable Mouse Lock (Anti-Drift)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Prevents cursor lock-jumping and mid-match movement drift." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                        <Button x:Name="KeymapBackupButton" Content="Backup" Click="KeymapBackupButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                                        <Button x:Name="KeymapRestoreButton" Content="Restore" Click="KeymapRestoreButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" />
+                                                        <Button x:Name="KeymapImportButton" Content="Build Keymap" Click="KeymapImportButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="KeymapActionStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
+                                                               Text="Close GameLoop before building your custom keymap." />
+                                                </DockPanel>
                                             </Border>
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- Hidden legacy diagnostic controls (kept collapsed for compatibility) -->
+                                    <StackPanel Visibility="Collapsed">
+                                        <ComboBox x:Name="KeymapQ1BrokenInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
+                                        <ComboBox x:Name="KeymapQ2MouseInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
+                                        <ComboBox x:Name="KeymapQ3DriveInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
+                                        <ComboBox x:Name="KeymapQ4HorseInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
+                                        <ComboBox x:Name="KeymapQ5UtilInput"><ComboBoxItem Tag="1" IsSelected="True" /></ComboBox>
+                                        <TextBlock x:Name="KeymapDiagnosisHeadlineText" />
+                                        <TextBlock x:Name="KeymapDiagnosisPlanText" />
+                                    </StackPanel>
 
                                     <!-- 3. COMPACT PROFILE LIBRARY & COLLAPSIBLE ADVANCED SOURCES -->
                                     <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">

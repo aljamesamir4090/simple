@@ -4677,16 +4677,23 @@ public partial class MainWindow : Window
     {
         var oldMode = KeymapOldModeInput.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo m } ? m : null;
         var betaTpl = KeymapBetaTemplateInput.SelectedItem is ComboBoxItem { Tag: BetaKeymapTemplateInfo t } ? t : null;
-        var answers = ReadDiagnosticAnswers();
+        var choices = new KeymapMakerChoices(
+            Movement: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerMovementInput, 0),
+            MouseAim: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerAimInput, 0),
+            Combat: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerCombatInput, 0),
+            Vehicles: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerVehiclesInput, 1),
+            ParachuteSwim: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerParaSwimInput, 1),
+            Utilities: (KeymapSourceChoice)GetSelectedTagInt(KeymapMakerUtilitiesInput, 1),
+            StableMouseLock: KeymapMakerStableLockToggle.IsChecked == true);
         var presetName = KeymapPresetNameInput.Text;
         var activateNow = KeymapActivateImmediatelyToggle.IsChecked == true;
 
         KeymapImportButton.IsEnabled = false;
-        KeymapActionStatusText.Text = "Applying your tailored keymap fix to Beta Configs.db & saving to Library…";
+        KeymapActionStatusText.Text = "Building your custom keymap from selected Old & Beta categories…";
         KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
 
-        var result = await Task.Run(() => GameLoopKeymapConverter.ApplyDiagnosticFix(
-            oldMode, betaTpl, answers, presetName, activateNow));
+        var result = await Task.Run(() => GameLoopKeymapConverter.BuildFromKeymapMaker(
+            oldMode, betaTpl, choices, presetName, activateNow));
 
         RefreshKeymapStatus();
         KeymapActionStatusText.Text = result.Message;
