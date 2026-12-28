@@ -386,68 +386,90 @@ internal static class GameModeBoostService
 
     public static BoostActionResult ApplyAndroidBoost(AndroidBoostConfig cfg, string? gameLoopRoot)
     {
-        var adb = FindAdbExe(gameLoopRoot);
+        if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out var pubgReason))
+            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, open Android Settings from Simple Home, then click Boost Android now.");
+
+        var adb = GameLoopAdbVerifier.FindAdbPath(gameLoopRoot);
         if (adb is null)
             return new BoostActionResult(false, "GameLoop ADB not found. Make sure GameLoop Beta is installed.");
 
-        if (!IsAdbDeviceReady(adb))
-            return new BoostActionResult(false, "GameLoop Android is not running yet. Launch GameLoop / PUBG to lobby first, then click Boost.");
-
-        var applied = new List<string>();
-
-        if (cfg.SteadyRefreshRate)
+        try
         {
-            var fps = Math.Clamp(cfg.TargetFps, 60, 120);
-            RunAdbShell(adb, $"settings put system peak_refresh_rate {fps}.0");
-            RunAdbShell(adb, $"settings put system min_refresh_rate {fps}.0");
-            applied.Add($"Steady {fps} Hz display");
-        }
+            var endpoint = TryConnectAdbEndpoint(adb);
+            if (endpoint is null)
+                return new BoostActionResult(false, "GameLoop Android is not running yet. Open Settings from Simple Home (so Android boots without PUBG), then click Boost Android now.");
 
-        if (cfg.LighterAndroidEffects)
+            var applied = new List<string>();
+
+            if (cfg.SteadyRefreshRate)
+            {
+                var fps = Math.Clamp(cfg.TargetFps, 60, 120);
+                RunAdbShell(adb, endpoint, $"settings put system peak_refresh_rate {fps}.0");
+                RunAdbShell(adb, endpoint, $"settings put system min_refresh_rate {fps}.0");
+                applied.Add($"Steady {fps} Hz display");
+            }
+
+            if (cfg.LighterAndroidEffects)
+            {
+                RunAdbShell(adb, endpoint, "settings put global window_animation_scale 0.0");
+                RunAdbShell(adb, endpoint, "settings put global transition_animation_scale 0.0");
+                RunAdbShell(adb, endpoint, "settings put global animator_duration_scale 0.0");
+                applied.Add("Lighter Android effects");
+            }
+
+            if (cfg.QuieterAndroid)
+            {
+                RunAdbShell(adb, endpoint, "am kill-all");
+                RunAdbShell(adb, endpoint, "settings put global app_standby_enabled 1");
+                applied.Add("Quieter Android");
+            }
+
+            if (cfg.PubgAttentionFirst)
+            {
+                RunAdbShell(adb, endpoint, "cmd game mode performance com.tencent.ig");
+                RunAdbShell(adb, endpoint, "cmd power set-fixed-performance-mode-enabled true");
+                applied.Add("PUBG performance priority");
+            }
+
+            return applied.Count > 0
+                ? new BoostActionResult(true, $"Android Boost applied ({endpoint}): {string.Join(", ", applied)}. ADB closed.")
+                : new BoostActionResult(true, "No Android boosts selected.");
+        }
+        finally
         {
-            RunAdbShell(adb, "settings put global window_animation_scale 0.0");
-            RunAdbShell(adb, "settings put global transition_animation_scale 0.0");
-            RunAdbShell(adb, "settings put global animator_duration_scale 0.0");
-            applied.Add("Lighter Android effects");
+            GameLoopAdbVerifier.StopAdbDaemon(gameLoopRoot);
         }
-
-        if (cfg.QuieterAndroid)
-        {
-            RunAdbShell(adb, "am kill-all");
-            RunAdbShell(adb, "settings put global app_standby_enabled 1");
-            applied.Add("Quieter Android");
-        }
-
-        if (cfg.PubgAttentionFirst)
-        {
-            RunAdbShell(adb, "cmd game mode performance com.tencent.ig");
-            RunAdbShell(adb, "cmd power set-fixed-performance-mode-enabled true");
-            applied.Add("PUBG performance priority");
-        }
-
-        return applied.Count > 0
-            ? new BoostActionResult(true, $"Android Boost applied: {string.Join(", ", applied)}.")
-            : new BoostActionResult(true, "No Android boosts selected.");
     }
 
     public static BoostActionResult RestoreAndroidDefaults(string? gameLoopRoot)
     {
-        var adb = FindAdbExe(gameLoopRoot);
+        if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out var pubgReason))
+            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, open Android Settings from Simple Home, then restore.");
+
+        var adb = GameLoopAdbVerifier.FindAdbPath(gameLoopRoot);
         if (adb is null)
             return new BoostActionResult(false, "GameLoop ADB not found.");
 
-        if (!IsAdbDeviceReady(adb))
-            return new BoostActionResult(false, "GameLoop Android is not running. Start GameLoop first to restore Android defaults.");
+        try
+        {
+            var endpoint = TryConnectAdbEndpoint(adb);
+            if (endpoint is null)
+                return new BoostActionResult(false, "GameLoop Android is not running. Open Settings from Simple Home first to restore Android defaults.");
 
-        RunAdbShell(adb, "settings delete system peak_refresh_rate");
-        RunAdbShell(adb, "settings delete system min_refresh_rate");
-        RunAdbShell(adb, "settings put global window_animation_scale 1.0");
-        RunAdbShell(adb, "settings put global transition_animation_scale 1.0");
-        RunAdbShell(adb, "settings put global animator_duration_scale 1.0");
-        RunAdbShell(adb, "cmd game mode standard com.tencent.ig");
-        RunAdbShell(adb, "cmd power set-fixed-performance-mode-enabled false");
+            RunAdbShell(adb, endpoint, "settings delete system peak_refresh_rate");
+            RunAdbShell(adb, endpoint, "settings delete system min_refresh_rate");
+            RunAdbShell(adb, endpoint, "settings put global window_animation_scale 1.0");
+            RunAdbShell(adb, endpoint, "settings put global transition_animation_scale 1.0");
+            RunAdbShell(adb, endpoint, "settings put global animator_duration_scale 1.0");
+            RunAdbShell(adb, endpoint, "cmd game mode standard com.tencent.ig");
+            RunAdbShell(adb, endpoint, "cmd power set-fixed-performance-mode-enabled false");
 
-        return new BoostActionResult(true, "Android settings restored to stock defaults.");
+            return new BoostActionResult(true, "Android settings restored to stock defaults. ADB closed.");
+        }
+        finally
+        {
+            GameLoopAdbVerifier.StopAdbDaemon(gameLoopRoot);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -744,39 +766,30 @@ internal static class GameModeBoostService
         return list;
     }
 
-    private static string? FindAdbExe(string? gameLoopRoot)
+    private static string? TryConnectAdbEndpoint(string adbPath)
     {
-        if (!string.IsNullOrWhiteSpace(gameLoopRoot))
+        string[] endpoints = ["127.0.0.1:5555", "127.0.0.1:15118"];
+        foreach (var ep in endpoints)
+            RunProcessOutput(adbPath, $"connect {ep}", 2500);
+
+        var output = RunProcessOutput(adbPath, "devices", 2500);
+        if (string.IsNullOrWhiteSpace(output)) return null;
+
+        foreach (var line in output.Split('\n'))
         {
-            string[] candidates =
-            [
-                Path.Combine(gameLoopRoot, "ui", "adb.exe"),
-                Path.Combine(gameLoopRoot, "adb.exe"),
-                Path.Combine(gameLoopRoot, "tools", "adb.exe")
-            ];
-            foreach (var c in candidates)
-                if (File.Exists(c)) return c;
+            var trimmed = line.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("List of", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var parts = trimmed.Split(['\t', ' '], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 && string.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase))
+                return parts[0];
         }
         return null;
     }
 
-    private static bool IsAdbDeviceReady(string adbPath)
+    private static void RunAdbShell(string adbPath, string endpoint, string shellCmd)
     {
-        var output = RunProcessOutput(adbPath, "devices", 2500);
-        if (string.IsNullOrWhiteSpace(output)) return false;
-        foreach (var line in output.Split('\n'))
-        {
-            var trimmed = line.Trim();
-            if (trimmed.EndsWith("\tdevice", StringComparison.OrdinalIgnoreCase) ||
-                trimmed.Contains("127.0.0.1:", StringComparison.OrdinalIgnoreCase) && trimmed.Contains("device", StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
-
-    private static void RunAdbShell(string adbPath, string shellCmd)
-    {
-        RunProcessOutput(adbPath, $"shell {shellCmd}", 3000);
+        RunProcessOutput(adbPath, $"-s {endpoint} shell {shellCmd}", 3500);
     }
 
     private static string? GetActivePowerPlanGuid()
