@@ -66,12 +66,17 @@ internal static class GameModeBoostService
     private static readonly string[] EmulatorProcessNames =
     [
         "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator",
-        "qemu-system-x86_64", "aow_exe", "QMEmulatorService"
+        "qemu-system-x86_64", "aow_exe"
     ];
 
     private static readonly string[] BackgroundThrottleProcessNames =
     [
         "chrome", "msedge", "brave", "opera", "firefox", "OneDrive", "Teams", "ms-teams"
+    ];
+
+    private static readonly string[] SafeRamTrimProcessNames =
+    [
+        "chrome", "msedge", "brave", "opera", "firefox", "OneDrive", "Teams", "ms-teams", "Spotify"
     ];
 
     private const string MmcssSystemProfileKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
@@ -89,6 +94,7 @@ internal static class GameModeBoostService
     private static string? _sessionPreviousPowerPlan;
     private static int? _sessionPreviousToastEnabled;
     private static readonly List<int> _throttledBackgroundPids = [];
+    private static readonly HashSet<int> _boostedEmulatorPids = [];
 
     // Low-level keyboard hook for Win-Key Lock (only blocks Win key while TAC/GameLoop is focused)
     private static IntPtr _keyboardHookHandle = IntPtr.Zero;
@@ -375,6 +381,7 @@ internal static class GameModeBoostService
             RestoreThrottledBackgroundApps();
             RestoreSessionFocusDnd();
             UninstallWinKeyLockHook();
+            _boostedEmulatorPids.Clear();
 
             _sessionActive = false;
         }
@@ -542,6 +549,10 @@ internal static class GameModeBoostService
 
     private static void ShutdownTemporaryAndroidSession()
     {
+        // Hard safety guard: NEVER kill emulator if PUBG / anti-cheat is running!
+        if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out _))
+            return;
+
         string[] names =
         [
             "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx",
@@ -732,7 +743,7 @@ internal static class GameModeBoostService
             {
                 try
                 {
-                    if (p.HasExited) continue;
+                    if (p.HasExited || !_boostedEmulatorPids.Add(p.Id)) continue;
                     p.PriorityClass = ProcessPriorityClass.High;
 
                     if (disablePowerThrottling)
@@ -1125,35 +1136,39 @@ internal static class GameModeBoostService
         {
             long freedBytes = 0;
             int trimmedCount = 0;
-            int myPid = Environment.ProcessId;
 
-            foreach (var p in Process.GetProcesses())
+            // Strict safe allowlist ONLY — NEVER open handles on GameLoop, Tencent Anti-Cheat, or Windows system processes!
+            foreach (var name in SafeRamTrimProcessNames)
             {
-                try
+                Process[] procs;
+                try { procs = Process.GetProcessesByName(name); }
+                catch { continue; }
+
+                foreach (var p in procs)
                 {
-                    if (p.Id == myPid || p.HasExited) continue;
-                    if (EmulatorProcessNames.Any(n => string.Equals(p.ProcessName, n, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-
-                    long before = p.WorkingSet64;
-                    if (before < 20L * 1024 * 1024) continue; // skip tiny processes
-
-                    if (EmptyWorkingSet(p.Handle))
+                    try
                     {
-                        p.Refresh();
-                        long after = p.WorkingSet64;
-                        if (before > after) freedBytes += (before - after);
-                        trimmedCount++;
+                        if (p.HasExited) continue;
+                        long before = p.WorkingSet64;
+                        if (before < 20L * 1024 * 1024) continue;
+
+                        if (EmptyWorkingSet(p.Handle))
+                        {
+                            p.Refresh();
+                            long after = p.WorkingSet64;
+                            if (before > after) freedBytes += (before - after);
+                            trimmedCount++;
+                        }
                     }
+                    catch { }
+                    finally { p.Dispose(); }
                 }
-                catch { }
-                finally { p.Dispose(); }
             }
 
             double freedMb = freedBytes / (1024.0 * 1024.0);
             return new BoostActionResult(true, freedMb >= 1
-                ? $"Trimmed {trimmedCount} background apps — freed ~{freedMb:0} MB RAM for PUBG."
-                : "Background memory is already clean.");
+                ? $"Trimmed {trimmedCount} background browser/app processes — freed ~{freedMb:0} MB RAM safely."
+                : "Background browsers/apps are already clean.");
         }
         catch (Exception ex)
         {
