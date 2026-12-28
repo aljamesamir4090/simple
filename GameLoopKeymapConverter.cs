@@ -2479,4 +2479,133 @@ public static class GameLoopKeymapConverter
             return ("Lean Out & Shoot", KeymapPinCategory.Vehicle);
         return (string.IsNullOrWhiteSpace(desc) ? enable : desc, KeymapPinCategory.Vehicle);
     }
+
+    // =========================================================================
+    // DEDICATED OLD GAMELOOP & NEW (BETA) GAMELOOP KEYMAP BACKUP / RESTORE
+    // =========================================================================
+
+    public static string OldKeymapBackupDir => Path.Combine(BackupDirectory, "OldGameLoop");
+    public static string NewKeymapBackupDir => Path.Combine(BackupDirectory, "NewGameLoop");
+
+    public static (bool Success, string Message) BackupOldGameLoopKeymap(string? customOldXmlPath = null)
+    {
+        try
+        {
+            var src = string.IsNullOrWhiteSpace(customOldXmlPath) ? DefaultOldKeymapPath : customOldXmlPath;
+            if (!File.Exists(src))
+                return (false, $"Old GameLoop keymap not found at {src}.");
+
+            Directory.CreateDirectory(OldKeymapBackupDir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var dest = Path.Combine(OldKeymapBackupDir, $"TVM_100_{stamp}.xml");
+            File.Copy(src, dest, overwrite: true);
+            File.Copy(src, Path.Combine(OldKeymapBackupDir, "LATEST_TVM_100.xml"), overwrite: true);
+            return (true, $"Old GameLoop keymap backed up ({Path.GetFileName(dest)}).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Old GameLoop keymap backup failed: {ex.Message}");
+        }
+    }
+
+    public static (bool Success, string Message) RestoreOldGameLoopKeymap(string? customOldXmlPath = null)
+    {
+        try
+        {
+            var latest = Path.Combine(OldKeymapBackupDir, "LATEST_TVM_100.xml");
+            if (!File.Exists(latest))
+                return (false, "No Old GameLoop keymap backup found yet. Click Backup Old Keymap first.");
+
+            var dest = string.IsNullOrWhiteSpace(customOldXmlPath) ? DefaultOldKeymapPath : customOldXmlPath;
+            var dir = Path.GetDirectoryName(dest);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.Copy(latest, dest, overwrite: true);
+            return (true, "Old GameLoop keymap (TVM_100.xml) restored from latest backup.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Restore failed: {ex.Message}");
+        }
+    }
+
+    public static (bool Success, string Message) BackupNewGameLoopKeymap()
+    {
+        try
+        {
+            if (!File.Exists(BetaConfigsDbPath))
+                return (false, $"New (Beta) GameLoop keymap DB not found at {BetaConfigsDbPath}.");
+
+            Directory.CreateDirectory(NewKeymapBackupDir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var dest = Path.Combine(NewKeymapBackupDir, $"Configs_{stamp}.db");
+
+            // Use SQLite online backup API so WAL transactions are flushed cleanly into a single self-contained .db file
+            using (var srcConn = new SqliteConnection($"Data Source={BetaConfigsDbPath};Mode=ReadOnly;"))
+            using (var dstConn = new SqliteConnection($"Data Source={dest};Mode=ReadWriteCreate;"))
+            {
+                srcConn.Open();
+                dstConn.Open();
+                srcConn.BackupDatabase(dstConn);
+            }
+
+            File.Copy(dest, Path.Combine(NewKeymapBackupDir, "LATEST_Configs.db"), overwrite: true);
+            return (true, $"New (Beta) GameLoop keymap backed up ({Path.GetFileName(dest)}).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"New GameLoop keymap backup failed: {ex.Message}");
+        }
+    }
+
+    public static (bool Success, string Message) RestoreNewGameLoopKeymap()
+    {
+        try
+        {
+            if (GameLoopSettingsBridge.IsGameLoopRunning(out _))
+                return (false, "Close GameLoop Beta first before restoring New GameLoop keymap.");
+
+            var latest = Path.Combine(NewKeymapBackupDir, "LATEST_Configs.db");
+            if (!File.Exists(latest))
+                return (false, "No New (Beta) GameLoop keymap backup found yet. Click Backup New Keymap first.");
+
+            var dir = Path.GetDirectoryName(BetaConfigsDbPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            // Clear stale WAL/SHM sidecars before replacing Configs.db
+            try { File.Delete(BetaConfigsDbPath + "-wal"); } catch { }
+            try { File.Delete(BetaConfigsDbPath + "-shm"); } catch { }
+
+            File.Copy(latest, BetaConfigsDbPath, overwrite: true);
+            return (true, "New (Beta) GameLoop keymap (Configs.db) restored from latest backup.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Restore failed: {ex.Message}");
+        }
+    }
+
+    public static (int OldCount, string OldLatest, int NewCount, string NewLatest) GetKeymapBackupSummary()
+    {
+        int oldCount = 0;
+        string oldLatest = "No backup yet";
+        if (Directory.Exists(OldKeymapBackupDir))
+        {
+            var files = Directory.GetFiles(OldKeymapBackupDir, "TVM_100_*.xml").OrderByDescending(File.GetLastWriteTime).ToArray();
+            oldCount = files.Length;
+            if (files.Length > 0)
+                oldLatest = $"Last: {File.GetLastWriteTime(files[0]):MMM dd, HH:mm} ({oldCount} saved)";
+        }
+
+        int newCount = 0;
+        string newLatest = "No backup yet";
+        if (Directory.Exists(NewKeymapBackupDir))
+        {
+            var files = Directory.GetFiles(NewKeymapBackupDir, "Configs_*.db").OrderByDescending(File.GetLastWriteTime).ToArray();
+            newCount = files.Length;
+            if (files.Length > 0)
+                newLatest = $"Last: {File.GetLastWriteTime(files[0]):MMM dd, HH:mm} ({newCount} saved)";
+        }
+
+        return (oldCount, oldLatest, newCount, newLatest);
+    }
 }

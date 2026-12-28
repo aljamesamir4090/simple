@@ -83,10 +83,12 @@ public partial class MainWindow : Window
         ["Audio"] = ["sound", "speaker", "headset", "headphone", "mic", "microphone", "input", "output", "fxsound", "volume", "mute", "crack", "crackle", "audiodg", "wasapi"],
         ["Keymapping"] = ["keymap", "tvm", "old gameloop", "hybrid", "mouse", "heavy", "lock", "ctrl", "drive", "vehicle", "car", "bike", "horse", "joystick", "wasd", "hidden", "live keys", "f8", "drag", "library", "export", "import"],
         ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "gpu", "priority", "high performance", "amd", "nvidia", "intel", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
+        ["Game Boost"] = ["game mode", "boost", "cpu", "p-core", "gpu wake", "win key", "dnd", "focus", "steady mouse", "mouse acceleration", "undo", "android boost", "120 hz", "fps", "smooth", "competitive", "balanced"],
         ["Frame Generation"] = ["fg", "frame gen", "interpolation", "multiplier", "2x", "3x", "4x", "cas", "fsr", "dx11"],
         ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner", "benchmark"],
         ["Streaming"] = ["obs", "discord", "rich presence", "rpc", "status", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
         ["Storage"] = ["backup", "restore", "recovery", "configs.db", "cleaner", "cache", "logs", "temp", "cef"],
+        ["PC Health"] = ["health", "check", "scan", "compatibility", "vt-x", "svm", "virtualization", "vulkan", "ram", "disk", "cache", "cleaner", "bottleneck"],
         ["Beta"] = ["beta", "program", "early access", "invite", "account", "pro", "developer", "channel", "logo", "discord"],
         ["About"] = ["version", "update", "check", "github", "bridge", "diagnostics", "info", "credits"]
     };
@@ -99,10 +101,12 @@ public partial class MainWindow : Window
         ("EMULATOR", "Audio", "volume-2"),
         ("EMULATOR", "Keymapping", "keyboard"),
         ("EMULATOR", "Engine", "cpu"),
+        ("EMULATOR", "Game Boost", "zap"),
         ("EMULATOR", "Frame Generation", "layers"),
         ("APP", "Overlay", "activity"),
         ("APP", "Streaming", "radio"),
         ("APP", "Storage", "hard-drive"),
+        ("APP", "PC Health", "shield-check"),
         ("APP", "Beta", "sparkles"),
         ("APP", "About", "info")
     };
@@ -125,6 +129,7 @@ public partial class MainWindow : Window
         ApplySmartDefaultWindowSize();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
         HomeSettingsIcon.Content = LucideIcons.Create("settings", 18, Color.FromRgb(121, 184, 255));
+        ScreenshotToolbarButton.Content = LucideIcons.Create("camera", 15, Color.FromRgb(230, 234, 239));
         NotificationToolbarIcon.Content = LucideIcons.Create("bell", 15, Color.FromRgb(230, 234, 239));
         PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
         SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
@@ -204,7 +209,6 @@ public partial class MainWindow : Window
             _audioWatchTimer.Start();
             if (!_savedSettings.HasCompletedOnboarding)
                 Dispatcher.InvokeAsync(ShowOnboardingWizard, DispatcherPriority.ApplicationIdle);
-            SeedTestNotifications();
             _ = RefreshAudioSectionAsync(applyRoutingIfRunning: true);
             if (_savedSettings.DiscordRpcEnabled)
             {
@@ -233,6 +237,7 @@ public partial class MainWindow : Window
             _frameGenerationEngine.Dispose();
             _audioRouter.Dispose();
             _discordRpc.Dispose();
+            GameModeBoostService.DeactivateSession();
             EtwPresentFpsMonitor.ShutdownShared();
             GameLoopAdbVerifier.StopAdbDaemon(FindGameLoopInstallPath());
         };
@@ -468,6 +473,7 @@ public partial class MainWindow : Window
                 ? $"Installed: GameLoop {verLabel}{engineSuffix} · GPU: {FrameGenerationEngine.DetectPrimaryGpuSummary()} · all optional toggles start Off."
                 : "Aligned with GameLoop Beta v7.0.19.12 · all optional toggles start Off by default.";
 
+        SyncAutoGameModeWithRunningState(running);
         UpdateNativeFrameGenStatus(installPath);
         UpdateHomeProfileSummary();
     }
@@ -2828,6 +2834,7 @@ public partial class MainWindow : Window
         UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
         UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
         LoadGranularUe4UiFromSettings(_savedSettings);
+        LoadGameBoostUiFromSettings(_savedSettings);
         RefreshActiveSavBackupsList();
         SetActiveSavButtonsEnabled(true);
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -2966,10 +2973,12 @@ public partial class MainWindow : Window
         KeymappingSettingsPanel.Visibility = section == "Keymapping" ? Visibility.Visible : Visibility.Collapsed;
         DeviceSettingsPanel.Visibility = section == "Device" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
+        GameBoostSettingsPanel.Visibility = section == "Game Boost" ? Visibility.Visible : Visibility.Collapsed;
         FrameGenerationSettingsPanel.Visibility = section == "Frame Generation" ? Visibility.Visible : Visibility.Collapsed;
         OverlaySettingsPanel.Visibility = section == "Overlay" ? Visibility.Visible : Visibility.Collapsed;
         StreamingSettingsPanel.Visibility = section == "Streaming" ? Visibility.Visible : Visibility.Collapsed;
         StorageSettingsPanel.Visibility = section == "Storage" ? Visibility.Visible : Visibility.Collapsed;
+        PcHealthSettingsPanel.Visibility = section == "PC Health" ? Visibility.Visible : Visibility.Collapsed;
         BetaSettingsPanel.Visibility = section == "Beta" ? Visibility.Visible : Visibility.Collapsed;
         AboutSettingsPanel.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
 
@@ -2977,6 +2986,8 @@ public partial class MainWindow : Window
         {
             "Storage" => "Storage & Backups",
             "Graphics" => "PUBG Graphics",
+            "Game Boost" => "Game Mode & Boost",
+            "PC Health" => "PC Health & Cache Cleaner",
             "Beta" => "Beta Program",
             _ => section
         };
@@ -2986,19 +2997,27 @@ public partial class MainWindow : Window
             "Graphics" => "In-game combat & lobby graphics, FPS, and visual effects.",
             "Window" => "Window size, DPI scaling, and fullscreen options.",
             "Audio" => "Live speaker, microphone, and volume control for GameLoop.",
-            "Keymapping" => "Live on-screen keys (Alt+F8) and hybrid keymap repair.",
+            "Keymapping" => "Live on-screen keys (Alt+F8), hybrid keymap maker, and backups.",
             "Engine" => "Renderer, GPU/CPU priority, VM allocation, and crash protection.",
+            "Game Boost" => "Session Game Mode, reversible Windows boosts, and Android boosts (all off by default).",
             "Frame Generation" => "Smooths gameplay by generating extra frames on DirectX 11 GPUs.",
             "Overlay" => "Live FPS, CPU, and RAM display over GameLoop.",
             "Streaming" => "Discord status, OBS/Discord screen capture, and recording fixes.",
             "Storage" => "Manage backups and clean GameLoop cache & temporary files.",
+            "PC Health" => "Check hardware compatibility, virtualization, Vulkan readiness, and clean safe cache.",
             "Beta" => "Switch between Simple Stable and the invite-only Simple Beta channel.",
             "About" => "App version, software updates, and GameLoop status.",
             _ => $"{section} options."
         };
         if (section == "Storage") RefreshStorageScanAsync();
         if (section == "Audio") _ = RefreshAudioSectionAsync(applyRoutingIfRunning: false);
-        if (section == "Keymapping") RefreshKeymapStatus();
+        if (section == "Keymapping")
+        {
+            RefreshKeymapStatus();
+            RefreshKeymapBackupSummaries();
+        }
+        if (section == "PC Health") _ = RunPcHealthScanAsync();
+        if (section == "Game Boost") LoadGameBoostUiFromSettings(_savedSettings);
         if (section == "Engine")
         {
             RefreshRendererHealthStatus();
@@ -3978,7 +3997,22 @@ public partial class MainWindow : Window
             DiscordAppId = _savedSettings.DiscordAppId,
             DiscordRpcShowFps = _savedSettings.DiscordRpcShowFps,
             BetaProgramEnabled = _savedSettings.BetaProgramEnabled,
-            HasCompletedOnboarding = _savedSettings.HasCompletedOnboarding
+            HasCompletedOnboarding = _savedSettings.HasCompletedOnboarding,
+            GameModeEnabled = _savedSettings.GameModeEnabled,
+            GameModeAutoOnLaunch = _savedSettings.GameModeAutoOnLaunch,
+            GameModeFastCpuCore = _savedSettings.GameModeFastCpuCore,
+            GameModeGpuWake = _savedSettings.GameModeGpuWake,
+            GameModeWinKeyLock = _savedSettings.GameModeWinKeyLock,
+            GameModeFocusDnd = _savedSettings.GameModeFocusDnd,
+            GameModeBackgroundQuieter = _savedSettings.GameModeBackgroundQuieter,
+            WinBoostGameFirst = _savedSettings.WinBoostGameFirst,
+            WinBoostNoSlowDowns = _savedSettings.WinBoostNoSlowDowns,
+            WinBoostSteadyMouse = _savedSettings.WinBoostSteadyMouse,
+            WinBoostQuieterWindows = _savedSettings.WinBoostQuieterWindows,
+            AndroidBoostSteadyHz = _savedSettings.AndroidBoostSteadyHz,
+            AndroidBoostLighterEffects = _savedSettings.AndroidBoostLighterEffects,
+            AndroidBoostQuieter = _savedSettings.AndroidBoostQuieter,
+            AndroidBoostPubgFirst = _savedSettings.AndroidBoostPubgFirst
         };
 
         if (settings.EngineMode is "DirectX" or "DirectX Lite")
@@ -4152,6 +4186,22 @@ public partial class MainWindow : Window
         public bool DiscordRpcShowFps { get; set; } = true;
         public bool BetaProgramEnabled { get; set; }
         public bool HasCompletedOnboarding { get; set; }
+        // Advanced Game Mode & Boosts (ALL OFF BY DEFAULT)
+        public bool GameModeEnabled { get; set; }
+        public bool GameModeAutoOnLaunch { get; set; }
+        public bool GameModeFastCpuCore { get; set; }
+        public bool GameModeGpuWake { get; set; }
+        public bool GameModeWinKeyLock { get; set; }
+        public bool GameModeFocusDnd { get; set; }
+        public bool GameModeBackgroundQuieter { get; set; }
+        public bool WinBoostGameFirst { get; set; }
+        public bool WinBoostNoSlowDowns { get; set; }
+        public bool WinBoostSteadyMouse { get; set; }
+        public bool WinBoostQuieterWindows { get; set; }
+        public bool AndroidBoostSteadyHz { get; set; }
+        public bool AndroidBoostLighterEffects { get; set; }
+        public bool AndroidBoostQuieter { get; set; }
+        public bool AndroidBoostPubgFirst { get; set; }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -5749,5 +5799,488 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         DiscordRpcStatusText.Text = msg;
         DiscordRpcStatusText.Foreground = new SolidColorBrush(
             ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+    }
+
+    // =========================================================================
+    // QUICK GAME SCREENSHOT (TITLEBAR CAMERA BUTTON)
+    // =========================================================================
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindowDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    private void ScreenshotToolbarButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var targetHwnd = FindGameLoopWindowHandle();
+            if (targetHwnd == IntPtr.Zero)
+                targetHwnd = new WindowInteropHelper(this).Handle;
+
+            if (!GetWindowRect(targetHwnd, out var rect))
+            {
+                ShowToast("Could not capture window bounds.");
+                return;
+            }
+
+            int width = rect.Right - rect.Left;
+            int height = rect.Bottom - rect.Top;
+            if (width <= 10 || height <= 10)
+            {
+                ShowToast("Game window is minimized — restore it to take a screenshot.");
+                return;
+            }
+
+            var wndDc = GetWindowDC(targetHwnd);
+            var memDc = CreateCompatibleDC(wndDc);
+            var hBmp = CreateCompatibleBitmap(wndDc, width, height);
+            var oldObj = SelectObject(memDc, hBmp);
+
+            try
+            {
+                // PW_RENDERFULLCONTENT = 2 captures DirectX/Vulkan/DWM windows cleanly
+                PrintWindow(targetHwnd, memDc, 2);
+                var bmpSource = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                    hBmp, IntPtr.Zero, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Simple");
+                Directory.CreateDirectory(dir);
+                var filePath = Path.Combine(dir, $"Simple_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmpSource));
+                using (var fs = File.Create(filePath))
+                    encoder.Save(fs);
+
+                ShowToast($"Screenshot saved to Pictures\\Simple\\{Path.GetFileName(filePath)}");
+            }
+            finally
+            {
+                SelectObject(memDc, oldObj);
+                DeleteObject(hBmp);
+                DeleteDC(memDc);
+                ReleaseDC(targetHwnd, wndDc);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Screenshot failed: {ex.Message}");
+        }
+    }
+
+    private static IntPtr FindGameLoopWindowHandle()
+    {
+        string[] names = ["AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "qemu-system-x86_64"];
+        foreach (var n in names)
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName(n))
+                {
+                    var h = p.MainWindowHandle;
+                    p.Dispose();
+                    if (h != IntPtr.Zero) return h;
+                }
+            }
+            catch { }
+        }
+        return IntPtr.Zero;
+    }
+
+    // =========================================================================
+    // OLD & NEW GAMELOOP KEYMAP BACKUP / RESTORE
+    // =========================================================================
+
+    private void RefreshKeymapBackupSummaries()
+    {
+        if (OldKeymapBackupSummaryText is null || NewKeymapBackupSummaryText is null) return;
+        var (oldCount, oldLatest, newCount, newLatest) = GameLoopKeymapConverter.GetKeymapBackupSummary();
+        OldKeymapBackupSummaryText.Text = $"Saves TVM_100.xml safely · {oldLatest}";
+        NewKeymapBackupSummaryText.Text = $"Saves GameLoop Beta Configs.db safely · {newLatest}";
+        if (RestoreOldKeymapButton is not null) RestoreOldKeymapButton.IsEnabled = oldCount > 0;
+        if (RestoreNewKeymapButton is not null) RestoreNewKeymapButton.IsEnabled = newCount > 0;
+    }
+
+    private async void BackupOldKeymapButton_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = await Task.Run(() => GameLoopKeymapConverter.BackupOldGameLoopKeymap());
+        KeymapBackupStatusText.Text = msg;
+        KeymapBackupStatusText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RefreshKeymapBackupSummaries();
+        if (ok) ShowToast("Old GameLoop keymap backed up!");
+    }
+
+    private async void RestoreOldKeymapButton_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = await Task.Run(() => GameLoopKeymapConverter.RestoreOldGameLoopKeymap());
+        KeymapBackupStatusText.Text = msg;
+        KeymapBackupStatusText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RefreshKeymapStatus();
+        if (ok) ShowToast("Old GameLoop keymap restored!");
+    }
+
+    private async void BackupNewKeymapButton_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = await Task.Run(GameLoopKeymapConverter.BackupNewGameLoopKeymap);
+        KeymapBackupStatusText.Text = msg;
+        KeymapBackupStatusText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RefreshKeymapBackupSummaries();
+        if (ok) ShowToast("New GameLoop keymap backed up!");
+    }
+
+    private async void RestoreNewKeymapButton_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = await Task.Run(GameLoopKeymapConverter.RestoreNewGameLoopKeymap);
+        KeymapBackupStatusText.Text = msg;
+        KeymapBackupStatusText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RefreshKeymapStatus();
+        if (ok) ShowToast("New GameLoop keymap restored!");
+    }
+
+    // =========================================================================
+    // ADVANCED GAME MODE, WINDOWS BOOST & ANDROID BOOST (ALL OFF BY DEFAULT)
+    // =========================================================================
+
+    private void LoadGameBoostUiFromSettings(SettingsSnapshot s)
+    {
+        if (GameModeEnabledToggle is null) return;
+        var prev = _loadingSettings;
+        _loadingSettings = true;
+
+        GameModeEnabledToggle.IsChecked = s.GameModeEnabled;
+        GameModeAutoLaunchToggle.IsChecked = s.GameModeAutoOnLaunch;
+        GameModeFastCpuToggle.IsChecked = s.GameModeFastCpuCore;
+        GameModeGpuWakeToggle.IsChecked = s.GameModeGpuWake;
+        GameModeWinKeyLockToggle.IsChecked = s.GameModeWinKeyLock;
+        GameModeFocusDndToggle.IsChecked = s.GameModeFocusDnd;
+        GameModeBackgroundQuieterToggle.IsChecked = s.GameModeBackgroundQuieter;
+
+        WinBoostGameFirstToggle.IsChecked = s.WinBoostGameFirst;
+        WinBoostNoSlowDownsToggle.IsChecked = s.WinBoostNoSlowDowns;
+        WinBoostSteadyMouseToggle.IsChecked = s.WinBoostSteadyMouse;
+        WinBoostQuieterWindowsToggle.IsChecked = s.WinBoostQuieterWindows;
+
+        AndroidSteadyHzToggle.IsChecked = s.AndroidBoostSteadyHz;
+        AndroidLighterEffectsToggle.IsChecked = s.AndroidBoostLighterEffects;
+        AndroidQuieterToggle.IsChecked = s.AndroidBoostQuieter;
+        AndroidPubgFirstToggle.IsChecked = s.AndroidBoostPubgFirst;
+
+        if (UndoWindowsBoostButton is not null)
+            UndoWindowsBoostButton.IsEnabled = GameModeBoostService.HasWindowsBackup();
+
+        _loadingSettings = prev;
+    }
+
+    private GameModeSessionConfig BuildGameModeSessionConfig() => new(
+        Enabled: _savedSettings.GameModeEnabled,
+        AutoOnLaunch: _savedSettings.GameModeAutoOnLaunch,
+        FastCpuCore: _savedSettings.GameModeFastCpuCore,
+        GpuWake: _savedSettings.GameModeGpuWake,
+        WinKeyLock: _savedSettings.GameModeWinKeyLock,
+        FocusDnd: _savedSettings.GameModeFocusDnd,
+        BackgroundQuieter: _savedSettings.GameModeBackgroundQuieter);
+
+    private void GameModeOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.GameModeEnabled = GameModeEnabledToggle.IsChecked == true;
+        _savedSettings.GameModeAutoOnLaunch = GameModeAutoLaunchToggle.IsChecked == true;
+        _savedSettings.GameModeFastCpuCore = GameModeFastCpuToggle.IsChecked == true;
+        _savedSettings.GameModeGpuWake = GameModeGpuWakeToggle.IsChecked == true;
+        _savedSettings.GameModeWinKeyLock = GameModeWinKeyLockToggle.IsChecked == true;
+        _savedSettings.GameModeFocusDnd = GameModeFocusDndToggle.IsChecked == true;
+        _savedSettings.GameModeBackgroundQuieter = GameModeBackgroundQuieterToggle.IsChecked == true;
+        SaveLocalSettings();
+
+        if (_savedSettings.GameModeEnabled)
+        {
+            var res = GameModeBoostService.ActivateSession(BuildGameModeSessionConfig(), FindGameLoopInstallPath());
+            GameModeStatusText.Text = res.Message;
+            GameModeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+            ShowToast("Simple Game Mode activated!");
+        }
+        else
+        {
+            GameModeBoostService.DeactivateSession();
+            GameModeStatusText.Text = "Off — all session boosts reverted cleanly.";
+            GameModeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(130, 140, 156));
+        }
+    }
+
+    private void SyncAutoGameModeWithRunningState(bool gameLoopRunning)
+    {
+        if (!_savedSettings.GameModeAutoOnLaunch) return;
+
+        if (gameLoopRunning)
+        {
+            if (!GameModeBoostService.IsSessionActive)
+            {
+                var res = GameModeBoostService.ActivateSession(BuildGameModeSessionConfig(), FindGameLoopInstallPath());
+                if (GameModeStatusText is not null)
+                {
+                    GameModeStatusText.Text = $"Auto-active: {res.Message}";
+                    GameModeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+                }
+            }
+            else
+            {
+                GameModeBoostService.RefreshLiveSession(BuildGameModeSessionConfig());
+            }
+        }
+        else if (GameModeBoostService.IsSessionActive && !_savedSettings.GameModeEnabled)
+        {
+            GameModeBoostService.DeactivateSession();
+            if (GameModeStatusText is not null)
+            {
+                GameModeStatusText.Text = "GameLoop closed — session boosts automatically restored.";
+                GameModeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(130, 140, 156));
+            }
+        }
+    }
+
+    private void WinBoostOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.WinBoostGameFirst = WinBoostGameFirstToggle.IsChecked == true;
+        _savedSettings.WinBoostNoSlowDowns = WinBoostNoSlowDownsToggle.IsChecked == true;
+        _savedSettings.WinBoostSteadyMouse = WinBoostSteadyMouseToggle.IsChecked == true;
+        _savedSettings.WinBoostQuieterWindows = WinBoostQuieterWindowsToggle.IsChecked == true;
+        SaveLocalSettings();
+    }
+
+    private async void ApplyWindowsBoostButton_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyWindowsBoostButton.IsEnabled = false;
+        var cfg = new WindowsBoostConfig(
+            GameFirst: _savedSettings.WinBoostGameFirst,
+            NoSlowDowns: _savedSettings.WinBoostNoSlowDowns,
+            SteadyMouse: _savedSettings.WinBoostSteadyMouse,
+            QuieterWindows: _savedSettings.WinBoostQuieterWindows);
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => GameModeBoostService.ApplyWindowsBoosts(cfg, root));
+
+        WindowsBoostStatusText.Text = res.Message;
+        WindowsBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        UndoWindowsBoostButton.IsEnabled = GameModeBoostService.HasWindowsBackup();
+        ApplyWindowsBoostButton.IsEnabled = true;
+        if (res.Success) ShowToast("Windows boosts applied safely!");
+    }
+
+    private async void UndoWindowsBoostButton_Click(object sender, RoutedEventArgs e)
+    {
+        UndoWindowsBoostButton.IsEnabled = false;
+        var res = await Task.Run(GameModeBoostService.UndoAllWindowsBoosts);
+
+        _loadingSettings = true;
+        _savedSettings.WinBoostGameFirst = false;
+        _savedSettings.WinBoostNoSlowDowns = false;
+        _savedSettings.WinBoostSteadyMouse = false;
+        _savedSettings.WinBoostQuieterWindows = false;
+        _savedSettings.GameModeEnabled = false;
+        SaveLocalSettings();
+        LoadGameBoostUiFromSettings(_savedSettings);
+        _loadingSettings = false;
+
+        WindowsBoostStatusText.Text = res.Message;
+        WindowsBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        UndoWindowsBoostButton.IsEnabled = GameModeBoostService.HasWindowsBackup();
+        if (res.Success) ShowToast("All Windows boosts undone — original values restored.");
+    }
+
+    private void AndroidBoostProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string profile }) return;
+        _loadingSettings = true;
+        switch (profile)
+        {
+            case "Balanced":
+                AndroidSteadyHzToggle.IsChecked = false;
+                AndroidLighterEffectsToggle.IsChecked = true;
+                AndroidQuieterToggle.IsChecked = false;
+                AndroidPubgFirstToggle.IsChecked = true;
+                break;
+            case "Smooth":
+                AndroidSteadyHzToggle.IsChecked = false;
+                AndroidLighterEffectsToggle.IsChecked = true;
+                AndroidQuieterToggle.IsChecked = true;
+                AndroidPubgFirstToggle.IsChecked = true;
+                break;
+            case "Competitive":
+                AndroidSteadyHzToggle.IsChecked = true;
+                AndroidLighterEffectsToggle.IsChecked = true;
+                AndroidQuieterToggle.IsChecked = true;
+                AndroidPubgFirstToggle.IsChecked = true;
+                break;
+        }
+        _loadingSettings = false;
+        AndroidBoostOption_Changed(sender, e);
+        AndroidBoostStatusText.Text = $"{profile} profile selected — click Boost Android now when GameLoop is open.";
+        AndroidBoostStatusText.Foreground = new SolidColorBrush(Color.FromRgb(124, 176, 255));
+    }
+
+    private void AndroidBoostOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _savedSettings.AndroidBoostSteadyHz = AndroidSteadyHzToggle.IsChecked == true;
+        _savedSettings.AndroidBoostLighterEffects = AndroidLighterEffectsToggle.IsChecked == true;
+        _savedSettings.AndroidBoostQuieter = AndroidQuieterToggle.IsChecked == true;
+        _savedSettings.AndroidBoostPubgFirst = AndroidPubgFirstToggle.IsChecked == true;
+        SaveLocalSettings();
+    }
+
+    private async void ApplyAndroidBoostButton_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyAndroidBoostButton.IsEnabled = false;
+        AndroidBoostStatusText.Text = "Applying Android boosts via one-shot ADB…";
+        var cfg = new AndroidBoostConfig(
+            SteadyRefreshRate: _savedSettings.AndroidBoostSteadyHz,
+            TargetFps: _savedSettings.FrameRate,
+            LighterAndroidEffects: _savedSettings.AndroidBoostLighterEffects,
+            QuieterAndroid: _savedSettings.AndroidBoostQuieter,
+            PubgAttentionFirst: _savedSettings.AndroidBoostPubgFirst);
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => GameModeBoostService.ApplyAndroidBoost(cfg, root));
+
+        AndroidBoostStatusText.Text = res.Message;
+        AndroidBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        ApplyAndroidBoostButton.IsEnabled = true;
+        if (res.Success) ShowToast("Android Game Boost applied!");
+    }
+
+    private async void RestoreAndroidBoostButton_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreAndroidBoostButton.IsEnabled = false;
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => GameModeBoostService.RestoreAndroidDefaults(root));
+
+        _loadingSettings = true;
+        _savedSettings.AndroidBoostSteadyHz = false;
+        _savedSettings.AndroidBoostLighterEffects = false;
+        _savedSettings.AndroidBoostQuieter = false;
+        _savedSettings.AndroidBoostPubgFirst = false;
+        SaveLocalSettings();
+        LoadGameBoostUiFromSettings(_savedSettings);
+        _loadingSettings = false;
+
+        AndroidBoostStatusText.Text = res.Message;
+        AndroidBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RestoreAndroidBoostButton.IsEnabled = true;
+        if (res.Success) ShowToast("Android defaults restored!");
+    }
+
+    // =========================================================================
+    // PC HEALTH & COMPATIBILITY CHECK + SAFE CACHE CLEANER
+    // =========================================================================
+
+    private void RunPcHealthScanButton_Click(object sender, RoutedEventArgs e) => _ = RunPcHealthScanAsync();
+
+    private async Task RunPcHealthScanAsync()
+    {
+        if (PcHealthResultsList is null) return;
+        RunPcHealthScanButton.IsEnabled = false;
+        PcHealthSummaryText.Text = "Scanning CPU, RAM, Vulkan GPU, and GameLoop drive…";
+
+        var root = FindGameLoopInstallPath();
+        var results = await Task.Run(() => SystemHealthAndCleanerService.RunPcHealthCheck(root));
+
+        PcHealthResultsList.Children.Clear();
+        int warnings = 0;
+        for (int i = 0; i < results.Count; i++)
+        {
+            var item = results[i];
+            if (item.IsWarning) warnings++;
+
+            var row = new Border { Style = (Style)FindResource("GroupedRowStyle") };
+            var dock = new DockPanel();
+
+            var badgeColor = item.IsHealthy
+                ? Color.FromRgb(74, 222, 128)
+                : item.IsWarning ? Color.FromRgb(245, 158, 11) : Color.FromRgb(239, 118, 118);
+
+            var statusText = new TextBlock
+            {
+                Text = item.StatusText,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(badgeColor),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            DockPanel.SetDock(statusText, Dock.Right);
+            dock.Children.Add(statusText);
+
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textStack.Children.Add(new TextBlock
+            {
+                Text = item.Title,
+                FontSize = 13,
+                FontWeight = FontWeights.Medium,
+                Foreground = new SolidColorBrush(Color.FromRgb(242, 244, 247))
+            });
+            textStack.Children.Add(new TextBlock
+            {
+                Text = item.Detail,
+                Margin = new Thickness(0, 2, 0, 0),
+                FontSize = 11.5,
+                Foreground = new SolidColorBrush(Color.FromRgb(130, 140, 156)),
+                TextWrapping = TextWrapping.Wrap
+            });
+            dock.Children.Add(textStack);
+            row.Child = dock;
+            PcHealthResultsList.Children.Add(row);
+
+            if (i < results.Count - 1)
+                PcHealthResultsList.Children.Add(new Border { Style = (Style)FindResource("GroupedRowDividerStyle") });
+        }
+
+        PcHealthSummaryText.Text = warnings == 0
+            ? "All checks passed — your PC is ready for smooth GameLoop gameplay."
+            : $"{warnings} item(s) need attention for best FPS & stability.";
+        PcHealthSummaryText.Foreground = new SolidColorBrush(warnings == 0 ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        RunPcHealthScanButton.IsEnabled = true;
+    }
+
+    private async void ScanSafeCacheButton_Click(object sender, RoutedEventArgs e)
+    {
+        ScanSafeCacheButton.IsEnabled = false;
+        SafeCacheScanSummaryText.Text = "Scanning safe GameLoop cache & logs…";
+        var root = FindGameLoopInstallPath();
+        var scan = await Task.Run(() => SystemHealthAndCleanerService.ScanCleanableStorage(root));
+        SafeCacheScanSummaryText.Text = $"{SystemHealthAndCleanerService.FormatSize(scan.TotalBytes)} across {scan.FileCount} files · {scan.Breakdown}";
+        ScanSafeCacheButton.IsEnabled = true;
+    }
+
+    private async void CleanSafeCacheButton_Click(object sender, RoutedEventArgs e)
+    {
+        CleanSafeCacheButton.IsEnabled = false;
+        var root = FindGameLoopInstallPath();
+        var res = await Task.Run(() => SystemHealthAndCleanerService.CleanSafeStorage(root));
+        SafeCacheScanSummaryText.Text = res.Message;
+        SafeCacheScanSummaryText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+        CleanSafeCacheButton.IsEnabled = true;
+        ShowToast(res.Message);
     }
 }

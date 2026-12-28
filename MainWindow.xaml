@@ -1009,6 +1009,7 @@
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
+                <ColumnDefinition Width="46" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="HomeToolbarButton"
@@ -1021,7 +1022,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <StackPanel Grid.Column="0"
-                        Grid.ColumnSpan="8"
+                        Grid.ColumnSpan="9"
                         Orientation="Horizontal"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -1053,8 +1054,16 @@
                 </TextBlock>
             </StackPanel>
 
-            <Button x:Name="NotificationToolbarButton"
+            <Button x:Name="ScreenshotToolbarButton"
                     Grid.Column="2"
+                    Margin="3,3"
+                    Click="ScreenshotToolbarButton_Click"
+                    Style="{StaticResource CaptionButtonStyle}"
+                    ToolTip="Quick Game Screenshot (saves to Pictures\Simple)"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+
+            <Button x:Name="NotificationToolbarButton"
+                    Grid.Column="3"
                     Margin="3,3"
                     Click="NotificationToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1073,7 +1082,7 @@
             </Button>
 
             <Button x:Name="PowerToolbarButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Margin="3,3"
                     Click="PowerToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1081,7 +1090,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="SettingsToolbarButton"
-                    Grid.Column="4"
+                    Grid.Column="5"
                     Margin="3,3"
                     Click="SettingsToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1089,7 +1098,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="MinimizeButton"
-                    Grid.Column="5"
+                    Grid.Column="6"
                     Margin="3,3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1098,7 +1107,7 @@
             </Button>
 
             <Button x:Name="MaximizeButton"
-                    Grid.Column="6"
+                    Grid.Column="7"
                     Margin="3,3"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1125,7 +1134,7 @@
                 </Grid>
             </Button>
 
-            <Button Grid.Column="7"
+            <Button Grid.Column="8"
                     Margin="3,3,4,3"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
@@ -2335,6 +2344,51 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- 4. KEYMAP BACKUPS (OLD GAMELOOP + NEW BETA GAMELOOP) -->
+                                    <TextBlock Text="KEYMAP BACKUPS" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,14,0,7" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                        <Button x:Name="BackupOldKeymapButton" Content="Backup" Padding="14,7" Margin="0,0,8,0"
+                                                                Click="BackupOldKeymapButton_Click"
+                                                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                                        <Button x:Name="RestoreOldKeymapButton" Content="Restore" Padding="14,7"
+                                                                Click="RestoreOldKeymapButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Backup Old GameLoop Keymapping" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="OldKeymapBackupSummaryText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Saves TVM_100.xml safely · No backup yet" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                        <Button x:Name="BackupNewKeymapButton" Content="Backup" Padding="14,7" Margin="0,0,8,0"
+                                                                Click="BackupNewKeymapButton_Click"
+                                                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                                        <Button x:Name="RestoreNewKeymapButton" Content="Restore" Padding="14,7"
+                                                                Click="RestoreNewKeymapButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Backup New GameLoop Keymapping" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="NewKeymapBackupSummaryText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Saves GameLoop Beta Configs.db safely · No backup yet" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock x:Name="KeymapBackupStatusText" Margin="4,6,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- DEVICE / VM IDENTITY (READ-ONLY — BETA v7.0 HARDCODES ONE GAMELOOP) -->
@@ -3179,6 +3233,346 @@
                                                             Style="{StaticResource SettingsActionButtonStyle}" />
                                                     <TextBlock x:Name="CleanerTotalSummaryText" VerticalAlignment="Center"
                                                                FontSize="12" Foreground="#9AA3AE" Text="0 B selected to free." />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- GAME MODE & GAME BOOST (ALL OFF BY DEFAULT · 100% REVERSIBLE) -->
+                                <StackPanel x:Name="GameBoostSettingsPanel" Visibility="Collapsed">
+                                    <TextBlock Text="ADVANCED GAME MODE (SESSION-ONLY · AUTO-RESTORES ON EXIT)" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeEnabledToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Enable Simple Game Mode" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="GameModeStatusText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Off by default. Boosts CPU &amp; GPU while playing and restores everything when TAC closes." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeAutoLaunchToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Auto-activate when GameLoop starts" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Turns Game Mode on automatically when PUBG launches and reverts on close." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeFastCpuToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Fast CPU Core &amp; 1ms Precision Timer" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="High priority, EcoQoS off, High-Perf power plan &amp; hybrid P-Core lock while TAC runs." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeGpuWakeToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="GPU Wake &amp; High-Priority Scheduling" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Forces dedicated High-Performance GPU &amp; MMCSS GPU Priority so clocks stay awake." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeWinKeyLockToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Windows Key Lock (in-game only)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Prevents accidental Start Menu popups mid-fight while TAC is focused." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeFocusDndToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Focus / Do Not Disturb" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Silences Windows toast notifications while playing; restores on exit." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="GameModeBackgroundQuieterToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Background App Quieter" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Lowers browser &amp; updater CPU priority during matches; restores automatically." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="WINDOWS &amp; TAC BOOSTS (REVERSIBLE WITH UNDO ALL)" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,14,0,7" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostGameFirstToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Game first" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Sets Windows MMCSS game priority and High-Performance GPU for TAC." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostNoSlowDownsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="No slow-downs while you play" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Stops Windows Power Throttling (EcoQoS) from putting TAC to sleep." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostSteadyMouseToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Steady mouse (1:1 Raw Aim)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Disables Windows Mouse Acceleration so sprays and flicks feel consistent." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostQuieterWindowsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="A quieter Windows" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Turns off Xbox GameDVR background recording while TAC runs." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button x:Name="UndoWindowsBoostButton" Content="Undo All" Padding="14,7" Margin="0,0,8,0"
+                                                                Click="UndoWindowsBoostButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <Button x:Name="ApplyWindowsBoostButton" Content="Apply Windows Boosts" Padding="14,7"
+                                                                Click="ApplyWindowsBoostButton_Click"
+                                                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="WindowsBoostStatusText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                               FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="Simple remembers your original values so Undo All restores everything." />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="ANDROID GAME BOOST (APPLIED ON CLICK · ZERO MID-MATCH ADB)" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,14,0,7" />
+                                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                                        <Button Margin="0,0,8,0" Padding="12,10" Click="AndroidBoostProfile_Click" Tag="Balanced"
+                                                Style="{StaticResource SecondaryButtonStyle}" HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Balanced" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Lighter effects + PUBG priority" Margin="0,2,0,0" FontSize="11" Foreground="#828C9C" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Margin="0,0,8,0" Padding="12,10" Click="AndroidBoostProfile_Click" Tag="Smooth"
+                                                Style="{StaticResource SecondaryButtonStyle}" HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Smooth" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="Balanced + quieter Android" Margin="0,2,0,0" FontSize="11" Foreground="#4ADE80" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Margin="0" Padding="12,10" Click="AndroidBoostProfile_Click" Tag="Competitive"
+                                                Style="{StaticResource SecondaryButtonStyle}" HorizontalContentAlignment="Left">
+                                            <StackPanel>
+                                                <TextBlock Text="Competitive" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
+                                                <TextBlock Text="All boosts + steady 120 Hz" Margin="0,2,0,0" FontSize="11" Foreground="#7CB0FF" />
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AndroidSteadyHzToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AndroidBoostOption_Changed" Unchecked="AndroidBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Steady 90/120 Hz Android display" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Locks Android compositor refresh rate to match your FPS target." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AndroidLighterEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AndroidBoostOption_Changed" Unchecked="AndroidBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Lighter Android effects" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Turns off Android system UI animations for less compositor overhead." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AndroidQuieterToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AndroidBoostOption_Changed" Unchecked="AndroidBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="A quieter Android" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Rests unused background Android apps while PUBG runs." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="AndroidPubgFirstToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="AndroidBoostOption_Changed" Unchecked="AndroidBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="PUBG gets attention first" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Enables Android native Performance Game Mode for PUBG MOBILE." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button x:Name="RestoreAndroidBoostButton" Content="Restore Android defaults" Padding="14,7" Margin="0,0,8,0"
+                                                                Click="RestoreAndroidBoostButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <Button x:Name="ApplyAndroidBoostButton" Content="Boost Android now" Padding="14,7"
+                                                                Click="ApplyAndroidBoostButton_Click"
+                                                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="AndroidBoostStatusText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                               FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
+                                                               Text="All Android boosts are off by default." />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- PC HEALTH & COMPATIBILITY CHECK -->
+                                <StackPanel x:Name="PcHealthSettingsPanel" Visibility="Collapsed">
+                                    <TextBlock Text="SYSTEM COMPATIBILITY &amp; BOTTLENECK SCAN" Style="{StaticResource GroupedSectionHeaderStyle}" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <StackPanel x:Name="PcHealthResultsList" />
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <Button x:Name="RunPcHealthScanButton" DockPanel.Dock="Right" Content="Re-scan PC" Padding="14,7"
+                                                            Click="RunPcHealthScanButton_Click"
+                                                            Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    <TextBlock x:Name="PcHealthSummaryText" VerticalAlignment="Center" FontSize="11.5" Foreground="#8A94A3"
+                                                               Text="Checks CPU virtualization, RAM, Vulkan GPU, Crash Guard, and disk space." />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="SAFE GAMELOOP CACHE CLEANER" Style="{StaticResource GroupedSectionHeaderStyle}" Margin="4,14,0,7" />
+                                    <Border Style="{StaticResource GroupedSectionStyle}">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                        <Button x:Name="ScanSafeCacheButton" Content="Scan" Padding="14,7" Margin="0,0,8,0"
+                                                                Click="ScanSafeCacheButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <Button x:Name="CleanSafeCacheButton" Content="Clean Cache Safely" Padding="14,7"
+                                                                Click="CleanSafeCacheButton_Click"
+                                                                Style="{StaticResource SettingsActionButtonStyle}" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="GameLoop Logs, Temp &amp; Shader Cache" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock x:Name="SafeCacheScanSummaryText" Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
+                                                                   Text="Click Scan to inspect removable temp files. Never touches login or Active.sav." />
+                                                    </StackPanel>
                                                 </DockPanel>
                                             </Border>
                                         </StackPanel>

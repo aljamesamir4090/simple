@@ -222,6 +222,15 @@ internal static class LucideIcons
                 yield return Stroke("M13.73,21 A2,2 0 0 1 10.27,21");
                 break;
 
+            case "zap":
+                yield return Stroke("M13,2 L3,14 H12 L11,22 L21,10 H12 L13,2 Z");
+                break;
+
+            case "camera":
+                yield return Stroke("M23,19 A2,2 0 0 1 21,21 H3 A2,2 0 0 1 1,19 V8 A2,2 0 0 1 3,6 H7 L9,3 H15 L17,6 H21 A2,2 0 0 1 23,8 Z");
+                yield return new Layer(new EllipseGeometry(new Point(12, 13), 4, 4));
+                break;
+
             default:
                 yield return new Layer(new EllipseGeometry(new Point(12, 12), 10, 10));
                 yield return Stroke("M12,16 V12 M12,8 H12.01");
