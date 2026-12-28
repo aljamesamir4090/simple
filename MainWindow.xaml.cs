@@ -129,7 +129,6 @@ public partial class MainWindow : Window
         ApplySmartDefaultWindowSize();
         HomeToolbarButton.Content = LucideIcons.Create("house", 16, Color.FromRgb(230, 234, 239));
         HomeSettingsIcon.Content = LucideIcons.Create("settings", 18, Color.FromRgb(121, 184, 255));
-        ScreenshotToolbarButton.Content = LucideIcons.Create("camera", 15, Color.FromRgb(230, 234, 239));
         NotificationToolbarIcon.Content = LucideIcons.Create("bell", 15, Color.FromRgb(230, 234, 239));
         PowerToolbarButton.Content = LucideIcons.Create("power", 15, Color.FromRgb(230, 234, 239));
         SettingsToolbarButton.Content = LucideIcons.Create("settings", 16, Color.FromRgb(230, 234, 239));
@@ -5799,115 +5798,6 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         DiscordRpcStatusText.Text = msg;
         DiscordRpcStatusText.Foreground = new SolidColorBrush(
             ok ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
-    }
-
-    // =========================================================================
-    // QUICK GAME SCREENSHOT (TITLEBAR CAMERA BUTTON)
-    // =========================================================================
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteObject(IntPtr hObject);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteDC(IntPtr hdc);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetWindowDC(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
-
-    private void ScreenshotToolbarButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var targetHwnd = FindGameLoopWindowHandle();
-            if (targetHwnd == IntPtr.Zero)
-                targetHwnd = new WindowInteropHelper(this).Handle;
-
-            if (!GetWindowRect(targetHwnd, out var rect))
-            {
-                ShowToast("Could not capture window bounds.");
-                return;
-            }
-
-            int width = rect.Right - rect.Left;
-            int height = rect.Bottom - rect.Top;
-            if (width <= 10 || height <= 10)
-            {
-                ShowToast("Game window is minimized — restore it to take a screenshot.");
-                return;
-            }
-
-            var wndDc = GetWindowDC(targetHwnd);
-            var memDc = CreateCompatibleDC(wndDc);
-            var hBmp = CreateCompatibleBitmap(wndDc, width, height);
-            var oldObj = SelectObject(memDc, hBmp);
-
-            try
-            {
-                // PW_RENDERFULLCONTENT = 2 captures DirectX/Vulkan/DWM windows cleanly
-                PrintWindow(targetHwnd, memDc, 2);
-                var bmpSource = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                    hBmp, IntPtr.Zero, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Simple");
-                Directory.CreateDirectory(dir);
-                var filePath = Path.Combine(dir, $"Simple_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-
-                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmpSource));
-                using (var fs = File.Create(filePath))
-                    encoder.Save(fs);
-
-                ShowToast($"Screenshot saved to Pictures\\Simple\\{Path.GetFileName(filePath)}");
-            }
-            finally
-            {
-                SelectObject(memDc, oldObj);
-                DeleteObject(hBmp);
-                DeleteDC(memDc);
-                ReleaseDC(targetHwnd, wndDc);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowToast($"Screenshot failed: {ex.Message}");
-        }
-    }
-
-    private static IntPtr FindGameLoopWindowHandle()
-    {
-        string[] names = ["AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "qemu-system-x86_64"];
-        foreach (var n in names)
-        {
-            try
-            {
-                foreach (var p in Process.GetProcessesByName(n))
-                {
-                    var h = p.MainWindowHandle;
-                    p.Dispose();
-                    if (h != IntPtr.Zero) return h;
-                }
-            }
-            catch { }
-        }
-        return IntPtr.Zero;
     }
 
     // =========================================================================

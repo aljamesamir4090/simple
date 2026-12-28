@@ -1009,7 +1009,6 @@
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
                 <ColumnDefinition Width="46" />
-                <ColumnDefinition Width="46" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="HomeToolbarButton"
@@ -1022,7 +1021,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <StackPanel Grid.Column="0"
-                        Grid.ColumnSpan="9"
+                        Grid.ColumnSpan="8"
                         Orientation="Horizontal"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -1054,16 +1053,8 @@
                 </TextBlock>
             </StackPanel>
 
-            <Button x:Name="ScreenshotToolbarButton"
-                    Grid.Column="2"
-                    Margin="3,3"
-                    Click="ScreenshotToolbarButton_Click"
-                    Style="{StaticResource CaptionButtonStyle}"
-                    ToolTip="Quick Game Screenshot (saves to Pictures\Simple)"
-                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-
             <Button x:Name="NotificationToolbarButton"
-                    Grid.Column="3"
+                    Grid.Column="2"
                     Margin="3,3"
                     Click="NotificationToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1082,7 +1073,7 @@
             </Button>
 
             <Button x:Name="PowerToolbarButton"
-                    Grid.Column="4"
+                    Grid.Column="3"
                     Margin="3,3"
                     Click="PowerToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1090,7 +1081,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="SettingsToolbarButton"
-                    Grid.Column="5"
+                    Grid.Column="4"
                     Margin="3,3"
                     Click="SettingsToolbarButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1098,7 +1089,7 @@
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
 
             <Button x:Name="MinimizeButton"
-                    Grid.Column="6"
+                    Grid.Column="5"
                     Margin="3,3"
                     Click="MinimizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1107,7 +1098,7 @@
             </Button>
 
             <Button x:Name="MaximizeButton"
-                    Grid.Column="7"
+                    Grid.Column="6"
                     Margin="3,3"
                     Click="MaximizeButton_Click"
                     Style="{StaticResource CaptionButtonStyle}"
@@ -1134,7 +1125,7 @@
                 </Grid>
             </Button>
 
-            <Button Grid.Column="8"
+            <Button Grid.Column="7"
                     Margin="3,3,4,3"
                     Click="CloseButton_Click"
                     Style="{StaticResource CloseCaptionButtonStyle}"
