@@ -1099,11 +1099,12 @@ public static class GameLoopKeymapConverter
                 lClick.SetAttributeValue("AsciiCode", lockAscii);
             }
 
+            // Empty EnableSwitch so mouse lock works in ALL states (standing, crouching, proning, AND knocked down!)
             // Only unlock for Map/Settings — NEVER XBtn/Shop1 which flicker mid-match and cause lock-drift!
             rClick.Elements("SwitchOperation").Remove();
             rClick.Add(new XElement("SwitchOperation",
                 new XAttribute("Description", "视角"),
-                new XAttribute("EnableSwitch", "SetUp"),
+                new XAttribute("EnableSwitch", ""),
                 new XAttribute("DisableSwitch", "MapOpenFlag|InSetUp")));
         }
 
@@ -1168,7 +1169,10 @@ public static class GameLoopKeymapConverter
             if (el.Name.LocalName == "KeyMappingEx")
             {
                 var t = (string?)el.Attribute("Type") ?? "";
-                if (!string.IsNullOrEmpty(t) && !addedExTypes.Add(t)) return;
+                var a = (string?)el.Attribute("AsciiCode") ?? "";
+                // Include AsciiCode for multi-instance Ex types like FoldClick2 (4/5/6/7/8/9/0/X meds & throwables)!
+                var key = string.IsNullOrEmpty(a) ? t : $"{t}:{a}";
+                if (!string.IsNullOrEmpty(key) && !addedExTypes.Add(key)) return;
             }
             else if (el.Name.LocalName == "KeyMapping")
             {
@@ -1231,8 +1235,33 @@ public static class GameLoopKeymapConverter
             }
         }
 
-        // 5. Combat & Weapons (all remaining combat KeyMappings from chosen Combat source)
+        // 5. Combat & Weapons (all remaining combat KeyMappings + FoldClick2 Meds/Throwables)
         var combatPool = PickPool(choices.Combat);
+        // For FoldClick2 (Meds 7/8/9/0 & Skinned Throwables 4/5/6), prefer Beta's updated PUBG 4.x texture matchers
+        // while keeping Old's custom keys for everything else so skinned nades & meds never break!
+        var foldClickSource = betaCtrls.Count > 0 ? betaCtrls : combatPool;
+        foreach (var el in foldClickSource)
+        {
+            if (el.Name.LocalName == "KeyMappingEx" &&
+                string.Equals((string?)el.Attribute("Type"), "FoldClick2", StringComparison.OrdinalIgnoreCase))
+            {
+                var clone = new XElement(el);
+                // Clean out flaky XBtn/YouGood blockers on Meds & Throwables while keeping MapOpenFlag|InSetUp
+                foreach (var sw in clone.Elements("SwitchOperation"))
+                {
+                    var dis = (string?)sw.Attribute("DisableSwitch");
+                    if (!string.IsNullOrWhiteSpace(dis))
+                    {
+                        var cleaned = string.Join("|", dis.Split('|', StringSplitOptions.RemoveEmptyEntries)
+                            .Where(tok => !tok.Equals("XBtn", StringComparison.OrdinalIgnoreCase) &&
+                                          !tok.Equals("YouGood", StringComparison.OrdinalIgnoreCase)));
+                        sw.SetAttributeValue("DisableSwitch", string.IsNullOrEmpty(cleaned) ? "MapOpenFlag|InSetUp" : cleaned);
+                    }
+                }
+                TryAddControl(clone);
+            }
+        }
+
         foreach (var el in combatPool)
         {
             if (el.Name.LocalName == "KeyMapping")
@@ -1306,7 +1335,7 @@ public static class GameLoopKeymapConverter
                 }
                 else if (t.Equals("RClick", StringComparison.OrdinalIgnoreCase) && choices.StableMouseLock)
                 {
-                    // Native stable 1000ms reset + AutoActive=0 (stops cursor locking in one spot & unlocking in another!)
+                    // Native stable 1000ms reset + AutoActive=0 + empty EnableSwitch (works while knocked down too!)
                     ctrl.SetAttributeValue("Raw", "1");
                     ctrl.SetAttributeValue("AutoActive", "0");
                     ctrl.SetAttributeValue("MouseResetTime", "1000");
@@ -1316,7 +1345,7 @@ public static class GameLoopKeymapConverter
                     ctrl.Elements("SwitchOperation").Remove();
                     ctrl.Add(new XElement("SwitchOperation",
                         new XAttribute("Description", "视角"),
-                        new XAttribute("EnableSwitch", "SetUp"),
+                        new XAttribute("EnableSwitch", ""),
                         new XAttribute("DisableSwitch", "MapOpenFlag|InSetUp")));
                 }
             }
