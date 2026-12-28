@@ -5540,6 +5540,29 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         }
     }
 
+    private static bool IsPubgWindowActive()
+    {
+        var names = new[] { "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator" };
+        foreach (var name in names)
+        {
+            foreach (var proc in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    if (!proc.HasExited &&
+                        proc.MainWindowHandle != IntPtr.Zero &&
+                        proc.MainWindowTitle.Contains("PUBG", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+        }
+        return false;
+    }
+
     private async Task SyncDiscordPresenceAsync()
     {
         if (!_savedSettings.DiscordRpcEnabled) return;
@@ -5554,10 +5577,11 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
 
         var (ok, msg) = await Task.Run(() =>
         {
-            bool playing = GameLoopSettingsBridge.IsGameLoopRunning(out _);
-            if (playing != _discordWasPlayingGame || _discordSessionStartUnix == 0)
+            bool glRunning = GameLoopSettingsBridge.IsGameLoopRunning(out _);
+            bool playingPubg = glRunning && IsPubgWindowActive();
+            if (playingPubg != _discordWasPlayingGame || _discordSessionStartUnix == 0)
             {
-                _discordWasPlayingGame = playing;
+                _discordWasPlayingGame = playingPubg;
                 _discordSessionStartUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             }
 
@@ -5568,7 +5592,7 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
             string? smallKey = null;
             string? smallText = null;
 
-            if (playing)
+            if (playingPubg)
             {
                 int? liveFps = null;
                 if (showFps)
@@ -5585,6 +5609,13 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
                 largeText = isBeta ? "Simple beta" : "Simple";
                 smallKey = "pubg_logo";
                 smallText = "PUBG MOBILE";
+            }
+            else if (glRunning)
+            {
+                details = "In Android Settings";
+                state = isBeta ? "Simple beta" : "Simple";
+                largeKey = "simple_logo";
+                largeText = isBeta ? "Simple beta" : "Simple";
             }
             else
             {

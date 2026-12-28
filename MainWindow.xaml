@@ -1061,7 +1061,7 @@
                     ToolTip="Notifications"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Grid Width="20" Height="20">
-                    <ContentControl x:Name="NotificationToolbarIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <ContentControl x:Name="NotificationToolbarIcon" Margin="0,1.5,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Ellipse x:Name="NotificationUnreadDot"
                              Width="6" Height="6"
                              Fill="#4F8EF7"
