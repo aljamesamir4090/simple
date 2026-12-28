@@ -27,7 +27,6 @@ public partial class MainWindow : Window
     private string _selectedSettingsSection = "Game";
     private readonly Dictionary<ScrollViewer, SmoothScrollState> _smoothScrollStates = new();
     private readonly DispatcherTimer _pendingApplyTimer = new(DispatcherPriority.Background);
-    private readonly DispatcherTimer _benchmarkTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _streamerTimer = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _toastTimer = new(DispatcherPriority.Background);
     private PerformanceOverlayWindow? _performanceOverlay;
@@ -52,15 +51,9 @@ public partial class MainWindow : Window
     private string? _selectedOldKeymapPath;
     private List<OldKeymapModeInfo> _loadedOldKeymapModes = [];
     private KeymapStatusSummary? _lastKeymapSummary;
-    private bool _refreshingKeymapUi;
     private HostHardwareInfo _hostHardware = new(4, 8, 16);
 
-    private bool _benchmarkRunning;
     private bool _pageTransitionRunning;
-    private int _benchmarkRemainingSeconds;
-    private readonly List<int> _benchmarkFpsSamples = [];
-    private readonly List<double> _benchmarkCpuSamples = [];
-    private readonly List<double> _benchmarkRamSamples = [];
 
     private IntPtr _streamerModifiedHwnd = IntPtr.Zero;
     private long _streamerOriginalStyle;
@@ -85,7 +78,7 @@ public partial class MainWindow : Window
         ["Engine"] = ["vulkan", "opengl", "gfxstream", "renderer", "gpu", "priority", "high performance", "amd", "nvidia", "intel", "crash", "black screen", "mpo", "ulps", "tdr", "fast startup", "cores", "cpu", "ram", "memory", "multi-thread", "store", "retry"],
         ["Game Boost"] = ["game mode", "boost", "cpu", "p-core", "gpu wake", "win key", "dnd", "focus", "steady mouse", "mouse acceleration", "undo", "android boost", "120 hz", "fps", "smooth", "competitive", "balanced"],
         ["Frame Generation"] = ["fg", "frame gen", "interpolation", "multiplier", "2x", "3x", "4x", "cas", "fsr", "dx11"],
-        ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner", "benchmark"],
+        ["Overlay"] = ["fps", "telemetry", "cpu", "ram", "opacity", "size", "corner"],
         ["Streaming"] = ["obs", "discord", "rich presence", "rpc", "status", "capture", "black capture", "borderless", "instant replay", "recording", "relive"],
         ["Storage"] = ["backup", "restore", "recovery", "configs.db", "cleaner", "cache", "logs", "temp", "cef"],
         ["PC Health"] = ["health", "check", "scan", "compatibility", "vt-x", "svm", "virtualization", "vulkan", "ram", "disk", "cache", "cleaner", "bottleneck"],
@@ -148,8 +141,6 @@ public partial class MainWindow : Window
             TryFlushPendingGameLoopApply(silent: true);
             FlushPendingKeymapEditIfReady();
         };
-        _benchmarkTimer.Interval = TimeSpan.FromSeconds(1);
-        _benchmarkTimer.Tick += BenchmarkTimer_Tick;
         _toastTimer.Interval = TimeSpan.FromSeconds(3.2);
         _toastTimer.Tick += (_, _) =>
         {
@@ -221,7 +212,6 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _pendingApplyTimer.Stop();
-            _benchmarkTimer.Stop();
             _streamerTimer.Stop();
             _audioWatchTimer.Stop();
             _audioDeviceRefreshTimer.Stop();
@@ -1972,7 +1962,7 @@ public partial class MainWindow : Window
 
     private void RefreshLocalVerificationOnly()
     {
-        if (GraphicsVerifyStatusText is null || DeviceVerifyStatusText is null) return;
+        if (GraphicsVerifyStatusText is null) return;
         var root = FindGameLoopInstallPath();
         var snap = GameLoopAdbVerifier.ReadLocalOnly(root);
 
@@ -1987,26 +1977,15 @@ public partial class MainWindow : Window
             $"Live Display: —\n" +
             $"Game Mode:    —";
 
-        DeviceVerifyStatusText.Text = snap.StatusMessage;
-        DeviceVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
-            ? Color.FromRgb(245, 158, 11)
-            : Color.FromRgb(138, 148, 163));
-        DeviceVerifyDetailsText.Text =
-            $"VM Config (.abox): {snap.AboxDeviceSummary}\n" +
-            $"Live Android:      Click Check live device when PUBG is fully off\n" +
-            $"OS / ADB Bridge:   {snap.ConnectionEndpoint}";
-
         RefreshActiveSavBackupsList();
         SetActiveSavButtonsEnabled(true);
     }
 
     private async Task RefreshLiveVerificationAsync()
     {
-        if (GraphicsVerifyStatusText is null || DeviceVerifyStatusText is null) return;
+        if (GraphicsVerifyStatusText is null) return;
         VerifyGraphicsAdbButton.IsEnabled = false;
-        VerifyDeviceAdbButton.IsEnabled = false;
         GraphicsVerifyStatusText.Text = "Connecting to GameLoop built-in ADB bridge (127.0.0.1:5555 / 15118)…";
-        DeviceVerifyStatusText.Text = "Reading VM config and live Android 13 getprop…";
 
         var root = FindGameLoopInstallPath();
         var snap = await Task.Run(() => GameLoopAdbVerifier.VerifyAll(root));
@@ -2024,19 +2003,7 @@ public partial class MainWindow : Window
             $"Live Display: {snap.LiveDisplayResolution} · {snap.LiveDisplayDpi} · {snap.AndroidVersion}\n" +
             $"Game Mode:    {snap.LiveGameMode}";
 
-        DeviceVerifyStatusText.Text = snap.StatusMessage;
-        DeviceVerifyStatusText.Foreground = new SolidColorBrush(snap.BlockedByPubg
-            ? Color.FromRgb(245, 158, 11)
-            : snap.IsConnected
-                ? Color.FromRgb(74, 222, 128)
-                : Color.FromRgb(138, 148, 163));
-        DeviceVerifyDetailsText.Text =
-            $"VM Config (.abox): {snap.AboxDeviceSummary}\n" +
-            $"Live Android:      Brand={snap.LiveBrand} · Manufacturer={snap.LiveManufacturer} · Model={snap.LiveModel} · Board={snap.LiveBoard}\n" +
-            $"OS / ADB Bridge:   {snap.AndroidVersion} · {(snap.IsConnected ? $"Verified ({snap.ConnectionEndpoint}) · daemon stopped" : snap.ConnectionEndpoint)}";
-
         VerifyGraphicsAdbButton.IsEnabled = true;
-        VerifyDeviceAdbButton.IsEnabled = true;
     }
 
     private void GpuBoostToggle_Changed(object sender, RoutedEventArgs e)
@@ -2134,95 +2101,6 @@ public partial class MainWindow : Window
                 finally { proc.Dispose(); }
             }
         }
-    }
-
-    private void BenchmarkToggleButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_benchmarkRunning)
-        {
-            FinishBenchmark(cancelled: true);
-            return;
-        }
-
-        _benchmarkRunning = true;
-        _benchmarkRemainingSeconds = 60;
-        _benchmarkFpsSamples.Clear();
-        _benchmarkCpuSamples.Clear();
-        _benchmarkRamSamples.Clear();
-
-        if (_performanceOverlay is null)
-        {
-            _performanceOverlay = new PerformanceOverlayWindow(
-                FindGameLoopInstallPath(),
-                _savedSettings.OverlayPosition,
-                _savedSettings.OverlayStyle,
-                _savedSettings.OverlaySizePercent,
-                _savedSettings.OverlayOpacityPercent,
-                GetSafeLiveFps);
-            _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
-            _performanceOverlay.StartMonitoring();
-        }
-
-        BenchmarkToggleButton.Content = "Stop (60s)";
-        BenchmarkStatusText.Text = "Benchmark running — play PUBG in GameLoop while Simple samples live FPS, CPU and RAM.";
-        BenchmarkResultCard.Visibility = Visibility.Collapsed;
-        _benchmarkTimer.Start();
-    }
-
-    private void OnOverlayMetricsSampled(int? fps, double? cpu, double? ram)
-    {
-        if (!_benchmarkRunning) return;
-        if (fps is > 0) _benchmarkFpsSamples.Add(fps.Value);
-        if (cpu is >= 0) _benchmarkCpuSamples.Add(cpu.Value);
-        if (ram is > 0) _benchmarkRamSamples.Add(ram.Value);
-    }
-
-    private void BenchmarkTimer_Tick(object? sender, EventArgs e)
-    {
-        _benchmarkRemainingSeconds--;
-        if (_benchmarkRemainingSeconds > 0)
-        {
-            BenchmarkToggleButton.Content = $"Stop ({_benchmarkRemainingSeconds}s)";
-            return;
-        }
-        FinishBenchmark(cancelled: false);
-    }
-
-    private void FinishBenchmark(bool cancelled)
-    {
-        _benchmarkTimer.Stop();
-        _benchmarkRunning = false;
-        BenchmarkToggleButton.Content = "Run benchmark";
-
-        if (!_savedSettings.OverlayEnabled && _performanceOverlay is not null)
-        {
-            _performanceOverlay.MetricsSampled -= OnOverlayMetricsSampled;
-            _performanceOverlay.Close();
-            _performanceOverlay = null;
-        }
-
-        if (_benchmarkFpsSamples.Count == 0 && _benchmarkCpuSamples.Count == 0)
-        {
-            BenchmarkStatusText.Text = cancelled
-                ? "Benchmark stopped before any GameLoop samples were captured."
-                : "Benchmark finished — no active GameLoop / PUBG frame samples were detected.";
-            return;
-        }
-
-        var fpsPart = "FPS: —";
-        if (_benchmarkFpsSamples.Count > 0)
-        {
-            var sorted = _benchmarkFpsSamples.OrderBy(v => v).ToArray();
-            var avgFps = sorted.Average();
-            var low1Index = Math.Max(0, (int)Math.Floor(sorted.Length * 0.01));
-            fpsPart = $"Avg FPS: {avgFps:0.0}  ·  1% Low: {sorted[low1Index]}  ·  Min/Peak: {sorted[0]}/{sorted[^1]}";
-        }
-        var cpuPart = _benchmarkCpuSamples.Count > 0 ? $"Avg CPU: {_benchmarkCpuSamples.Average():0}%" : "Avg CPU: —";
-        var ramPart = _benchmarkRamSamples.Count > 0 ? $"Avg RAM: {_benchmarkRamSamples.Average():0.0} GB" : "Avg RAM: —";
-
-        BenchmarkStatusText.Text = cancelled ? "Benchmark stopped early — partial summary:" : "60-second benchmark complete:";
-        BenchmarkResultText.Text = $"{fpsPart}\n{cpuPart}  ·  {ramPart}";
-        BenchmarkResultCard.Visibility = Visibility.Visible;
     }
 
     private void StreamerModeToggle_Changed(object sender, RoutedEventArgs e)
@@ -2581,7 +2459,6 @@ public partial class MainWindow : Window
                 _savedSettings.OverlaySizePercent,
                 _savedSettings.OverlayOpacityPercent,
                 GetSafeLiveFps);
-            _performanceOverlay.MetricsSampled += OnOverlayMetricsSampled;
             _performanceOverlay.StartMonitoring();
         }
         else
@@ -2828,10 +2705,6 @@ public partial class MainWindow : Window
             if (GraphicsUserCustomDrawerPanel is not null)
                 GraphicsUserCustomDrawerPanel.Visibility = _savedSettings.AdvancedUe4EffectsExpanded ? Visibility.Visible : Visibility.Collapsed;
         }
-        UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
-        UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
-        UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
-        UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
         LoadGranularUe4UiFromSettings(_savedSettings);
         LoadGameBoostUiFromSettings(_savedSettings);
         RefreshActiveSavBackupsList();
@@ -2966,11 +2839,9 @@ public partial class MainWindow : Window
         _selectedSettingsSection = section;
         GameSettingsPanel.Visibility = section == "Game" ? Visibility.Visible : Visibility.Collapsed;
         GraphicsSettingsPanel.Visibility = section == "Graphics" ? Visibility.Visible : Visibility.Collapsed;
-        PictureSettingsPanel.Visibility = section == "Picture" ? Visibility.Visible : Visibility.Collapsed;
         WindowSettingsPanel.Visibility = section == "Window" ? Visibility.Visible : Visibility.Collapsed;
         AudioSettingsPanel.Visibility = section == "Audio" ? Visibility.Visible : Visibility.Collapsed;
         KeymappingSettingsPanel.Visibility = section == "Keymapping" ? Visibility.Visible : Visibility.Collapsed;
-        DeviceSettingsPanel.Visibility = section == "Device" ? Visibility.Visible : Visibility.Collapsed;
         EngineSettingsPanel.Visibility = section == "Engine" ? Visibility.Visible : Visibility.Collapsed;
         GameBoostSettingsPanel.Visibility = section == "Game Boost" ? Visibility.Visible : Visibility.Collapsed;
         FrameGenerationSettingsPanel.Visibility = section == "Frame Generation" ? Visibility.Visible : Visibility.Collapsed;
@@ -3354,51 +3225,6 @@ public partial class MainWindow : Window
         }
         SettingsToolbarButton_Click(this, new RoutedEventArgs());
         SetSettingsCategory(section);
-    }
-
-    private void SeedTestNotifications()
-    {
-        var green = Color.FromRgb(74, 222, 128);
-        var blue = Color.FromRgb(79, 142, 247);
-        var rose = Color.FromRgb(251, 113, 133);
-        var amber = Color.FromRgb(251, 191, 36);
-
-        var samples = new (string Title, string Msg, int MinsAgo, Color Color, string Icon, string Section)[]
-        {
-            ("Simple beta v0.4.0", "Welcome to the Beta Program · Discord Beta presence active.", 0, rose, "sparkles", "Beta"),
-            ("GameLoop Beta Connected", "Detected GameLoop v7.0.19.12 with Vulkan enabled.", 2, green, "check", "Engine"),
-            ("Protected Backup Saved", "[ORIGINAL] Active.sav backup verified safely.", 5, green, "shield-check", "Graphics"),
-            ("Discord Rich Presence", "Connected to Discord desktop client as Simple beta.", 8, blue, "radio", "Streaming"),
-            ("GPU Crash Guard OK", "MPO off · ULPS off · TDR 10s verified healthy.", 11, green, "shield-check", "Engine"),
-            ("Audio Router Ready", "Zero-crack live switching armed for GameLoop.", 14, blue, "volume-2", "Audio"),
-            ("Smart Preset Loaded", "Balanced preset applied (1080p · HD · 90 FPS).", 18, blue, "gamepad-2", "Game"),
-            ("Live Keys Ready", "Press Alt+F8 in PUBG to toggle on-screen keybindings.", 22, blue, "keyboard", "Keymapping"),
-            ("Vulkan Health Check", "GfxStream Vulkan active · shaders ready.", 26, green, "cpu", "Engine"),
-            ("Update Check Complete", "You’re running the latest Beta build (v0.4.0).", 31, green, "check", "About"),
-            ("Keymap Backup Verified", "Original GameLoop Beta keymaps safely backed up.", 36, green, "keyboard", "Keymapping"),
-            ("Audio Priority Active", "Windows Audio Engine boosted to prevent crackling.", 42, blue, "volume-2", "Audio"),
-            ("Storage Scan Complete", "Found 142 MB of cleanable GameLoop cache files.", 48, amber, "hard-drive", "Storage"),
-            ("Streamer Mode Ready", "Borderless capture ready for OBS & Discord.", 55, blue, "radio", "Streaming"),
-            ("VM Allocation Tuned", "Allocated 4 physical cores and 8 GB RAM.", 61, green, "cpu", "Engine"),
-            ("Active.sav Patched", "Combat HDR / 120 FPS applied offline to data.vhd.", 68, green, "palette", "Graphics"),
-            ("Frame Generation Standby", "DirectX 11 engine ready when enabled.", 74, blue, "layers", "Frame Generation"),
-            ("Multi-Thread Enabled", "VM scheduling tuned for smoother 1% low FPS.", 80, green, "cpu", "Engine"),
-            ("Auto-Close Store Active", "GameLoop Store will close automatically after launch.", 88, blue, "cpu", "Engine"),
-            ("TAC Shutdown Complete", "All emulator & TAC processes closed cleanly.", 95, green, "power", "Home"),
-            ("Mic Sample Rate Tip", "48 kHz recommended in Windows Sound for best clarity.", 104, amber, "triangle-alert", "Audio"),
-            ("Desktop Shortcut Synced", "Updated Simple shortcut icon to Simple Beta logo.", 112, rose, "sparkles", "Beta"),
-            ("Performance Overlay", "ETW zero-ADB FPS monitor ready on GameLoop launch.", 120, blue, "activity", "Overlay"),
-            ("First-Run Check Complete", "Hardware profile detected and saved locally.", 135, green, "info", "About"),
-            ("Simple Beta Channel", "Invite-only early features enabled on this PC.", 150, rose, "sparkles", "Beta"),
-        };
-
-        _notifications.Clear();
-        var now = DateTime.Now;
-        foreach (var s in samples)
-            _notifications.Add(new AppNotificationItem(s.Title, s.Msg, now.AddMinutes(-s.MinsAgo), s.Color, s.Icon, s.Section));
-
-        _unreadNotificationCount = _notifications.Count;
-        RefreshNotificationCenterUi();
     }
 
     private void RefreshNotificationCenterUi()
@@ -3838,10 +3664,6 @@ public partial class MainWindow : Window
             if (GraphicsUserCustomDrawerPanel is not null)
                 GraphicsUserCustomDrawerPanel.Visibility = _savedSettings.AdvancedUe4EffectsExpanded ? Visibility.Visible : Visibility.Collapsed;
         }
-        UeRealReflectionsToggle.IsChecked = _savedSettings.UeRealReflections;
-        UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
-        UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
-        UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
         LoadGranularUe4UiFromSettings(_savedSettings);
         RefreshActiveSavBackupsList();
         SetActiveSavButtonsEnabled(true);
@@ -3949,10 +3771,6 @@ public partial class MainWindow : Window
             LobbyStyle = LobbyStyleInput.SelectedItem as string ?? _savedSettings.LobbyStyle,
             DisableAdaptiveGraphics = DisableAdaptiveGraphicsToggle.IsChecked == true,
             AdvancedUe4EffectsExpanded = GraphicsUserCustomDrawerToggle?.IsChecked == true,
-            UeRealReflections = UeRealReflectionsToggle.IsChecked == true,
-            UeRichLighting = UeRichLightingToggle.IsChecked == true,
-            UeCrispShadows = UeCrispShadowsToggle.IsChecked == true,
-            UeFullBloomEffects = UeFullBloomEffectsToggle.IsChecked == true,
             UeShadowsLevel = GetSelectedTagInt(UeShadowsInput, _savedSettings.UeShadowsLevel),
             UeGtaoLevel = GetSelectedTagInt(UeGtaoInput, _savedSettings.UeGtaoLevel),
             UeTexturesLevel = GetSelectedTagInt(UeTexturesInput, _savedSettings.UeTexturesLevel),
@@ -4046,10 +3864,6 @@ public partial class MainWindow : Window
         left.LobbyFps == right.LobbyFps &&
         left.LobbyStyle == right.LobbyStyle &&
         left.DisableAdaptiveGraphics == right.DisableAdaptiveGraphics &&
-        left.UeRealReflections == right.UeRealReflections &&
-        left.UeRichLighting == right.UeRichLighting &&
-        left.UeCrispShadows == right.UeCrispShadows &&
-        left.UeFullBloomEffects == right.UeFullBloomEffects &&
         left.UeShadowsLevel == right.UeShadowsLevel &&
         left.UeGtaoLevel == right.UeGtaoLevel &&
         left.UeTexturesLevel == right.UeTexturesLevel &&
@@ -4132,10 +3946,6 @@ public partial class MainWindow : Window
         public string LobbyStyle { get; set; } = "Colorful";
         public bool DisableAdaptiveGraphics { get; set; } = true;
         public bool AdvancedUe4EffectsExpanded { get; set; }
-        public bool UeRealReflections { get; set; } = true;
-        public bool UeRichLighting { get; set; } = true;
-        public bool UeCrispShadows { get; set; } = true;
-        public bool UeFullBloomEffects { get; set; } = true;
         // Granular UE4 Graphics (High-FPS Sweet Spot defaults: nice lighting & reflections without 64-bit HDR/GTAO FPS drop)
         public int UeShadowsLevel { get; set; } = 1;            // 1 = Low
         public int UeGtaoLevel { get; set; } = 0;               // 0 = Off
@@ -4450,50 +4260,8 @@ public partial class MainWindow : Window
     private static int GetSelectedTagInt(ComboBox? box, int fallback = 0) =>
         box?.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var v) ? v : fallback;
 
-    private KeymapDiagnosticAnswers ReadDiagnosticAnswers() => new(
-        (KeymapBrokenChoice)GetSelectedTagInt(KeymapQ1BrokenInput, 0),
-        (KeymapMouseFeelChoice)GetSelectedTagInt(KeymapQ2MouseInput, 0),
-        (KeymapDrivingChoice)GetSelectedTagInt(KeymapQ3DriveInput, 0),
-        (KeymapHorseChoice)GetSelectedTagInt(KeymapQ4HorseInput, 0),
-        GetSelectedTagInt(KeymapQ5UtilInput, 1) == 1);
-
-    private void UpdateLiveKeymapDiagnosis()
-    {
-        if (_refreshingKeymapUi || _lastKeymapSummary is null || KeymapDiagnosisPlanText is null) return;
-
-        var oldMode = KeymapOldModeInput?.SelectedItem is ComboBoxItem { Tag: OldKeymapModeInfo m } ? m : null;
-        var betaTpl = KeymapBetaTemplateInput?.SelectedItem is ComboBoxItem { Tag: BetaKeymapTemplateInfo t } ? t : null;
-        var answers = ReadDiagnosticAnswers();
-
-        var plan = GameLoopKeymapConverter.AnalyzeDiagnostic(_lastKeymapSummary, oldMode, betaTpl, answers);
-
-        KeymapDiagnosisHeadlineText.Text = plan.Headline;
-        KeymapImportButton.IsEnabled = plan.CanApply;
-        if (KeymapPresetNameInput is not null)
-            KeymapPresetNameInput.Text = plan.SuggestedPresetName;
-
-        var lines = new List<string>();
-        if (plan.Findings.Count > 0)
-        {
-            lines.Add("DETECTED ON YOUR PC:");
-            foreach (var f in plan.Findings)
-                lines.Add($"  ! {f}");
-            lines.Add("");
-        }
-
-        if (plan.Actions.Count > 0)
-        {
-            lines.Add("AUTO-FIX PLAN:");
-            foreach (var a in plan.Actions)
-                lines.Add($"  ✓ {a}");
-        }
-
-        KeymapDiagnosisPlanText.Text = lines.Count > 0 ? string.Join("\n", lines) : _lastKeymapSummary.StatusMessage;
-    }
-
     private void RefreshKeymapStatus()
     {
-        _refreshingKeymapUi = true;
         try
         {
             var summary = GameLoopKeymapConverter.Inspect(_selectedOldKeymapPath);
@@ -4559,23 +4327,10 @@ public partial class MainWindow : Window
             KeymapActionStatusText.Text = "Close GameLoop Beta before applying — auto-backs up original keymaps & saves to Library.";
             KeymapActionStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
         }
-        finally
-        {
-            _refreshingKeymapUi = false;
-        }
-
-        UpdateLiveKeymapDiagnosis();
+        finally { }
     }
 
-    private void KeymapDiagnosticQuestion_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateLiveKeymapDiagnosis();
-    }
-
-    private void KeymapSourceSelection_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateLiveKeymapDiagnosis();
-    }
+    private void KeymapSourceSelection_Changed(object sender, SelectionChangedEventArgs e) { }
 
     private void KeymapAdvancedToggle_Changed(object sender, RoutedEventArgs e)
     {
@@ -4583,36 +4338,7 @@ public partial class MainWindow : Window
             KeymapAdvancedPanel.Visibility = KeymapAdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void RefreshHomeMissionControl()
-    {
-        if (HomeRendererPillText is null || HomeGpuGuardPillText is null) return;
-        var rHealth = GameLoopSettingsBridge.CheckRendererHealth();
-        var gGuard = WindowsGpuStabilityGuard.Inspect();
-
-        HomeRendererPillText.Text = rHealth.IsHealthy ? "GfxStream Vulkan" : "Legacy OpenGL · Fix";
-        HomeRendererDot.Fill = new SolidColorBrush(rHealth.IsHealthy ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
-
-        HomeGpuGuardPillText.Text = gGuard.AllRecommendedApplied ? "GPU Guard OK" : $"GPU Guard · {gGuard.SummaryBadge}";
-        HomeGpuGuardDot.Fill = new SolidColorBrush(gGuard.AllRecommendedApplied ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
-    }
-
-    private void HomeRendererPillButton_Click(object sender, RoutedEventArgs e)
-    {
-        SettingsToolbarButton_Click(sender, e);
-        SetSettingsCategory("Engine");
-    }
-
-    private void HomeGpuGuardPillButton_Click(object sender, RoutedEventArgs e)
-    {
-        SettingsToolbarButton_Click(sender, e);
-        SetSettingsCategory("Engine");
-    }
-
-    private void HomeLiveKeysButton_Click(object sender, RoutedEventArgs e)
-    {
-        KeymapLiveOverlayButton_Click(sender, e);
-        HomeLiveKeysButton.Content = _liveKeymapOverlay is { IsOpen: true } ? "Hide Live Keys (Alt+F8)" : "Live Keys (Alt+F8)";
-    }
+    private void RefreshHomeMissionControl() { }
 
     private void RegisterGlobalLiveKeysHotkey()
     {
@@ -4748,7 +4474,6 @@ public partial class MainWindow : Window
             _liveKeymapOverlay.Dispose();
             _liveKeymapOverlay = null;
             KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
-            HomeLiveKeysButton.Content = "Live Keys (Alt+F8)";
             KeymapLiveOverlayStatusText.Text = "Live Keymap Overlay hidden.";
             KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
             return;
@@ -4773,14 +4498,12 @@ public partial class MainWindow : Window
             if (ReferenceEquals(_liveKeymapOverlay, overlay))
                 _liveKeymapOverlay = null;
             KeymapLiveOverlayButton.Content = "Show Live Keys on PUBG";
-            HomeLiveKeysButton.Content = "Live Keys (Alt+F8)";
         });
 
         if (overlay.Start(out var statusMsg))
         {
             _liveKeymapOverlay = overlay;
             KeymapLiveOverlayButton.Content = "Hide Live Keys";
-            HomeLiveKeysButton.Content = "Hide Live Keys (Alt+F8)";
             KeymapLiveOverlayStatusText.Text = statusMsg;
             KeymapLiveOverlayStatusText.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
             ShowToast(statusMsg);

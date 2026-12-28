@@ -1223,44 +1223,6 @@
 
                         <TextBlock x:Name="HomeActionStatusText" Visibility="Collapsed" />
                     </StackPanel>
-
-                    <!-- Hidden legacy bottom-center pill (removed for ultra-clean Home) -->
-                    <Border Grid.Row="1"
-                            Visibility="Collapsed"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="HomeRendererPillButton"
-                                    Click="HomeRendererPillButton_Click"
-                                    Style="{StaticResource StatusFooterLinkStyle}"
-                                    ToolTip="Click to open Engine · GfxStream / Vulkan health">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="HomeRendererDot" Width="6" Height="6" Fill="#4ADE80" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="HomeRendererPillText" Text="GfxStream Vulkan" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <Border Width="1" Height="14" Background="#252B36" Margin="5,0" VerticalAlignment="Center" />
-
-                            <Button x:Name="HomeGpuGuardPillButton"
-                                    Click="HomeGpuGuardPillButton_Click"
-                                    Style="{StaticResource StatusFooterLinkStyle}"
-                                    ToolTip="Click to open Engine · GPU Black-Screen Crash Guard">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="HomeGpuGuardDot" Width="6" Height="6" Fill="#F59E0B" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="HomeGpuGuardPillText" Text="GPU Guard" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <Border Width="1" Height="14" Background="#252B36" Margin="5,0" VerticalAlignment="Center" />
-
-                            <Button x:Name="HomeLiveKeysButton"
-                                    Content="Live Keys (Alt+F8)"
-                                    Click="HomeLiveKeysButton_Click"
-                                    Style="{StaticResource StatusFooterLinkStyle}"
-                                    ToolTip="Toggle transparent Live Keymap Overlay on top of PUBG (Alt+F8)" />
-                        </StackPanel>
-                    </Border>
                 </Grid>
 
                 <Grid x:Name="GameLoopMissingPanel" Visibility="Collapsed" Margin="48,28,36,24">
@@ -1788,14 +1750,6 @@
                                                     </StackPanel>
                                                 </DockPanel>
 
-                                                <!-- Hidden legacy toggles kept collapsed for code compatibility -->
-                                                <StackPanel Visibility="Collapsed">
-                                                    <CheckBox x:Name="UeRealReflectionsToggle" />
-                                                    <CheckBox x:Name="UeRichLightingToggle" />
-                                                    <CheckBox x:Name="UeCrispShadowsToggle" />
-                                                    <CheckBox x:Name="UeFullBloomEffectsToggle" />
-                                                </StackPanel>
-
                                                 <Border Height="1" Background="#232832" Margin="0,4,0,10" />
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -1821,9 +1775,6 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
-
-                                <!-- HIDDEN LEGACY PICTURE PANEL (MERGED INTO ENGINE) -->
-                                <StackPanel x:Name="PictureSettingsPanel" Visibility="Collapsed" />
 
                                 <!-- WINDOW SETTINGS (Apple Grouped Lists) -->
                                 <StackPanel x:Name="WindowSettingsPanel" Visibility="Collapsed">
@@ -2203,17 +2154,6 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- Hidden legacy diagnostic controls (kept collapsed for compatibility) -->
-                                    <StackPanel Visibility="Collapsed">
-                                        <ComboBox x:Name="KeymapQ1BrokenInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
-                                        <ComboBox x:Name="KeymapQ2MouseInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
-                                        <ComboBox x:Name="KeymapQ3DriveInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
-                                        <ComboBox x:Name="KeymapQ4HorseInput"><ComboBoxItem Tag="0" IsSelected="True" /></ComboBox>
-                                        <ComboBox x:Name="KeymapQ5UtilInput"><ComboBoxItem Tag="1" IsSelected="True" /></ComboBox>
-                                        <TextBlock x:Name="KeymapDiagnosisHeadlineText" />
-                                        <TextBlock x:Name="KeymapDiagnosisPlanText" />
-                                    </StackPanel>
-
                                     <!-- 3. COMPACT PROFILE LIBRARY & COLLAPSIBLE ADVANCED SOURCES -->
                                     <Border Style="{StaticResource SettingsCardStyle}" Padding="20,16">
                                         <StackPanel>
@@ -2380,47 +2320,6 @@
                                         </StackPanel>
                                     </Border>
                                     <TextBlock x:Name="KeymapBackupStatusText" Margin="4,6,0,0" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap" />
-                                </StackPanel>
-
-                                <!-- DEVICE / VM IDENTITY (READ-ONLY — BETA v7.0 HARDCODES ONE GAMELOOP) -->
-                                <StackPanel x:Name="DeviceSettingsPanel" Visibility="Collapsed">
-                                    <Border Style="{StaticResource SettingsCardStyle}" Background="#131519" Padding="18,16">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,8">
-                                                <Border DockPanel.Dock="Right" Style="{StaticResource UnavailableBadgeStyle}" Margin="0">
-                                                    <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="#F59E0B" Text="Locked in system.vhd" />
-                                                </Border>
-                                                <TextBlock Text="Device model spoofing is not supported on GameLoop Beta v7.0" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                            <TextBlock FontSize="12" LineHeight="18" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                       Text="GameLoop Beta v7.0’s read-only Android 13 system image (system.vhd) hardcodes Brand=SAMSUNG · Manufacturer=Tencent · Model=ONE GameLoop · Board=SM-G988N and ignores .abox model overrides. Rather than showing a fake dropdown that does nothing, Simple displays your real detected VM identity below." />
-                                        </StackPanel>
-                                    </Border>
-
-                                    <TextBlock Text="LIVE DEVICE CHECK (MANUAL ONLY · ZERO BACKGROUND ADB)" Margin="2,14,0,8" FontSize="10.5" FontWeight="SemiBold" Foreground="#707A88" />
-
-                                    <Border Style="{StaticResource SettingsCardStyle}" Padding="18,16">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <Button x:Name="VerifyDeviceAdbButton" DockPanel.Dock="Right" Margin="14,0,0,0"
-                                                        Content="Check live device"
-                                                        Click="VerifyLiveAdbButton_Click"
-                                                        Style="{StaticResource SecondaryButtonStyle}" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Verify VM config vs live Android identity" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                    <TextBlock x:Name="DeviceVerifyStatusText" Margin="0,3,0,0" FontSize="12" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="One-shot check when PUBG is off — blocked while PUBG runs, and stops adb.exe immediately afterward." />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <Border Background="#111317" BorderBrush="#262B34" BorderThickness="1" CornerRadius="9" Padding="14,11">
-                                                <TextBlock x:Name="DeviceVerifyDetailsText"
-                                                           FontFamily="Consolas" FontSize="11.5" LineHeight="19"
-                                                           Foreground="#CBD2DC" TextWrapping="Wrap"
-                                                           Text="VM Config (.abox):  Not checked yet&#x0a;Live Android:       —&#x0a;Built-in ADB:       —" />
-                                            </Border>
-                                        </StackPanel>
-                                    </Border>
                                 </StackPanel>
 
                                 <!-- ENGINE SETTINGS (Apple Grouped Lists) -->
@@ -3017,13 +2916,6 @@
                                             </Border>
                                         </StackPanel>
                                     </Border>
-
-                                    <!-- Hidden legacy benchmark controls (removed from UI) -->
-                                    <StackPanel Visibility="Collapsed">
-                                        <Button x:Name="BenchmarkToggleButton" Click="BenchmarkToggleButton_Click" />
-                                        <TextBlock x:Name="BenchmarkStatusText" />
-                                        <Border x:Name="BenchmarkResultCard"><TextBlock x:Name="BenchmarkResultText" /></Border>
-                                    </StackPanel>
                                 </StackPanel>
 
                                 <!-- STREAMING SETTINGS (Apple Grouped Lists) -->
