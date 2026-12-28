@@ -1612,45 +1612,198 @@
 
                                             <StackPanel x:Name="GraphicsUserCustomDrawerPanel" Visibility="Collapsed" Margin="0,12,0,0">
                                                 <Border Height="1" Background="#232832" Margin="0,0,0,10" />
-                                                <DockPanel>
-                                                    <CheckBox x:Name="UeRealReflectionsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+
+                                                <!-- 1. Shadows -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeShadowsInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low" Tag="1" IsSelected="True" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                        <ComboBoxItem Content="Very High" Tag="4" />
+                                                    </ComboBox>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Glossy Water &amp; Materials" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="Cleaner water refraction and sharper surface textures." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Shadows" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Shadow resolution &amp; distance (Low/Off gives biggest FPS boost)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <Border Height="1" Background="#232832" Margin="0,9" />
-                                                <DockPanel>
-                                                    <CheckBox x:Name="UeRichLightingToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 2. Ambient Occlusion (GTAO) -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeGtaoInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" IsSelected="True" />
+                                                        <ComboBoxItem Content="Low" Tag="1" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                    </ComboBox>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="HDR Lighting &amp; Metallic Shine" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="Richer colors, sky light and gun/vehicle reflections." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Ambient Occlusion (GTAO)" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Contact depth shadows around objects and corners." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <Border Height="1" Background="#232832" Margin="0,9" />
-                                                <DockPanel>
-                                                    <CheckBox x:Name="UeCrispShadowsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 3. Textures & Materials -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeTexturesInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Low" Tag="0" />
+                                                        <ComboBoxItem Content="Medium" Tag="1" />
+                                                        <ComboBoxItem Content="High" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="Very High" Tag="3" />
+                                                    </ComboBox>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Crisp Shadows" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="Sharper shadows and ambient depth." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Textures &amp; Materials" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Surface sharpness and texture memory pool." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <Border Height="1" Background="#232832" Margin="0,9" />
-                                                <DockPanel>
-                                                    <CheckBox x:Name="UeFullBloomEffectsToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 4. Water & Reflections -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeReflectionsInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low" Tag="1" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                        <ComboBoxItem Content="Very High" Tag="4" />
+                                                    </ComboBox>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="Gun Glow &amp; Particles" FontSize="12.5" FontWeight="SemiBold" Foreground="#F2F4F7" />
-                                                        <TextBlock Text="Brighter bloom and full particle detail." Margin="0,2,0,0" FontSize="11.5" Foreground="#8A94A3" />
+                                                        <TextBlock Text="Water &amp; Reflections" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Water refraction and surface reflection detail." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <Border Height="1" Background="#232832" Margin="0,10" />
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 5. HDR Color & Lighting -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeHdrLightingInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low" Tag="1" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                        <ComboBoxItem Content="Very High" Tag="4" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="HDR Color &amp; Lighting" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="ACES color tone, sky lighting &amp; metallic shine (Medium = best FPS)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 6. Bloom & Gun Glow -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeBloomInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low" Tag="1" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                        <ComboBoxItem Content="Very High" Tag="4" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Bloom &amp; Gun Glow" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Glow intensity on weapon skins, outfits &amp; particle effects." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 7. Anti-Aliasing -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeAntiAliasingInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low (FXAA)" Tag="1" IsSelected="True" />
+                                                        <ComboBoxItem Content="Medium (MSAA 2×)" Tag="2" />
+                                                        <ComboBoxItem Content="High (MSAA 4×)" Tag="3" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Anti-Aliasing" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Smooths jagged edges on buildings, grass &amp; characters." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 8. Texture Filtering -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeTextureFilteringInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off (1×)" Tag="0" />
+                                                        <ComboBoxItem Content="Low (2×)" Tag="1" />
+                                                        <ComboBoxItem Content="Medium (4×)" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="High (8×)" Tag="3" />
+                                                        <ComboBoxItem Content="Very High (16×)" Tag="4" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Texture Filtering" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Anisotropic filtering for crisp ground &amp; angled textures." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 9. Sharpness -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeSharpnessInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="Off" Tag="0" />
+                                                        <ComboBoxItem Content="Low" Tag="1" />
+                                                        <ComboBoxItem Content="Medium" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="High" Tag="3" />
+                                                        <ComboBoxItem Content="Very High" Tag="4" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Sharpness" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="UE4 post-process sharpening for distant enemies." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 10. Smart Scaling -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <ComboBox x:Name="UeSmartScalingInput" Width="176" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsComboStyle}" SelectionChanged="VisualEffectsCombo_Changed">
+                                                        <ComboBoxItem Content="75% (Max FPS)" Tag="0" />
+                                                        <ComboBoxItem Content="85% (Fast)" Tag="1" />
+                                                        <ComboBoxItem Content="100% (Native)" Tag="2" IsSelected="True" />
+                                                        <ComboBoxItem Content="115% (Crisp)" Tag="3" />
+                                                    </ComboBox>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Smart Scaling" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Internal UE4 render resolution scale." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <Border Height="1" Background="#20252F" Margin="0,0,0,10" />
+
+                                                <!-- 11. VSync -->
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <CheckBox x:Name="UeVSyncToggle" DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SettingsToggleStyle}" Checked="VisualEffectsToggle_Changed" Unchecked="VisualEffectsToggle_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="VSync" FontSize="12.5" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Text="Syncs frames to monitor refresh rate (keep Off for lowest latency)." Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C" />
+                                                    </StackPanel>
+                                                </DockPanel>
+
+                                                <!-- Hidden legacy toggles kept collapsed for code compatibility -->
+                                                <StackPanel Visibility="Collapsed">
+                                                    <CheckBox x:Name="UeRealReflectionsToggle" />
+                                                    <CheckBox x:Name="UeRichLightingToggle" />
+                                                    <CheckBox x:Name="UeCrispShadowsToggle" />
+                                                    <CheckBox x:Name="UeFullBloomEffectsToggle" />
+                                                </StackPanel>
+
+                                                <Border Height="1" Background="#232832" Margin="0,4,0,10" />
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                                         <Button x:Name="RestoreUserCustomButton" Content="Restore" Margin="0" Click="RestoreUserCustomButton_Click" Style="{StaticResource SecondaryButtonStyle}" />
                                                         <Button x:Name="ApplyUserCustomButton" Visibility="Collapsed" Click="ApplyUserCustomButton_Click" Style="{StaticResource SettingsActionButtonStyle}" />
                                                     </StackPanel>
-                                                    <TextBlock x:Name="UserCustomStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#8A94A3" TextWrapping="Wrap"
-                                                               Text="Close GameLoop before applying." />
+                                                    <TextBlock x:Name="UserCustomStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#828C9C" TextWrapping="Wrap"
+                                                               Text="Close GameLoop before saving changes." />
                                                 </DockPanel>
                                             </StackPanel>
                                         </StackPanel>

@@ -1850,6 +1850,70 @@ public partial class MainWindow : Window
         UpdateSaveBar();
     }
 
+    private void VisualEffectsCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        UpdateSaveBar();
+    }
+
+    private static void SelectComboByTagInt(ComboBox? box, int value)
+    {
+        if (box is null) return;
+        var target = value.ToString();
+        foreach (var item in box.Items)
+        {
+            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag?.ToString(), target, StringComparison.Ordinal))
+            {
+                box.SelectedItem = cbi;
+                return;
+            }
+        }
+        if (box.Items.Count > 0) box.SelectedIndex = 0;
+    }
+
+    private void LoadGranularUe4UiFromSettings(SettingsSnapshot s)
+    {
+        SelectComboByTagInt(UeShadowsInput, s.UeShadowsLevel);
+        SelectComboByTagInt(UeGtaoInput, s.UeGtaoLevel);
+        SelectComboByTagInt(UeTexturesInput, s.UeTexturesLevel);
+        SelectComboByTagInt(UeReflectionsInput, s.UeReflectionsLevel);
+        SelectComboByTagInt(UeHdrLightingInput, s.UeHdrLightingLevel);
+        SelectComboByTagInt(UeBloomInput, s.UeBloomLevel);
+        SelectComboByTagInt(UeAntiAliasingInput, s.UeAntiAliasingLevel);
+        SelectComboByTagInt(UeTextureFilteringInput, s.UeTextureFilteringLevel);
+        SelectComboByTagInt(UeSharpnessInput, s.UeSharpnessLevel);
+        SelectComboByTagInt(UeSmartScalingInput, s.UeSmartScalingLevel);
+        if (UeVSyncToggle is not null) UeVSyncToggle.IsChecked = s.UeVSyncEnabled;
+    }
+
+    private static VisualEffectsProfile BuildVisualEffectsProfile(SettingsSnapshot s) => new(
+        ShadowsLevel: s.UeShadowsLevel,
+        GtaoLevel: s.UeGtaoLevel,
+        TexturesLevel: s.UeTexturesLevel,
+        ReflectionsLevel: s.UeReflectionsLevel,
+        HdrLightingLevel: s.UeHdrLightingLevel,
+        BloomLevel: s.UeBloomLevel,
+        AntiAliasingLevel: s.UeAntiAliasingLevel,
+        TextureFilteringLevel: s.UeTextureFilteringLevel,
+        SharpnessLevel: s.UeSharpnessLevel,
+        SmartScalingLevel: s.UeSmartScalingLevel,
+        VSyncEnabled: s.UeVSyncEnabled,
+        EnableVulkanInGame: string.Equals(s.EngineMode, "Vulkan", StringComparison.OrdinalIgnoreCase));
+
+    private VisualEffectsProfile BuildVisualEffectsProfileFromUi(bool useVulkan) => new(
+        ShadowsLevel: GetSelectedTagInt(UeShadowsInput, _savedSettings.UeShadowsLevel),
+        GtaoLevel: GetSelectedTagInt(UeGtaoInput, _savedSettings.UeGtaoLevel),
+        TexturesLevel: GetSelectedTagInt(UeTexturesInput, _savedSettings.UeTexturesLevel),
+        ReflectionsLevel: GetSelectedTagInt(UeReflectionsInput, _savedSettings.UeReflectionsLevel),
+        HdrLightingLevel: GetSelectedTagInt(UeHdrLightingInput, _savedSettings.UeHdrLightingLevel),
+        BloomLevel: GetSelectedTagInt(UeBloomInput, _savedSettings.UeBloomLevel),
+        AntiAliasingLevel: GetSelectedTagInt(UeAntiAliasingInput, _savedSettings.UeAntiAliasingLevel),
+        TextureFilteringLevel: GetSelectedTagInt(UeTextureFilteringInput, _savedSettings.UeTextureFilteringLevel),
+        SharpnessLevel: GetSelectedTagInt(UeSharpnessInput, _savedSettings.UeSharpnessLevel),
+        SmartScalingLevel: GetSelectedTagInt(UeSmartScalingInput, _savedSettings.UeSmartScalingLevel),
+        VSyncEnabled: UeVSyncToggle?.IsChecked == true,
+        EnableVulkanInGame: useVulkan);
+
     private async void ApplyUserCustomButton_Click(object sender, RoutedEventArgs e)
     {
         SetActiveSavButtonsEnabled(false);
@@ -1857,12 +1921,7 @@ public partial class MainWindow : Window
         UserCustomStatusText.Foreground = new SolidColorBrush(Color.FromRgb(138, 148, 163));
 
         var useVulkan = string.Equals(_savedSettings.EngineMode, "Vulkan", StringComparison.OrdinalIgnoreCase);
-        var prof = new VisualEffectsProfile(
-            RealReflections: UeRealReflectionsToggle.IsChecked == true,
-            RichLightingAndColor: UeRichLightingToggle.IsChecked == true,
-            CrispShadowsAndAo: UeCrispShadowsToggle.IsChecked == true,
-            FullBloomAndEffects: UeFullBloomEffectsToggle.IsChecked == true,
-            EnableVulkanInGame: useVulkan);
+        var prof = BuildVisualEffectsProfileFromUi(useVulkan);
 
         var root = FindGameLoopInstallPath();
         var res = await Task.Run(() => PubgUserCustomIniEditor.ApplyVisualEffectsOffline(root, prof));
@@ -1875,7 +1934,7 @@ public partial class MainWindow : Window
                 : Color.FromRgb(239, 118, 118));
 
         if (res.Success)
-            ShowToast("Real reflections, lighting & effects applied to UserCustom.ini!");
+            ShowToast("Granular graphics settings applied to UserCustom.ini!");
 
         SetActiveSavButtonsEnabled(true);
     }
@@ -2768,6 +2827,7 @@ public partial class MainWindow : Window
         UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
         UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
         UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
+        LoadGranularUe4UiFromSettings(_savedSettings);
         RefreshActiveSavBackupsList();
         SetActiveSavButtonsEnabled(true);
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -3052,10 +3112,17 @@ public partial class MainWindow : Window
         AddChange("Lobby FPS", before.LobbyFps, after.LobbyFps);
         AddChange("Lobby style", before.LobbyStyle, after.LobbyStyle);
         AddFlag("Lock Adaptive Graphics", before.DisableAdaptiveGraphics, after.DisableAdaptiveGraphics);
-        AddFlag("Glossy Water & Materials", before.UeRealReflections, after.UeRealReflections);
-        AddFlag("HDR Lighting & Metallic Shine", before.UeRichLighting, after.UeRichLighting);
-        AddFlag("Crisp Shadows", before.UeCrispShadows, after.UeCrispShadows);
-        AddFlag("Gun Glow & Particles", before.UeFullBloomEffects, after.UeFullBloomEffects);
+        AddChange("Shadows", before.UeShadowsLevel.ToString(), after.UeShadowsLevel.ToString());
+        AddChange("Ambient Occlusion (GTAO)", before.UeGtaoLevel.ToString(), after.UeGtaoLevel.ToString());
+        AddChange("Textures & Materials", before.UeTexturesLevel.ToString(), after.UeTexturesLevel.ToString());
+        AddChange("Water & Reflections", before.UeReflectionsLevel.ToString(), after.UeReflectionsLevel.ToString());
+        AddChange("HDR Color & Lighting", before.UeHdrLightingLevel.ToString(), after.UeHdrLightingLevel.ToString());
+        AddChange("Bloom & Gun Glow", before.UeBloomLevel.ToString(), after.UeBloomLevel.ToString());
+        AddChange("Anti-Aliasing", before.UeAntiAliasingLevel.ToString(), after.UeAntiAliasingLevel.ToString());
+        AddChange("Texture Filtering", before.UeTextureFilteringLevel.ToString(), after.UeTextureFilteringLevel.ToString());
+        AddChange("Sharpness", before.UeSharpnessLevel.ToString(), after.UeSharpnessLevel.ToString());
+        AddChange("Smart Scaling", before.UeSmartScalingLevel.ToString(), after.UeSmartScalingLevel.ToString());
+        AddFlag("VSync", before.UeVSyncEnabled, after.UeVSyncEnabled);
         AddFlag("Keep built-in ADB enabled", before.EnsureAdbEnabled, after.EnsureAdbEnabled);
         return changes.Count == 0 ? "No settings changed." : string.Join("\n", changes);
     }
@@ -3134,10 +3201,17 @@ public partial class MainWindow : Window
             settings.DisableAdaptiveGraphics != _savedSettings.DisableAdaptiveGraphics;
 
         var ueEffectsChanged =
-            settings.UeRealReflections != _savedSettings.UeRealReflections ||
-            settings.UeRichLighting != _savedSettings.UeRichLighting ||
-            settings.UeCrispShadows != _savedSettings.UeCrispShadows ||
-            settings.UeFullBloomEffects != _savedSettings.UeFullBloomEffects;
+            settings.UeShadowsLevel != _savedSettings.UeShadowsLevel ||
+            settings.UeGtaoLevel != _savedSettings.UeGtaoLevel ||
+            settings.UeTexturesLevel != _savedSettings.UeTexturesLevel ||
+            settings.UeReflectionsLevel != _savedSettings.UeReflectionsLevel ||
+            settings.UeHdrLightingLevel != _savedSettings.UeHdrLightingLevel ||
+            settings.UeBloomLevel != _savedSettings.UeBloomLevel ||
+            settings.UeAntiAliasingLevel != _savedSettings.UeAntiAliasingLevel ||
+            settings.UeTextureFilteringLevel != _savedSettings.UeTextureFilteringLevel ||
+            settings.UeSharpnessLevel != _savedSettings.UeSharpnessLevel ||
+            settings.UeSmartScalingLevel != _savedSettings.UeSmartScalingLevel ||
+            settings.UeVSyncEnabled != _savedSettings.UeVSyncEnabled;
 
         settings.PendingGameLoopApply = false;
         settings.PendingAndroidAdbApply = true;
@@ -3170,10 +3244,7 @@ public partial class MainWindow : Window
         if (ueEffectsChanged)
         {
             var root = FindGameLoopInstallPath();
-            var useVulkan = string.Equals(settings.EngineMode, "Vulkan", StringComparison.OrdinalIgnoreCase);
-            var prof = new VisualEffectsProfile(
-                settings.UeRealReflections, settings.UeRichLighting,
-                settings.UeCrispShadows, settings.UeFullBloomEffects, useVulkan);
+            var prof = BuildVisualEffectsProfile(settings);
             _ = Task.Run(() => PubgUserCustomIniEditor.ApplyVisualEffectsOffline(root, prof)).ContinueWith(t =>
             {
                 Dispatcher.Invoke(() =>
@@ -3753,6 +3824,7 @@ public partial class MainWindow : Window
         UeRichLightingToggle.IsChecked = _savedSettings.UeRichLighting;
         UeCrispShadowsToggle.IsChecked = _savedSettings.UeCrispShadows;
         UeFullBloomEffectsToggle.IsChecked = _savedSettings.UeFullBloomEffects;
+        LoadGranularUe4UiFromSettings(_savedSettings);
         RefreshActiveSavBackupsList();
         SetActiveSavButtonsEnabled(true);
         EngineModeInput.SelectedValue = _savedSettings.EngineMode;
@@ -3863,6 +3935,17 @@ public partial class MainWindow : Window
             UeRichLighting = UeRichLightingToggle.IsChecked == true,
             UeCrispShadows = UeCrispShadowsToggle.IsChecked == true,
             UeFullBloomEffects = UeFullBloomEffectsToggle.IsChecked == true,
+            UeShadowsLevel = GetSelectedTagInt(UeShadowsInput, _savedSettings.UeShadowsLevel),
+            UeGtaoLevel = GetSelectedTagInt(UeGtaoInput, _savedSettings.UeGtaoLevel),
+            UeTexturesLevel = GetSelectedTagInt(UeTexturesInput, _savedSettings.UeTexturesLevel),
+            UeReflectionsLevel = GetSelectedTagInt(UeReflectionsInput, _savedSettings.UeReflectionsLevel),
+            UeHdrLightingLevel = GetSelectedTagInt(UeHdrLightingInput, _savedSettings.UeHdrLightingLevel),
+            UeBloomLevel = GetSelectedTagInt(UeBloomInput, _savedSettings.UeBloomLevel),
+            UeAntiAliasingLevel = GetSelectedTagInt(UeAntiAliasingInput, _savedSettings.UeAntiAliasingLevel),
+            UeTextureFilteringLevel = GetSelectedTagInt(UeTextureFilteringInput, _savedSettings.UeTextureFilteringLevel),
+            UeSharpnessLevel = GetSelectedTagInt(UeSharpnessInput, _savedSettings.UeSharpnessLevel),
+            UeSmartScalingLevel = GetSelectedTagInt(UeSmartScalingInput, _savedSettings.UeSmartScalingLevel),
+            UeVSyncEnabled = UeVSyncToggle?.IsChecked == true,
             OverlayEnabled = _savedSettings.OverlayEnabled,
             OverlayPosition = _savedSettings.OverlayPosition,
             OverlayStyle = _savedSettings.OverlayStyle,
@@ -3933,7 +4016,18 @@ public partial class MainWindow : Window
         left.UeRealReflections == right.UeRealReflections &&
         left.UeRichLighting == right.UeRichLighting &&
         left.UeCrispShadows == right.UeCrispShadows &&
-        left.UeFullBloomEffects == right.UeFullBloomEffects;
+        left.UeFullBloomEffects == right.UeFullBloomEffects &&
+        left.UeShadowsLevel == right.UeShadowsLevel &&
+        left.UeGtaoLevel == right.UeGtaoLevel &&
+        left.UeTexturesLevel == right.UeTexturesLevel &&
+        left.UeReflectionsLevel == right.UeReflectionsLevel &&
+        left.UeHdrLightingLevel == right.UeHdrLightingLevel &&
+        left.UeBloomLevel == right.UeBloomLevel &&
+        left.UeAntiAliasingLevel == right.UeAntiAliasingLevel &&
+        left.UeTextureFilteringLevel == right.UeTextureFilteringLevel &&
+        left.UeSharpnessLevel == right.UeSharpnessLevel &&
+        left.UeSmartScalingLevel == right.UeSmartScalingLevel &&
+        left.UeVSyncEnabled == right.UeVSyncEnabled;
 
     private const int GwlStyle = -16;
     private const long WsCaption = 0x00C00000L;
@@ -4009,6 +4103,18 @@ public partial class MainWindow : Window
         public bool UeRichLighting { get; set; } = true;
         public bool UeCrispShadows { get; set; } = true;
         public bool UeFullBloomEffects { get; set; } = true;
+        // Granular UE4 Graphics (High-FPS Sweet Spot defaults: nice lighting & reflections without 64-bit HDR/GTAO FPS drop)
+        public int UeShadowsLevel { get; set; } = 1;            // 1 = Low
+        public int UeGtaoLevel { get; set; } = 0;               // 0 = Off
+        public int UeTexturesLevel { get; set; } = 2;           // 2 = High
+        public int UeReflectionsLevel { get; set; } = 2;        // 2 = Medium
+        public int UeHdrLightingLevel { get; set; } = 2;        // 2 = Medium (ACES + Sky, 32-bit fast)
+        public int UeBloomLevel { get; set; } = 2;              // 2 = Medium
+        public int UeAntiAliasingLevel { get; set; } = 1;       // 1 = Low (FXAA)
+        public int UeTextureFilteringLevel { get; set; } = 2;   // 2 = Medium (4x)
+        public int UeSharpnessLevel { get; set; } = 2;          // 2 = Medium
+        public int UeSmartScalingLevel { get; set; } = 2;       // 2 = 100% (Native)
+        public bool UeVSyncEnabled { get; set; } = false;       // Off
         public bool CustomDeviceEnabled { get; set; }
         public string DevicePreset { get; set; } = "GameLoop Default — S20 Ultra (Max: Smooth 90 · HDR 60)";
         public string DeviceBrand { get; set; } = "SAMSUNG";

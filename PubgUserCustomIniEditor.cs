@@ -6,10 +6,17 @@ using System.Text;
 namespace Simple;
 
 internal sealed record VisualEffectsProfile(
-    bool RealReflections,
-    bool RichLightingAndColor,
-    bool CrispShadowsAndAo,
-    bool FullBloomAndEffects,
+    int ShadowsLevel,           // 0=Off, 1=Low, 2=Medium, 3=High, 4=Very High
+    int GtaoLevel,              // 0=Off, 1=Low, 2=Medium, 3=High
+    int TexturesLevel,          // 0=Low, 1=Medium, 2=High, 3=Very High
+    int ReflectionsLevel,       // 0=Off, 1=Low, 2=Medium, 3=High, 4=Very High
+    int HdrLightingLevel,       // 0=Off, 1=Low, 2=Medium, 3=High, 4=Very High
+    int BloomLevel,             // 0=Off, 1=Low, 2=Medium, 3=High, 4=Very High
+    int AntiAliasingLevel,      // 0=Off, 1=Low, 2=Medium, 3=High
+    int TextureFilteringLevel,  // 0=1x, 1=2x, 2=4x, 3=8x, 4=16x
+    int SharpnessLevel,         // 0=Off, 1=Low, 2=Medium, 3=High, 4=Very High
+    int SmartScalingLevel,      // 0=75%, 1=85%, 2=100%, 3=115%
+    bool VSyncEnabled,
     bool EnableVulkanInGame);
 
 internal sealed record VisualEffectsResult(
@@ -47,79 +54,149 @@ internal static class PubgUserCustomIniEditor
 
         var desiredMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        if (profile.RealReflections)
+        // 1. Shadows (Off / Low / Medium / High / Very High)
+        desiredMap["r.UserShadowSwitch"] = profile.ShadowsLevel > 0 ? "1" : "0";
+        desiredMap["r.ShadowQuality"] = Math.Clamp(profile.ShadowsLevel, 0, 4).ToString();
+        desiredMap["r.Shadow.MaxCSMResolution"] = profile.ShadowsLevel switch
         {
-            // Keep Mobile PPR (Pixel Projected Reflections) OFF: its R32UI atomic compute pass causes cyan tile/grid lines on water under AMD GfxStream/Vulkan.
-            desiredMap["r.Mobile.EnablePPR"] = "0.0";
-            desiredMap["r.MaterialQualitySuperHigh"] = "1.0";
-            desiredMap["r.MaterialQualityLevel"] = "2";
-            desiredMap["r.RefractionQuality"] = "2";
-            desiredMap["r.MaxAnisotropy"] = "8";
-        }
-        else
+            0 => "256",
+            1 => "512",
+            2 => "1024",
+            3 => "1536",
+            _ => "2048"
+        };
+        desiredMap["r.Shadow.DistanceScale"] = profile.ShadowsLevel switch
         {
-            desiredMap["r.Mobile.EnablePPR"] = "0.0";
-            desiredMap["r.MaterialQualitySuperHigh"] = "0.0";
-            desiredMap["r.MaterialQualityLevel"] = "1";
-            desiredMap["r.RefractionQuality"] = "0";
-            desiredMap["r.MaxAnisotropy"] = "4";
-        }
+            0 => "0.0",
+            1 => "0.4",
+            2 => "0.7",
+            3 => "0.9",
+            _ => "1.0"
+        };
 
-        if (profile.RichLightingAndColor)
-        {
-            desiredMap["r.SkyAtmosphere"] = "1.0";
-            desiredMap["r.LightShaftQuality"] = "1.0";
-            desiredMap["r.ACESStyle"] = "1.0";
-            desiredMap["r.MobileNumDynamicPointLights"] = "4";
-            desiredMap["r.UserQualitySetting"] = "4";
-            desiredMap["r.UserHDRSetting"] = "3";              // Ultra HDR metallic specular & skin/car shine
-            desiredMap["r.Mobile.SceneColorFormat"] = "3.0";   // 64-bit FloatRGBA HDR (richer glow, zero banding)
-        }
-        else
-        {
-            desiredMap["r.SkyAtmosphere"] = "0.0";
-            desiredMap["r.LightShaftQuality"] = "0.0";
-            desiredMap["r.ACESStyle"] = "0.0";
-            desiredMap["r.MobileNumDynamicPointLights"] = "1";
-            desiredMap["r.UserQualitySetting"] = "2";
-            desiredMap["r.UserHDRSetting"] = "2";
-            desiredMap["r.Mobile.SceneColorFormat"] = "2.0";
-        }
+        // 2. Ambient Occlusion / GTAO (Off / Low / Medium / High)
+        desiredMap["r.GTAO.Quality"] = Math.Clamp(profile.GtaoLevel, 0, 3).ToString();
+        desiredMap["r.AmbientOcclusionLevels"] = Math.Clamp(profile.GtaoLevel, 0, 3).ToString();
 
-        if (profile.CrispShadowsAndAo)
+        // 3. Textures & Materials (Low / Medium / High / Very High)
+        desiredMap["r.MaterialQualityLevel"] = profile.TexturesLevel switch
         {
-            desiredMap["r.ShadowQuality"] = "3";
-            desiredMap["r.Shadow.MaxCSMResolution"] = "2048";
-            desiredMap["r.Shadow.DistanceScale"] = "1.0";
-            desiredMap["r.GTAO.Quality"] = "1";
-            desiredMap["r.UserShadowSwitch"] = "1";
-        }
-        else
+            0 => "0",
+            1 => "1",
+            2 => "1",
+            _ => "2"
+        };
+        desiredMap["r.MaterialQualitySuperHigh"] = profile.TexturesLevel >= 3 ? "1.0" : "0.0";
+        desiredMap["r.Streaming.PoolSize"] = profile.TexturesLevel switch
         {
-            desiredMap["r.ShadowQuality"] = "1";
-            desiredMap["r.Shadow.MaxCSMResolution"] = "1024";
-            desiredMap["r.Shadow.DistanceScale"] = "0.5";
-            desiredMap["r.GTAO.Quality"] = "0";
-        }
+            0 => "300",
+            1 => "500",
+            2 => "700",
+            _ => "900"
+        };
 
-        if (profile.FullBloomAndEffects)
+        // 4. Water & Reflections (Off / Low / Medium / High / Very High)
+        // Always keep Mobile PPR OFF to prevent cyan tile/grid artifacts on Vulkan water!
+        desiredMap["r.Mobile.EnablePPR"] = "0.0";
+        desiredMap["r.RefractionQuality"] = profile.ReflectionsLevel switch
         {
-            desiredMap["r.BloomQuality"] = "5.0";              // Max UE4 bloom for luminous gun skins, outfits & effects
-            desiredMap["r.ParticleLODBias"] = "0";
-            desiredMap["r.IndividualParticleLODBias"] = "0";
-            desiredMap["r.UserMSAASetting"] = "1";
-            desiredMap["r.DefaultFeature.AntiAliasing"] = "2.0";
-            desiredMap["r.Streaming.PoolSize"] = "800";
-        }
-        else
+            0 => "0",
+            1 => "1",
+            2 => "1",
+            _ => "2"
+        };
+        desiredMap["r.ReflectionCaptureResolution"] = profile.ReflectionsLevel switch
         {
-            desiredMap["r.BloomQuality"] = "1.0";
-            desiredMap["r.ParticleLODBias"] = "2";
-            desiredMap["r.IndividualParticleLODBias"] = "1";
-            desiredMap["r.UserMSAASetting"] = "0";
-            desiredMap["r.DefaultFeature.AntiAliasing"] = "0.0";
-            desiredMap["r.Streaming.PoolSize"] = "300";
-        }
+            0 => "64",
+            1 => "128",
+            2 => "256",
+            3 => "384",
+            _ => "512"
+        };
+
+        // 5. HDR Color & Lighting (Off / Low / Medium / High / Very High)
+        desiredMap["r.ACESStyle"] = profile.HdrLightingLevel >= 1 ? "1.0" : "0.0";
+        desiredMap["r.SkyAtmosphere"] = profile.HdrLightingLevel >= 2 ? "1.0" : "0.0";
+        desiredMap["r.LightShaftQuality"] = profile.HdrLightingLevel >= 2 ? "1.0" : "0.0";
+        desiredMap["r.MobileNumDynamicPointLights"] = profile.HdrLightingLevel switch
+        {
+            0 => "0",
+            1 => "1",
+            2 => "2",
+            3 => "3",
+            _ => "4"
+        };
+        desiredMap["r.UserQualitySetting"] = Math.Clamp(profile.HdrLightingLevel, 0, 4).ToString();
+        desiredMap["r.UserHDRSetting"] = profile.HdrLightingLevel switch
+        {
+            0 => "0",
+            1 => "1",
+            2 => "2",
+            3 => "2",
+            _ => "3"
+        };
+        // Only enable heavy 64-bit FloatRGBA buffer on Very High (4) — keeps Low/Medium/High super fast!
+        desiredMap["r.Mobile.SceneColorFormat"] = profile.HdrLightingLevel >= 4 ? "3.0" : "2.0";
+
+        // 6. Bloom & Gun Glow (Off / Low / Medium / High / Very High)
+        desiredMap["r.BloomQuality"] = profile.BloomLevel switch
+        {
+            0 => "0.0",
+            1 => "1.0",
+            2 => "2.0",
+            3 => "3.0",
+            _ => "5.0"
+        };
+        desiredMap["r.ParticleLODBias"] = profile.BloomLevel >= 3 ? "0" : profile.BloomLevel >= 1 ? "1" : "2";
+        desiredMap["r.IndividualParticleLODBias"] = profile.BloomLevel >= 2 ? "0" : "1";
+
+        // 7. Anti-Aliasing (Off / Low / Medium / High)
+        desiredMap["r.UserMSAASetting"] = profile.AntiAliasingLevel >= 2 ? "1" : "0";
+        desiredMap["r.DefaultFeature.AntiAliasing"] = profile.AntiAliasingLevel switch
+        {
+            0 => "0.0",
+            1 => "1.0",
+            _ => "2.0"
+        };
+        desiredMap["r.PostProcessAAQuality"] = profile.AntiAliasingLevel switch
+        {
+            0 => "0",
+            1 => "2",
+            2 => "3",
+            _ => "4"
+        };
+
+        // 8. Texture Filtering / Anisotropic (1x / 2x / 4x / 8x / 16x)
+        desiredMap["r.MaxAnisotropy"] = profile.TextureFilteringLevel switch
+        {
+            0 => "1",
+            1 => "2",
+            2 => "4",
+            3 => "8",
+            _ => "16"
+        };
+
+        // 9. Sharpness (UE4 Tonemapper Sharpen)
+        desiredMap["r.Tonemapper.Sharpen"] = profile.SharpnessLevel switch
+        {
+            0 => "0.0",
+            1 => "0.3",
+            2 => "0.6",
+            3 => "1.0",
+            _ => "1.4"
+        };
+
+        // 10. Smart Scaling (UE4 Mobile Content Scale Factor)
+        desiredMap["r.MobileContentScaleFactor"] = profile.SmartScalingLevel switch
+        {
+            0 => "0.75",
+            1 => "0.85",
+            2 => "1.00",
+            _ => "1.15"
+        };
+
+        // 11. VSync
+        desiredMap["r.VSync"] = profile.VSyncEnabled ? "1" : "0";
 
         desiredMap["r.UserVulkanSetting"] = profile.EnableVulkanInGame ? "1" : "0";
 
