@@ -3229,6 +3229,26 @@
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                                        <Button x:Name="TrimRamNowButton" Content="Trim RAM now" Padding="12,6" Margin="0,0,12,0"
+                                                                Click="TrimRamNowButton_Click"
+                                                                Style="{StaticResource SecondaryButtonStyle}" />
+                                                        <CheckBox x:Name="GameModeRamTrimToggle" VerticalAlignment="Center"
+                                                                  Style="{StaticResource SettingsToggleStyle}"
+                                                                  Checked="GameModeOption_Changed" Unchecked="GameModeOption_Changed" />
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Smart RAM Standby Trim" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Frees idle background memory when Game Mode starts without closing any apps." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
                                         </StackPanel>
                                     </Border>
 
@@ -3289,6 +3309,36 @@
                                                         <TextBlock Text="A quieter Windows" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
                                                         <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
                                                                    Text="Turns off Xbox GameDVR background recording while TAC runs." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostDefenderExclusionToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Windows Defender Exclusion (GameLoop)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Stops real-time Defender scanning of data.vhd mid-match to prevent sudden FPS stutters." />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <Border Style="{StaticResource GroupedRowDividerStyle}" />
+
+                                            <Border Style="{StaticResource GroupedRowStyle}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WinBoostNetworkSmoothnessToggle" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                                              Style="{StaticResource SettingsToggleStyle}"
+                                                              Checked="WinBoostOption_Changed" Unchecked="WinBoostOption_Changed" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="Network Smoothness (Zero Throttling)" FontSize="13" FontWeight="Medium" Foreground="#F2F4F7" />
+                                                        <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="#828C9C"
+                                                                   Text="Disables Windows NetworkThrottlingIndex for cleaner hit registration and lower jitter." />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>

@@ -3822,10 +3822,13 @@ public partial class MainWindow : Window
             GameModeWinKeyLock = _savedSettings.GameModeWinKeyLock,
             GameModeFocusDnd = _savedSettings.GameModeFocusDnd,
             GameModeBackgroundQuieter = _savedSettings.GameModeBackgroundQuieter,
+            GameModeRamTrim = _savedSettings.GameModeRamTrim,
             WinBoostGameFirst = _savedSettings.WinBoostGameFirst,
             WinBoostNoSlowDowns = _savedSettings.WinBoostNoSlowDowns,
             WinBoostSteadyMouse = _savedSettings.WinBoostSteadyMouse,
             WinBoostQuieterWindows = _savedSettings.WinBoostQuieterWindows,
+            WinBoostDefenderExclusion = _savedSettings.WinBoostDefenderExclusion,
+            WinBoostNetworkSmoothness = _savedSettings.WinBoostNetworkSmoothness,
             AndroidBoostSteadyHz = _savedSettings.AndroidBoostSteadyHz,
             AndroidBoostLighterEffects = _savedSettings.AndroidBoostLighterEffects,
             AndroidBoostQuieter = _savedSettings.AndroidBoostQuieter,
@@ -4003,10 +4006,13 @@ public partial class MainWindow : Window
         public bool GameModeWinKeyLock { get; set; }
         public bool GameModeFocusDnd { get; set; }
         public bool GameModeBackgroundQuieter { get; set; }
+        public bool GameModeRamTrim { get; set; }
         public bool WinBoostGameFirst { get; set; }
         public bool WinBoostNoSlowDowns { get; set; }
         public bool WinBoostSteadyMouse { get; set; }
         public bool WinBoostQuieterWindows { get; set; }
+        public bool WinBoostDefenderExclusion { get; set; }
+        public bool WinBoostNetworkSmoothness { get; set; }
         public bool AndroidBoostSteadyHz { get; set; }
         public bool AndroidBoostLighterEffects { get; set; }
         public bool AndroidBoostQuieter { get; set; }
@@ -5590,11 +5596,14 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         GameModeWinKeyLockToggle.IsChecked = s.GameModeWinKeyLock;
         GameModeFocusDndToggle.IsChecked = s.GameModeFocusDnd;
         GameModeBackgroundQuieterToggle.IsChecked = s.GameModeBackgroundQuieter;
+        if (GameModeRamTrimToggle is not null) GameModeRamTrimToggle.IsChecked = s.GameModeRamTrim;
 
         WinBoostGameFirstToggle.IsChecked = s.WinBoostGameFirst;
         WinBoostNoSlowDownsToggle.IsChecked = s.WinBoostNoSlowDowns;
         WinBoostSteadyMouseToggle.IsChecked = s.WinBoostSteadyMouse;
         WinBoostQuieterWindowsToggle.IsChecked = s.WinBoostQuieterWindows;
+        if (WinBoostDefenderExclusionToggle is not null) WinBoostDefenderExclusionToggle.IsChecked = s.WinBoostDefenderExclusion;
+        if (WinBoostNetworkSmoothnessToggle is not null) WinBoostNetworkSmoothnessToggle.IsChecked = s.WinBoostNetworkSmoothness;
 
         AndroidSteadyHzToggle.IsChecked = s.AndroidBoostSteadyHz;
         AndroidLighterEffectsToggle.IsChecked = s.AndroidBoostLighterEffects;
@@ -5614,7 +5623,8 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         GpuWake: _savedSettings.GameModeGpuWake,
         WinKeyLock: _savedSettings.GameModeWinKeyLock,
         FocusDnd: _savedSettings.GameModeFocusDnd,
-        BackgroundQuieter: _savedSettings.GameModeBackgroundQuieter);
+        BackgroundQuieter: _savedSettings.GameModeBackgroundQuieter,
+        RamStandbyTrim: _savedSettings.GameModeRamTrim);
 
     private void GameModeOption_Changed(object sender, RoutedEventArgs e)
     {
@@ -5626,6 +5636,7 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         _savedSettings.GameModeWinKeyLock = GameModeWinKeyLockToggle.IsChecked == true;
         _savedSettings.GameModeFocusDnd = GameModeFocusDndToggle.IsChecked == true;
         _savedSettings.GameModeBackgroundQuieter = GameModeBackgroundQuieterToggle.IsChecked == true;
+        _savedSettings.GameModeRamTrim = GameModeRamTrimToggle?.IsChecked == true;
         SaveLocalSettings();
 
         if (_savedSettings.GameModeEnabled)
@@ -5674,6 +5685,16 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         }
     }
 
+    private async void TrimRamNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        TrimRamNowButton.IsEnabled = false;
+        var res = await Task.Run(GameModeBoostService.TrimStandbyRamNow);
+        GameModeStatusText.Text = res.Message;
+        GameModeStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        TrimRamNowButton.IsEnabled = true;
+        ShowToast(res.Message);
+    }
+
     private void WinBoostOption_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingSettings) return;
@@ -5681,6 +5702,8 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         _savedSettings.WinBoostNoSlowDowns = WinBoostNoSlowDownsToggle.IsChecked == true;
         _savedSettings.WinBoostSteadyMouse = WinBoostSteadyMouseToggle.IsChecked == true;
         _savedSettings.WinBoostQuieterWindows = WinBoostQuieterWindowsToggle.IsChecked == true;
+        _savedSettings.WinBoostDefenderExclusion = WinBoostDefenderExclusionToggle?.IsChecked == true;
+        _savedSettings.WinBoostNetworkSmoothness = WinBoostNetworkSmoothnessToggle?.IsChecked == true;
         SaveLocalSettings();
     }
 
@@ -5691,7 +5714,9 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
             GameFirst: _savedSettings.WinBoostGameFirst,
             NoSlowDowns: _savedSettings.WinBoostNoSlowDowns,
             SteadyMouse: _savedSettings.WinBoostSteadyMouse,
-            QuieterWindows: _savedSettings.WinBoostQuieterWindows);
+            QuieterWindows: _savedSettings.WinBoostQuieterWindows,
+            DefenderExclusion: _savedSettings.WinBoostDefenderExclusion,
+            NetworkSmoothness: _savedSettings.WinBoostNetworkSmoothness);
         var root = FindGameLoopInstallPath();
         var res = await Task.Run(() => GameModeBoostService.ApplyWindowsBoosts(cfg, root));
 
@@ -5712,6 +5737,8 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         _savedSettings.WinBoostNoSlowDowns = false;
         _savedSettings.WinBoostSteadyMouse = false;
         _savedSettings.WinBoostQuieterWindows = false;
+        _savedSettings.WinBoostDefenderExclusion = false;
+        _savedSettings.WinBoostNetworkSmoothness = false;
         _savedSettings.GameModeEnabled = false;
         SaveLocalSettings();
         LoadGameBoostUiFromSettings(_savedSettings);

@@ -12,7 +12,9 @@ public sealed record WindowsBoostConfig(
     bool GameFirst = false,
     bool NoSlowDowns = false,
     bool SteadyMouse = false,
-    bool QuieterWindows = false);
+    bool QuieterWindows = false,
+    bool DefenderExclusion = false,
+    bool NetworkSmoothness = false);
 
 public sealed record GameModeSessionConfig(
     bool Enabled = false,
@@ -21,7 +23,8 @@ public sealed record GameModeSessionConfig(
     bool GpuWake = false,
     bool WinKeyLock = false,
     bool FocusDnd = false,
-    bool BackgroundQuieter = false);
+    bool BackgroundQuieter = false,
+    bool RamStandbyTrim = false);
 
 public sealed record AndroidBoostConfig(
     bool SteadyRefreshRate = false,
@@ -46,6 +49,9 @@ internal sealed class WindowsBoostBackupSnapshot
     public string? MouseThreshold2 { get; set; }
     public int? ToastEnabled { get; set; }
     public string? OriginalPowerPlanGuid { get; set; }
+    public int? NetworkThrottlingIndex { get; set; }
+    public int? SystemResponsiveness { get; set; }
+    public string? AddedDefenderExclusionPath { get; set; }
     public Dictionary<string, string?> OriginalGpuPreferences { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -68,6 +74,7 @@ internal static class GameModeBoostService
         "chrome", "msedge", "brave", "opera", "firefox", "OneDrive", "Teams", "ms-teams"
     ];
 
+    private const string MmcssSystemProfileKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
     private const string MmcssGamesKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games";
     private const string GameDvrKey = @"System\GameConfigStore";
     private const string GameBarKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR";
@@ -108,7 +115,7 @@ internal static class GameModeBoostService
     {
         try
         {
-            if (!cfg.GameFirst && !cfg.NoSlowDowns && !cfg.SteadyMouse && !cfg.QuieterWindows)
+            if (!cfg.GameFirst && !cfg.NoSlowDowns && !cfg.SteadyMouse && !cfg.QuieterWindows && !cfg.DefenderExclusion && !cfg.NetworkSmoothness)
                 return new BoostActionResult(true, "All Windows boosts are currently off.");
 
             var exePaths = FindEmulatorExecutables(gameLoopRoot);
@@ -138,6 +145,21 @@ internal static class GameModeBoostService
             {
                 SetGameDvrBackgroundCapture(enabled: false);
                 applied.Add("Quieter Windows");
+            }
+
+            if (cfg.DefenderExclusion && !string.IsNullOrWhiteSpace(gameLoopRoot) && Directory.Exists(gameLoopRoot))
+            {
+                if (AddDefenderExclusion(gameLoopRoot))
+                {
+                    RecordDefenderExclusionInBackup(gameLoopRoot);
+                    applied.Add("Defender exclusion (GameLoop)");
+                }
+            }
+
+            if (cfg.NetworkSmoothness)
+            {
+                ApplyNetworkSmoothness();
+                applied.Add("Network smoothness");
             }
 
             return new BoostActionResult(true, $"Applied: {string.Join(", ", applied)}. Original values saved for Undo All.");
@@ -232,6 +254,22 @@ internal static class GameModeBoostService
             if (!string.IsNullOrWhiteSpace(snap.OriginalPowerPlanGuid))
                 SetActivePowerPlan(snap.OriginalPowerPlanGuid);
 
+            // Restore Network Throttling / SystemResponsiveness
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(MmcssSystemProfileKey, writable: true);
+                if (key is not null)
+                {
+                    RestoreIntValue(key, "NetworkThrottlingIndex", snap.NetworkThrottlingIndex);
+                    RestoreIntValue(key, "SystemResponsiveness", snap.SystemResponsiveness);
+                }
+            }
+            catch { }
+
+            // Remove Defender Exclusion if Simple added one
+            if (!string.IsNullOrWhiteSpace(snap.AddedDefenderExclusionPath))
+                RemoveDefenderExclusion(snap.AddedDefenderExclusionPath);
+
             try { File.Delete(BackupFilePath); } catch { }
 
             return new BoostActionResult(true, "All Windows settings restored to your exact original values.");
@@ -281,6 +319,12 @@ internal static class GameModeBoostService
             {
                 ThrottleBackgroundApps();
                 actions.Add("Background Quieter");
+            }
+
+            if (cfg.RamStandbyTrim)
+            {
+                TrimStandbyRamNow();
+                actions.Add("RAM Trim");
             }
 
             if (cfg.FocusDnd)
@@ -420,6 +464,17 @@ internal static class GameModeBoostService
             SavedAtUtc = DateTime.UtcNow.ToString("O"),
             OriginalPowerPlanGuid = GetActivePowerPlanGuid()
         };
+
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(MmcssSystemProfileKey);
+            if (key is not null)
+            {
+                snap.NetworkThrottlingIndex = key.GetValue("NetworkThrottlingIndex") as int?;
+                snap.SystemResponsiveness = key.GetValue("SystemResponsiveness") as int?;
+            }
+        }
+        catch { }
 
         try
         {
@@ -960,6 +1015,100 @@ internal static class GameModeBoostService
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    public static BoostActionResult TrimStandbyRamNow()
+    {
+        try
+        {
+            long freedBytes = 0;
+            int trimmedCount = 0;
+            int myPid = Environment.ProcessId;
+
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    if (p.Id == myPid || p.HasExited) continue;
+                    if (EmulatorProcessNames.Any(n => string.Equals(p.ProcessName, n, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    long before = p.WorkingSet64;
+                    if (before < 20L * 1024 * 1024) continue; // skip tiny processes
+
+                    if (EmptyWorkingSet(p.Handle))
+                    {
+                        p.Refresh();
+                        long after = p.WorkingSet64;
+                        if (before > after) freedBytes += (before - after);
+                        trimmedCount++;
+                    }
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+
+            double freedMb = freedBytes / (1024.0 * 1024.0);
+            return new BoostActionResult(true, freedMb >= 1
+                ? $"Trimmed {trimmedCount} background apps — freed ~{freedMb:0} MB RAM for PUBG."
+                : "Background memory is already clean.");
+        }
+        catch (Exception ex)
+        {
+            return new BoostActionResult(false, $"RAM trim failed: {ex.Message}");
+        }
+    }
+
+    private static void ApplyNetworkSmoothness()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(MmcssSystemProfileKey, writable: true);
+            if (key is not null)
+            {
+                key.SetValue("NetworkThrottlingIndex", unchecked((int)0xFFFFFFFF), RegistryValueKind.DWord);
+                key.SetValue("SystemResponsiveness", 10, RegistryValueKind.DWord);
+            }
+        }
+        catch { }
+    }
+
+    private static bool AddDefenderExclusion(string folderPath)
+    {
+        try
+        {
+            var escaped = folderPath.Replace("'", "''");
+            RunProcessOutput("powershell.exe", $"-NoProfile -NonInteractive -Command \"Add-MpPreference -ExclusionPath '{escaped}'\"", 6000);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static void RemoveDefenderExclusion(string folderPath)
+    {
+        try
+        {
+            var escaped = folderPath.Replace("'", "''");
+            RunProcessOutput("powershell.exe", $"-NoProfile -NonInteractive -Command \"Remove-MpPreference -ExclusionPath '{escaped}'\"", 6000);
+        }
+        catch { }
+    }
+
+    private static void RecordDefenderExclusionInBackup(string folderPath)
+    {
+        try
+        {
+            if (!File.Exists(BackupFilePath)) return;
+            var snap = JsonSerializer.Deserialize<WindowsBoostBackupSnapshot>(File.ReadAllText(BackupFilePath));
+            if (snap is null) return;
+            snap.AddedDefenderExclusionPath = folderPath;
+            File.WriteAllText(BackupFilePath, JsonSerializer.Serialize(snap, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EmptyWorkingSet(IntPtr hProcess);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
