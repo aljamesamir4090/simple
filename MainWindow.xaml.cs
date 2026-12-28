@@ -2087,13 +2087,16 @@ public partial class MainWindow : Window
 
     private static void ApplyGameLoopProcessPriority(bool high)
     {
-        foreach (var name in new[] { "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator", "GLABoxHeadless" })
+        // NEVER set GLABoxHeadless (multi-core VirtualBox VM) to ProcessPriorityClass.High —
+        // on 4-core/6-core CPUs it starves Windows DWM & GPU driver threads and causes hard black-screen freezes!
+        // Use safe AboveNormal on UI host only, and always keep GLABoxHeadless at Normal.
+        foreach (var name in new[] { "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx", "AndroidEmulator" })
         {
             foreach (var proc in Process.GetProcessesByName(name))
             {
                 try
                 {
-                    var desired = high ? ProcessPriorityClass.High : ProcessPriorityClass.Normal;
+                    var desired = high ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal;
                     if (proc.PriorityClass != desired)
                         proc.PriorityClass = desired;
                 }
@@ -5740,6 +5743,10 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         _savedSettings.WinBoostDefenderExclusion = false;
         _savedSettings.WinBoostNetworkSmoothness = false;
         _savedSettings.GameModeEnabled = false;
+        _savedSettings.GameModeAutoOnLaunch = false;
+        _savedSettings.HighPriorityEnabled = false;
+        if (HighPriorityToggle is not null) HighPriorityToggle.IsChecked = false;
+        ApplyGameLoopProcessPriority(high: false);
         SaveLocalSettings();
         LoadGameBoostUiFromSettings(_savedSettings);
         _loadingSettings = false;
