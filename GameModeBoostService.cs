@@ -384,21 +384,39 @@ internal static class GameModeBoostService
     // 3. ANDROID GAME BOOST (Explicit user click only — NEVER during match!)
     // -------------------------------------------------------------------------
 
-    public static BoostActionResult ApplyAndroidBoost(AndroidBoostConfig cfg, string? gameLoopRoot)
+    public static BoostActionResult ApplyAndroidBoost(
+        AndroidBoostConfig cfg,
+        string? gameLoopRoot,
+        Func<bool>? launchHiddenAndroidSettings = null,
+        Action<string>? onProgress = null)
     {
         if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out var pubgReason))
-            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, open Android Settings from Simple Home, then click Boost Android now.");
+            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, then click Boost Android now.");
 
         var adb = GameLoopAdbVerifier.FindAdbPath(gameLoopRoot);
         if (adb is null)
             return new BoostActionResult(false, "GameLoop ADB not found. Make sure GameLoop Beta is installed.");
 
+        bool startedTempAndroid = false;
         try
         {
+            onProgress?.Invoke("Checking Android ADB bridge…");
             var endpoint = TryConnectAdbEndpoint(adb);
-            if (endpoint is null)
-                return new BoostActionResult(false, "GameLoop Android is not running yet. Open Settings from Simple Home (so Android boots without PUBG), then click Boost Android now.");
 
+            if (endpoint is null && launchHiddenAndroidSettings is not null)
+            {
+                onProgress?.Invoke("Starting Android Settings quietly in background…");
+                if (!launchHiddenAndroidSettings())
+                    return new BoostActionResult(false, "Could not auto-start GameLoop Android Settings.");
+
+                startedTempAndroid = true;
+                endpoint = WaitForAndroidBootAndConnect(adb, onProgress, timeoutSeconds: 50);
+            }
+
+            if (endpoint is null)
+                return new BoostActionResult(false, "Timed out waiting for GameLoop Android to boot. Make sure GameLoop Beta works normally.");
+
+            onProgress?.Invoke("Connected · applying Android boosts…");
             var applied = new List<string>();
 
             if (cfg.SteadyRefreshRate)
@@ -431,31 +449,54 @@ internal static class GameModeBoostService
                 applied.Add("PUBG performance priority");
             }
 
+            var suffix = startedTempAndroid ? " Auto-closed Android & ADB cleanly." : " ADB closed.";
             return applied.Count > 0
-                ? new BoostActionResult(true, $"Android Boost applied ({endpoint}): {string.Join(", ", applied)}. ADB closed.")
+                ? new BoostActionResult(true, $"Android Boost applied: {string.Join(", ", applied)}.{suffix}")
                 : new BoostActionResult(true, "No Android boosts selected.");
         }
         finally
         {
             GameLoopAdbVerifier.StopAdbDaemon(gameLoopRoot);
+            if (startedTempAndroid)
+            {
+                onProgress?.Invoke("Closing temporary Android session cleanly…");
+                ShutdownTemporaryAndroidSession();
+            }
         }
     }
 
-    public static BoostActionResult RestoreAndroidDefaults(string? gameLoopRoot)
+    public static BoostActionResult RestoreAndroidDefaults(
+        string? gameLoopRoot,
+        Func<bool>? launchHiddenAndroidSettings = null,
+        Action<string>? onProgress = null)
     {
         if (GameLoopAdbVerifier.IsPubgOrGameSessionRunning(out var pubgReason))
-            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, open Android Settings from Simple Home, then restore.");
+            return new BoostActionResult(false, $"Blocked for safety ({pubgReason}). Close PUBG first, then restore.");
 
         var adb = GameLoopAdbVerifier.FindAdbPath(gameLoopRoot);
         if (adb is null)
             return new BoostActionResult(false, "GameLoop ADB not found.");
 
+        bool startedTempAndroid = false;
         try
         {
+            onProgress?.Invoke("Checking Android ADB bridge…");
             var endpoint = TryConnectAdbEndpoint(adb);
-            if (endpoint is null)
-                return new BoostActionResult(false, "GameLoop Android is not running. Open Settings from Simple Home first to restore Android defaults.");
 
+            if (endpoint is null && launchHiddenAndroidSettings is not null)
+            {
+                onProgress?.Invoke("Starting Android Settings quietly in background…");
+                if (!launchHiddenAndroidSettings())
+                    return new BoostActionResult(false, "Could not auto-start GameLoop Android Settings.");
+
+                startedTempAndroid = true;
+                endpoint = WaitForAndroidBootAndConnect(adb, onProgress, timeoutSeconds: 50);
+            }
+
+            if (endpoint is null)
+                return new BoostActionResult(false, "Timed out waiting for GameLoop Android to boot.");
+
+            onProgress?.Invoke("Connected · restoring stock Android defaults…");
             RunAdbShell(adb, endpoint, "settings delete system peak_refresh_rate");
             RunAdbShell(adb, endpoint, "settings delete system min_refresh_rate");
             RunAdbShell(adb, endpoint, "settings put global window_animation_scale 1.0");
@@ -464,11 +505,60 @@ internal static class GameModeBoostService
             RunAdbShell(adb, endpoint, "cmd game mode standard com.tencent.ig");
             RunAdbShell(adb, endpoint, "cmd power set-fixed-performance-mode-enabled false");
 
-            return new BoostActionResult(true, "Android settings restored to stock defaults. ADB closed.");
+            var suffix = startedTempAndroid ? " Auto-closed Android & ADB cleanly." : " ADB closed.";
+            return new BoostActionResult(true, $"Android settings restored to stock defaults.{suffix}");
         }
         finally
         {
             GameLoopAdbVerifier.StopAdbDaemon(gameLoopRoot);
+            if (startedTempAndroid)
+            {
+                onProgress?.Invoke("Closing temporary Android session cleanly…");
+                ShutdownTemporaryAndroidSession();
+            }
+        }
+    }
+
+    private static string? WaitForAndroidBootAndConnect(string adbPath, Action<string>? onProgress, int timeoutSeconds)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < timeoutSeconds)
+        {
+            var secs = (int)sw.Elapsed.TotalSeconds;
+            onProgress?.Invoke($"Booting Android quietly in background… ({secs}s)");
+
+            var ep = TryConnectAdbEndpoint(adbPath);
+            if (ep is not null)
+            {
+                var bootCompleted = RunProcessOutput(adbPath, $"-s {ep} shell getprop sys.boot_completed", 2500).Trim();
+                if (bootCompleted == "1")
+                    return ep;
+            }
+
+            Thread.Sleep(2000);
+        }
+        return null;
+    }
+
+    private static void ShutdownTemporaryAndroidSession()
+    {
+        string[] names =
+        [
+            "GameLoopEmulator", "AndroidEmulatorEn", "AndroidEmulatorEx",
+            "AndroidEmulator", "qemu-system-x86_64", "aow_exe"
+        ];
+        foreach (var name in names)
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName(name))
+                {
+                    try { p.Kill(entireProcessTree: true); }
+                    catch { }
+                    finally { p.Dispose(); }
+                }
+            }
+            catch { }
         }
     }
 

@@ -176,8 +176,12 @@ internal static class PubgUserCustomIniEditor
             _ => "16"
         };
 
-        // 9. Sharpness (UE4 Tonemapper Sharpen)
-        desiredMap["r.Tonemapper.Sharpen"] = profile.SharpnessLevel switch
+        // 9. Sharpness (UE4 Tonemapper Sharpen — auto-boosted to 0.6 CAS edge sharpen when FSR 1.0 scaling is active)
+        var effectiveSharpness = profile.SharpnessLevel;
+        if (profile.SmartScalingLevel <= 1 && effectiveSharpness == 0)
+            effectiveSharpness = 2; // Auto CAS sharpening for FSR 1.0 Performance / Quality
+
+        desiredMap["r.Tonemapper.Sharpen"] = effectiveSharpness switch
         {
             0 => "0.0",
             1 => "0.3",
@@ -186,7 +190,7 @@ internal static class PubgUserCustomIniEditor
             _ => "1.4"
         };
 
-        // 10. Smart Scaling (UE4 Mobile Content Scale Factor)
+        // 10. Smart Scaling (FSR 1.0 Performance 75% / FSR 1.0 Quality 85% / Native 100% / Supersample 115%)
         desiredMap["r.MobileContentScaleFactor"] = profile.SmartScalingLevel switch
         {
             0 => "0.75",
@@ -194,6 +198,7 @@ internal static class PubgUserCustomIniEditor
             2 => "1.00",
             _ => "1.15"
         };
+        desiredMap["r.Upscale.Quality"] = profile.SmartScalingLevel <= 1 ? "3" : "2";
 
         // 11. VSync
         desiredMap["r.VSync"] = profile.VSyncEnabled ? "1" : "0";

@@ -5791,10 +5791,59 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
         SaveLocalSettings();
     }
 
+    private bool LaunchQuietAndroidSettings(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        var emulatorExe = FindGameLoopEmulatorExecutable(root);
+        if (emulatorExe is null) return false;
+
+        try
+        {
+            var launchInfo = JsonSerializer.Serialize(new
+            {
+                app_pullup_type = 0,
+                engine_type = 2,
+                is_premium_game = false,
+                oem_product = "",
+                orientation = -1,
+                pkg_name = "com.android.settings",
+                qb_param = new
+                {
+                    owner_cx = 0,
+                    owner_cy = 0,
+                    owner_dpi = 1.0,
+                    owner_win_handle = 0,
+                    owner_x = 0,
+                    owner_y = 0
+                },
+                rotation = 0,
+                show_full_screen = false,
+                show_maximum = false,
+                source = 11
+            });
+
+            var escapedLaunchInfo = launchInfo.Replace("\"", "\\\"");
+            Process.Start(new ProcessStartInfo(emulatorExe)
+            {
+                Arguments = $"--app-launch-info \"{escapedLaunchInfo}\" --from \"11\" --emulator-launch-from \"1\"",
+                WorkingDirectory = Path.GetDirectoryName(emulatorExe) ?? root,
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Minimized
+            });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private async void ApplyAndroidBoostButton_Click(object sender, RoutedEventArgs e)
     {
         ApplyAndroidBoostButton.IsEnabled = false;
-        AndroidBoostStatusText.Text = "Applying Android boosts via one-shot ADB…";
+        RestoreAndroidBoostButton.IsEnabled = false;
+        AndroidBoostStatusText.Foreground = new SolidColorBrush(Color.FromRgb(124, 176, 255));
+        AndroidBoostStatusText.Text = "Preparing automatic Android boost…";
         var cfg = new AndroidBoostConfig(
             SteadyRefreshRate: _savedSettings.AndroidBoostSteadyHz,
             TargetFps: _savedSettings.FrameRate,
@@ -5802,19 +5851,30 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
             QuieterAndroid: _savedSettings.AndroidBoostQuieter,
             PubgAttentionFirst: _savedSettings.AndroidBoostPubgFirst);
         var root = FindGameLoopInstallPath();
-        var res = await Task.Run(() => GameModeBoostService.ApplyAndroidBoost(cfg, root));
+        var res = await Task.Run(() => GameModeBoostService.ApplyAndroidBoost(
+            cfg,
+            root,
+            () => LaunchQuietAndroidSettings(root),
+            msg => Dispatcher.Invoke(() => AndroidBoostStatusText.Text = msg)));
 
         AndroidBoostStatusText.Text = res.Message;
         AndroidBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
         ApplyAndroidBoostButton.IsEnabled = true;
+        RestoreAndroidBoostButton.IsEnabled = true;
         if (res.Success) ShowToast("Android Game Boost applied!");
     }
 
     private async void RestoreAndroidBoostButton_Click(object sender, RoutedEventArgs e)
     {
+        ApplyAndroidBoostButton.IsEnabled = false;
         RestoreAndroidBoostButton.IsEnabled = false;
+        AndroidBoostStatusText.Foreground = new SolidColorBrush(Color.FromRgb(124, 176, 255));
+        AndroidBoostStatusText.Text = "Preparing automatic Android restore…";
         var root = FindGameLoopInstallPath();
-        var res = await Task.Run(() => GameModeBoostService.RestoreAndroidDefaults(root));
+        var res = await Task.Run(() => GameModeBoostService.RestoreAndroidDefaults(
+            root,
+            () => LaunchQuietAndroidSettings(root),
+            msg => Dispatcher.Invoke(() => AndroidBoostStatusText.Text = msg)));
 
         _loadingSettings = true;
         _savedSettings.AndroidBoostSteadyHz = false;
@@ -5827,6 +5887,7 @@ Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; pu
 
         AndroidBoostStatusText.Text = res.Message;
         AndroidBoostStatusText.Foreground = new SolidColorBrush(res.Success ? Color.FromRgb(74, 222, 128) : Color.FromRgb(245, 158, 11));
+        ApplyAndroidBoostButton.IsEnabled = true;
         RestoreAndroidBoostButton.IsEnabled = true;
         if (res.Success) ShowToast("Android defaults restored!");
     }
