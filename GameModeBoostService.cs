@@ -430,8 +430,7 @@ internal static class GameModeBoostService
             {
                 var fps = Math.Clamp(cfg.TargetFps, 60, 120);
                 RunAdbShell(adb, endpoint, $"settings put system peak_refresh_rate {fps}.0");
-                RunAdbShell(adb, endpoint, $"settings put system min_refresh_rate {fps}.0");
-                applied.Add($"Steady {fps} Hz display");
+                applied.Add($"Steady {fps} Hz peak display");
             }
 
             if (cfg.LighterAndroidEffects)
@@ -452,7 +451,6 @@ internal static class GameModeBoostService
             if (cfg.PubgAttentionFirst)
             {
                 RunAdbShell(adb, endpoint, "cmd game mode performance com.tencent.ig");
-                RunAdbShell(adb, endpoint, "cmd power set-fixed-performance-mode-enabled true");
                 applied.Add("PUBG performance priority");
             }
 
@@ -744,7 +742,8 @@ internal static class GameModeBoostService
                 try
                 {
                     if (p.HasExited || !_boostedEmulatorPids.Add(p.Id)) continue;
-                    p.PriorityClass = ProcessPriorityClass.High;
+                    // AboveNormal (not High) so Windows DWM and GPU driver threads are never starved
+                    p.PriorityClass = ProcessPriorityClass.AboveNormal;
 
                     if (disablePowerThrottling)
                         DisableProcessPowerThrottling(p.Handle);
